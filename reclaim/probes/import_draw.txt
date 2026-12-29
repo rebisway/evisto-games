@@ -1,0 +1,7 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+goto {slide}
+wait 120
+channels "{out}/values.txt" after

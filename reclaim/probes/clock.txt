@@ -1,0 +1,26 @@
+open {project}
+connections deny
+scripts allow
+goto {slide}
+edit
+wait 100
+channels "{out}/values.txt" running
+key space
+wait 15
+channels "{out}/values.txt" paused
+key 4
+wait 60
+channels "{out}/values.txt" held
+key space
+wait 60
+channels "{out}/values.txt" resumed
+key t
+wait 15
+channels "{out}/values.txt" longer
+key t
+wait 15
+channels "{out}/values.txt" shorter
+key f
+wait 60
+channels "{out}/values.txt" rate
+shot {out}/scene.png

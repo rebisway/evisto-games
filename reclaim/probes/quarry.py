@@ -1,0 +1,29 @@
+"""Probe: the game with keys X and C, which raise a corner inside a chunk, then the corner shared by four."""
+import time
+
+from reclaim import game as module
+from reclaim.game import Game, register
+
+module.KEYS += ("x", "c")
+register(ui)
+for name in ("dirty", "fps", "ms", "worst"):
+    ui.register("quarry_" + name, "out", kind="number")
+game = Game()
+game.quality.watch = lambda dt: None    # the uploads counted do not depend on the speed of the computer
+frames, costs = [], []
+
+
+def draw(ui):
+    terrain = game.world.terrain
+    for key, corner in (("x", (10, 10)), ("c", (32, 32))):
+        if ui.key(key):
+            terrain.raise_corner(*corner, 4)
+    start = time.perf_counter()
+    game.draw(ui)
+    frames.append(start)
+    costs.append(time.perf_counter() - start)
+    del frames[:-60], costs[:-60]
+    ui.shared["quarry_ms"] = 1000 * sorted(costs)[len(costs) // 2]
+    ui.shared["quarry_worst"] = 1000 * max(costs)
+    ui.shared["quarry_fps"] = (len(frames) - 1) / (frames[-1] - frames[0]) if len(frames) > 1 else 0
+    ui.shared["quarry_dirty"] = len(terrain.dirty)

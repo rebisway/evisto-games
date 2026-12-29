@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "scene-cost",
+  "title": "Durée d'une image par qualité et par nombre d'échantillons",
+  "presentation": "..",
+  "probe": "scene_cost.py",
+  "script": "scene_cost.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "end", "channel": "cost_done", "op": "eq", "value": 1}
+  ],
+  "artifacts": ["values.txt"],
+  "visual_review": false
+}

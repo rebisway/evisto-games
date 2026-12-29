@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "jolt-groups",
+  "title": "Groupe Jolt de 100 débris",
+  "presentation": "..",
+  "probe": "jolt_groups.py",
+  "script": "jolt_groups.txt",
+  "checks": [
+    {"snapshot": "initial", "channel": "jolt_bodies", "op": "eq", "value": 101},
+    {"snapshot": "initial", "channel": "jolt_contact", "op": "eq", "value": 1},
+    {"snapshot": "initial", "channel": "jolt_ray", "op": "eq", "value": 1},
+    {"snapshot": "impulse", "channel": "jolt_pushed", "op": "eq", "value": 1},
+    {"snapshot": "removed", "channel": "jolt_bodies", "op": "eq", "value": 1},
+    {"snapshot": "removed", "channel": "jolt_ray", "op": "eq", "value": 0},
+    {"snapshot": "recreated", "channel": "jolt_bodies", "op": "eq", "value": 101},
+    {"snapshot": "recreated", "channel": "jolt_ray", "op": "eq", "value": 1},
+    {"snapshot": "recreated", "channel": "jolt_contact", "op": "eq", "value": 1}
+  ],
+  "artifacts": ["values.txt", "scene.png"],
+  "visual_review": true
+}

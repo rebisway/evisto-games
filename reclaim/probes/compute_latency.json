@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "compute-latency",
+  "title": "Lecture GPU différée et repli CPU",
+  "presentation": "..",
+  "renderer": "vulkan",
+  "script": "compute_latency.txt",
+  "probe": "compute_latency.py",
+  "checks": [
+    {"snapshot": "gpu", "channel": "ack", "op": "eq", "value": 7},
+    {"snapshot": "gpu", "channel": "draw_ack", "op": "eq", "value": 7},
+    {"snapshot": "gpu", "channel": "total", "op": "eq", "value": 286},
+    {"snapshot": "gpu", "channel": "cpu", "op": "eq", "value": 0},
+    {"snapshot": "gpu", "channel": "delay", "op": "gt", "value": 0},
+    {"snapshot": "gpu", "channel": "isolated", "op": "eq", "value": 1},
+    {"snapshot": "cpu", "channel": "ack", "op": "eq", "value": 8},
+    {"snapshot": "cpu", "channel": "draw_ack", "op": "eq", "value": 8},
+    {"snapshot": "cpu", "channel": "total", "op": "eq", "value": 326},
+    {"snapshot": "cpu", "channel": "cpu", "op": "eq", "value": 1},
+    {"snapshot": "cpu", "channel": "count", "op": "eq", "value": 2}
+  ],
+  "artifacts": ["values.txt"]
+}

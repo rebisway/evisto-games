@@ -1,0 +1,15 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+goto {slide}
+wait 90
+set request 7
+wait 100
+channels "{out}/values.txt" gpu
+set force_cpu 1
+set request 8
+wait 40
+set request 8
+wait 20
+channels "{out}/values.txt" cpu

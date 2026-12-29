@@ -1,0 +1,43 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 60
+goto {slide}
+wait 120
+channels "{out}/values.txt" start
+shot {out}/start.png
+move 1000 560
+wait 10
+channels "{out}/values.txt" hover
+click 1000 560
+wait 10
+channels "{out}/values.txt" selected
+move 1150 700
+wait 10
+channels "{out}/values.txt" moved
+move 960 90
+wait 10
+channels "{out}/values.txt" outside
+move 1000 560
+wheel 6
+wait 60
+channels "{out}/values.txt" zoomed
+shot {out}/near.png
+wheel 5
+wait 60
+shot {out}/close.png
+wheel -30
+wait 60
+channels "{out}/values.txt" wide
+key c
+wait 40
+channels "{out}/values.txt" shared
+key x
+wait 40
+channels "{out}/values.txt" inside
+shot {out}/raised.png
+rclick 1000 560
+wait 10
+channels "{out}/values.txt" cleared

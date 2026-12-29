@@ -1,0 +1,32 @@
+{
+  "en": {
+    "time": "Day {0} · {1:02d}:{2:02d} · {3}",
+    "paused": "Paused",
+    "day": "Day: {0} min (T)",
+    "keys": "Space: pause   1–4: speed   WASD or arrows: move   E, R: turn   Page Up, Page Down: tilt   Wheel: zoom   F: frame rate",
+    "cell": "Cell {0}, {1} · altitude {2:.1f} m · slope {3:.0f} %",
+    "no_cell": "Click the ground to choose a cell, right-click to clear.",
+    "quality": "Quality: {0} (G)",
+    "auto": "auto, {0}",
+    "rate": "· {0:.0f} fps · longest frame {1:.0f} ms",
+    "low": "low",
+    "medium": "medium",
+    "high": "high",
+    "ultra": "very high"
+  },
+  "fr": {
+    "time": "Jour {0} · {1:02d}:{2:02d} · {3}",
+    "paused": "Pause",
+    "day": "Journée : {0} min (T)",
+    "keys": "Espace : pause   1–4 : vitesse   ZQSD ou flèches : se déplacer   E, R : tourner   Page préc., Page suiv. : incliner   Molette : zoom   F : images/s",
+    "cell": "Case {0}, {1} · altitude {2:.1f} m · pente {3:.0f} %",
+    "no_cell": "Cliquez sur le sol pour choisir une case, clic droit pour annuler.",
+    "quality": "Qualité : {0} (G)",
+    "auto": "auto, {0}",
+    "rate": "· {0:.0f} images/s · image la plus longue {1:.0f} ms",
+    "low": "basse",
+    "medium": "moyenne",
+    "high": "haute",
+    "ultra": "très haute"
+  }
+}

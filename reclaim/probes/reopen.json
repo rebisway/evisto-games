@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "reopen-evo",
+  "title": "Réouverture de l'archive de test",
+  "script": "reopen.txt",
+  "presentation": null,
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "after", "channel": "reclaim_probe_import", "op": "eq", "value": 42},
+    {"snapshot": "after", "channel": "reclaim_probe_draw", "op": "eq", "value": 1},
+    {"snapshot": "after", "channel": "reclaim_probe_json", "op": "eq", "value": 73}
+  ],
+  "artifacts": ["values.txt"],
+  "visual_review": false
+}

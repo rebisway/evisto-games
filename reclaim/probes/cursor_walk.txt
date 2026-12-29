@@ -1,0 +1,33 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+goto {slide}
+edit
+wait 120
+click 750 534
+wait 10
+channels "{out}/values.txt" ground
+shot {out}/ground.png
+move 694 340
+wait 10
+channels "{out}/values.txt" crate0
+move 800 327
+wait 10
+channels "{out}/values.txt" crate1
+move 905 340
+wait 10
+channels "{out}/values.txt" crate2
+move 799 410
+wait 10
+channels "{out}/values.txt" middle
+move 556 244
+wait 10
+channels "{out}/values.txt" sky
+move 800 620
+wait 10
+channels "{out}/values.txt" outside
+rclick 750 534
+wait 10
+channels "{out}/values.txt" cleared
+shot {out}/cleared.png

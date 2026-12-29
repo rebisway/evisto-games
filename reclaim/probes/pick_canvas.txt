@@ -1,0 +1,12 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+goto {slide}
+edit
+wait 120
+channels "{out}/values.txt" before
+shot {out}/scene.png
+drag 800 630 810 640
+wait 30
+channels "{out}/values.txt" after

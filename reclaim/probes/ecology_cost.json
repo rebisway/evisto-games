@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "name": "ecology-cost",
+  "title": "Coût de l'écologie en Python",
+  "presentation": "..",
+  "probe": "ecology_cost.py",
+  "script": "ecology_cost.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "after", "channel": "eco_done", "op": "eq", "value": 1},
+    {"snapshot": "after", "channel": "eco_water_drift", "op": "lt", "value": 0.000001},
+    {"snapshot": "after", "channel": "eco_pollutant_drift", "op": "lt", "value": 0.000001}
+  ],
+  "artifacts": ["values.txt", "scene.png"],
+  "visual_review": false
+}

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "name": "import-draw",
+  "title": "Import du paquet et draw",
+  "script": "import_draw.txt",
+  "presentation": "..",
+  "slide": 1,
+  "widget": 1,
+  "probe": "import_draw.py",
+  "checks": [
+    {"snapshot": "after", "channel": "reclaim_probe_import", "op": "eq", "value": 42},
+    {"snapshot": "after", "channel": "reclaim_probe_draw", "op": "eq", "value": 1},
+    {"snapshot": "after", "channel": "reclaim_probe_dt", "op": "ge", "value": 0},
+    {"snapshot": "after", "channel": "reclaim_probe_json", "op": "eq", "value": 73}
+  ],
+  "artifacts": ["values.txt"],
+  "visual_review": false
+}

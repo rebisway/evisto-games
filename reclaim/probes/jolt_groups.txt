@@ -1,0 +1,18 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+goto {slide}
+edit
+wait 180
+channels "{out}/values.txt" initial
+set jolt_command 1
+wait 40
+channels "{out}/values.txt" impulse
+set jolt_command 2
+wait 30
+channels "{out}/values.txt" removed
+set jolt_command 3
+wait 180
+channels "{out}/values.txt" recreated
+shot {out}/scene.png

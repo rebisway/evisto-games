@@ -1,0 +1,28 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 60
+goto {slide}
+move 1000 560
+wait 60
+wheel 7
+wait 90
+channels "{out}/values.txt" auto
+key g
+wait 150
+channels "{out}/values.txt" low
+shot {out}/q_low.png
+key g
+wait 150
+channels "{out}/values.txt" medium
+shot {out}/q_medium.png
+key g
+wait 150
+channels "{out}/values.txt" high
+shot {out}/q_high.png
+key g
+wait 150
+channels "{out}/values.txt" ultra
+shot {out}/q_ultra.png

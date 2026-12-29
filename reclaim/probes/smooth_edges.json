@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "smooth-edges",
+  "title": "Bords lissés de scene3d et mesh",
+  "presentation": "..",
+  "probe": "smooth_edges.py",
+  "script": "smooth_edges.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "end", "channel": "smooth_seen", "op": "eq", "value": 1},
+    {"snapshot": "end", "channel": "smooth_refused", "op": "eq", "value": 3}
+  ],
+  "artifacts": ["values.txt", "smooth.png"],
+  "visual_review": true
+}

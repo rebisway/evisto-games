@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "name": "cursor-walk",
+  "title": "Pointeur de scene3d et vitesse de marche",
+  "presentation": "..",
+  "probe": "cursor_walk.py",
+  "script": "cursor_walk.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "ground",
+      "channel": "lab_draw",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "ground",
+      "channel": "lab_selected",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "ground",
+      "channel": "lab_gap",
+      "op": "lt",
+      "value": 0.05
+    },
+    {
+      "snapshot": "crate0",
+      "channel": "lab_draw",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "crate0",
+      "channel": "lab_copy",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "crate1",
+      "channel": "lab_draw",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "crate1",
+      "channel": "lab_copy",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "crate2",
+      "channel": "lab_draw",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "crate2",
+      "channel": "lab_copy",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "snapshot": "middle",
+      "channel": "lab_draw",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "middle",
+      "channel": "lab_x",
+      "op": "close",
+      "value": 64,
+      "tolerance": 0.2
+    },
+    {
+      "snapshot": "middle",
+      "channel": "lab_gap",
+      "op": "lt",
+      "value": 0.05
+    },
+    {
+      "snapshot": "sky",
+      "channel": "lab_draw",
+      "op": "eq",
+      "value": -1
+    },
+    {
+      "snapshot": "outside",
+      "channel": "lab_draw",
+      "op": "eq",
+      "value": -1
+    },
+    {
+      "snapshot": "outside",
+      "channel": "lab_selected",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "cleared",
+      "channel": "lab_selected",
+      "op": "eq",
+      "value": 0
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "ground.png",
+    "cleared.png"
+  ],
+  "visual_review": true
+}

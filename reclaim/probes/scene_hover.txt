@@ -1,0 +1,61 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+goto {slide}
+edit
+wait 120
+move 635 284
+wait 6
+channels "{out}/values.txt" p0
+move 712 327
+wait 6
+channels "{out}/values.txt" p1
+move 670 284
+wait 6
+channels "{out}/values.txt" p2
+move 622 313
+wait 6
+channels "{out}/values.txt" p3
+move 642 444
+wait 6
+channels "{out}/values.txt" p4
+move 772 500
+wait 6
+channels "{out}/values.txt" p5
+move 750 512
+wait 6
+channels "{out}/values.txt" p6
+move 768 444
+wait 6
+channels "{out}/values.txt" p7
+move 639 510
+wait 6
+channels "{out}/values.txt" p8
+move 892 368
+wait 6
+channels "{out}/values.txt" p9
+move 925 440
+wait 6
+channels "{out}/values.txt" p10
+move 905 390
+wait 6
+channels "{out}/values.txt" p11
+move 912 390
+wait 6
+channels "{out}/values.txt" p12
+move 875 394
+wait 6
+channels "{out}/values.txt" p13
+move 896 284
+wait 6
+channels "{out}/values.txt" p14
+move 978 330
+wait 6
+channels "{out}/values.txt" p15
+move 889 310
+wait 6
+channels "{out}/values.txt" p16
+move 712 327
+wait 6
+shot {out}/edge.png

@@ -1,0 +1,221 @@
+{
+ "schema": 1,
+ "name": "scene-hover",
+ "title": "Pointeur sur maillages tournés et tissu",
+ "presentation": "..",
+ "probe": "scene_hover.py",
+ "script": "scene_hover.txt",
+ "slide": 1,
+ "widget": 1,
+ "checks": [
+  {
+   "snapshot": "p0",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p0",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p1",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p1",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p2",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p2",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p3",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p3",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p4",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p4",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p5",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p5",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p6",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p6",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p7",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p7",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p8",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p8",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p9",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p9",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p10",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p10",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p11",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p11",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "p12",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p12",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p13",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p13",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p14",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 2
+  },
+  {
+   "snapshot": "p14",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p15",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": 2
+  },
+  {
+   "snapshot": "p15",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "p16",
+   "channel": "hover_draw",
+   "op": "eq",
+   "value": -1
+  },
+  {
+   "snapshot": "p16",
+   "channel": "hover_copy",
+   "op": "eq",
+   "value": -1
+  }
+ ],
+ "artifacts": [
+  "values.txt",
+  "edge.png"
+ ],
+ "visual_review": true
+}

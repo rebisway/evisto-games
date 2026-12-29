@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "scene-update",
+  "title": "Mesh persistant et caméra",
+  "presentation": "..",
+  "probe": "scene_update.py",
+  "script": "scene_update.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "before", "channel": "reclaim_scene_ready", "op": "eq", "value": 1},
+    {"snapshot": "before", "channel": "reclaim_scene_updated", "op": "eq", "value": 1},
+    {"snapshot": "after", "channel": "reclaim_camera_x", "op": "gt", "from_snapshot": "before", "value": 0},
+    {"snapshot": "after", "channel": "reclaim_mouse_unavailable", "op": "eq", "value": 1},
+    {"snapshot": "after", "channel": "reclaim_scene_hit", "op": "eq", "value": 0}
+  ],
+  "artifacts": ["values.txt", "before.png", "updated.png"],
+  "visual_review": true
+}

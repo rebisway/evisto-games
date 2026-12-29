@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "name": "quarry",
+  "title": "Relief, caméra et sélection",
+  "presentation": "..",
+  "probe": "quarry.py",
+  "script": "quarry.txt",
+  "slide": 1,
+  "widget": 1,
+  "artifacts": [
+    "values.txt",
+    "start.png",
+    "near.png",
+    "close.png",
+    "raised.png"
+  ],
+  "visual_review": true,
+  "checks": [
+    {"snapshot": "start", "channel": "reclaim_uploads", "op": "eq", "value": 32},
+    {"snapshot": "hover", "channel": "reclaim_hover_x", "op": "eq", "value": 32},
+    {"snapshot": "hover", "channel": "reclaim_hover_z", "op": "eq", "value": 26},
+    {"snapshot": "hover", "channel": "reclaim_cell_x", "op": "eq", "value": -1},
+    {"snapshot": "selected", "channel": "reclaim_cell_x", "op": "eq", "value": 32},
+    {"snapshot": "selected", "channel": "reclaim_cell_z", "op": "eq", "value": 26},
+    {"snapshot": "selected", "channel": "reclaim_altitude", "op": "close", "value": 4.628, "tolerance": 0.01},
+    {"snapshot": "moved", "channel": "reclaim_hover_x", "op": "eq", "value": 27},
+    {"snapshot": "moved", "channel": "reclaim_hover_z", "op": "eq", "value": 10},
+    {"snapshot": "moved", "channel": "reclaim_cell_x", "op": "eq", "value": 32},
+    {"snapshot": "outside", "channel": "reclaim_hover_x", "op": "eq", "value": -1},
+    {"snapshot": "zoomed", "channel": "reclaim_distance", "op": "close", "value": 58.54, "tolerance": 0.1},
+    {"snapshot": "zoomed", "channel": "reclaim_uploads", "op": "eq", "value": 32},
+    {"snapshot": "wide", "channel": "reclaim_distance", "op": "close", "value": 190, "tolerance": 0.1},
+    {"snapshot": "shared", "channel": "reclaim_uploads", "op": "eq", "value": 36},
+    {"snapshot": "shared", "channel": "quarry_dirty", "op": "eq", "value": 0},
+    {"snapshot": "inside", "channel": "reclaim_uploads", "op": "eq", "value": 40},
+    {"snapshot": "cleared", "channel": "reclaim_cell_x", "op": "eq", "value": -1}
+  ]
+}

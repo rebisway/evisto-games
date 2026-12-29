@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "name": "quality",
+  "title": "Niveaux de qualité",
+  "presentation": "..",
+  "probe": "quarry.py",
+  "script": "quality.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "low", "channel": "reclaim_quality", "op": "eq", "value": 0},
+    {"snapshot": "medium", "channel": "reclaim_quality", "op": "eq", "value": 1},
+    {"snapshot": "high", "channel": "reclaim_quality", "op": "eq", "value": 2},
+    {"snapshot": "ultra", "channel": "reclaim_quality", "op": "eq", "value": 3}
+  ],
+  "artifacts": ["values.txt", "q_low.png", "q_medium.png", "q_high.png", "q_ultra.png"],
+  "visual_review": true
+}

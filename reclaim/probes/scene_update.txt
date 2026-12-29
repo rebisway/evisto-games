@@ -1,0 +1,17 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+goto {slide}
+edit
+wait 120
+shot {out}/before.png
+key u
+wait 20
+shot {out}/updated.png
+channels "{out}/values.txt" before
+key right
+wait 30
+click 900 600
+wait 30
+channels "{out}/values.txt" after
