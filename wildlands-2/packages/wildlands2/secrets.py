@@ -46,6 +46,20 @@ ORMA = (
     Secret("B02", (189, 61, 246), "east", "Cargo seal", "It closed a crate which nobody came to collect.",
            ((187, 61, 244), (190, 61, 248)), ((192, 61, 248), (186, 61, 247))),
 )
+REALMS = (
+    Secret("C01", (113, 61, 192), "northwest", "Mason's plumb", "It still points to the middle of the world."),
+    Secret("C02", (280, 65, 139), "northeast", "Reed flute", "Three holes: rain, river and sea."),
+    Secret("C03", (376, 85, 82), "south", "Glass tear", "The mountain wept it on the day of the breaking."),
+    Secret("C04", (492, 78, 241), "northeast", "Paper bird", "It has crossed the abyss more often than anyone."),
+    Secret("C05", (488, 62, 310), "southeast", "Pocket prism", "A child kept a rainbow in it."),
+    Secret("C06", (428, 64, 430), "southeast", "Moth lantern", "It shines only for those who do not look at it."),
+    Secret("C07", (253, 61, 437), "southwest", "Iron rose", "The guardian made it, one petal a century."),
+    Secret("C08", (101, 62, 431), "west", "Wooden acorn", "Carved to replace the one which was planted."),
+    Secret("C09", (161, 65, 270), "southeast", "Stopped watch", "It shows the minute when the world broke."),
+    Secret("C10", (318, 64, 258), "southeast", "Knotted cord", "Ten strands, one knot. Someone knew."),
+    Secret("C10", (243, 61, 286), "west", "Toll token", "The keepers of the roots weighed every traveller.",
+           ((241, 61, 285), (245, 61, 287)), ((247, 61, 285), (239, 61, 287))),
+)
 
 
 def shrine(valley):

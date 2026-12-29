@@ -7,6 +7,7 @@ from .atlas import Journey
 from .building import LABELS, Build
 from .controls import Controls
 from .dust import Dust
+from .fabrics import Fabrics
 from .flags import Flags
 from .hints import DEFAULT, Help
 from .hotbar import SLOT_KEYS, Hotbar
@@ -17,6 +18,7 @@ from .motion import Motion
 from .secrets import shrine
 from .rigs import Loads
 from .sky import sky_draw
+from .staging import Stage
 from .tasks import Route, near
 from .vehicles import Vehicles
 from .voxels import CONSOLE, GREEN, GROUND, Terrain
@@ -49,6 +51,8 @@ class Story:
         self.furnish()
         for task in self.past():
             task.apply(self)
+            if task is not self.current:
+                task.leave(self)
 
     def furnish(self):
         """Control desks of the missions reached so far."""
@@ -112,12 +116,15 @@ class Story:
                 self.inventory[item] = max(0, self.inventory.get(item, 0)-count)
             if task.on_done:
                 task.on_done(self)
+            task.leave(self)
             self.message = ""
             self.step += 1
             if self.step == len(self.mission.tasks):
                 self.index, self.step = self.index+1, 0
                 self.furnish()
+                self.current.apply(self)
                 return self.index-1
+            self.current.apply(self)
         return None
 
 
@@ -224,11 +231,12 @@ class Expedition:
         self.controls = Controls(saved.get("pitch", -.02), saved.get("third_person", False))
         self.mesh, self.finale_meshes, self.scenery = Terrain(), Models(), plot.scenery()
         self.motion, self.vehicles, self.dust, self.flags = Motion(), Vehicles(), Dust(), Flags()
-        self.workshop, self.hotbar = Stores(), Belt(saved.get("quick_slot"))
+        self.fabrics, self.stage = Fabrics(), Stage()
+        self.workshop, self.hotbar = Stores(), plot.belt(saved.get("quick_slot"))
         self.help = Guide()
         self.show_help = self.overlook = self.journal = self.previous_y = False
         self.scene = None        # (mission, seconds) of a closing scene
-        self.holding = 0.
+        self.holding, self.gate = 0., None      # gate through which the player came
         self.journey = Journey(self, saved.get("journey"))
 
     def snapshot(self):
@@ -243,6 +251,7 @@ class Expedition:
     def release(self, ui):
         self.vehicles.stop(ui)
         self.flags.release(ui)
+        self.fabrics.release(ui)
         for owner in (self.mesh, self.finale_meshes, self.scenery, self.hotbar):
             owner.release(ui)
 
@@ -262,7 +271,7 @@ class Expedition:
         x, z = drone[0]+dx, drone[2]+dz
         limit = self.campaign.size-3
         x, z = max(3., min(limit, x)), max(3., min(limit, z))
-        floor = self.campaign.height(math.floor(x), math.floor(z))+2.
+        floor = self.campaign.floor(math.floor(x), math.floor(z))+2.
         self.world.drone = [x, max(floor, min(floor+40., drone[1]+dy)), z]
 
     def drive(self, ui, dt):
@@ -309,7 +318,7 @@ class Expedition:
             story.driving, story.message = True, ""
             self.position = self.campaign.settle(story.rover[:3])
             return True
-        return False
+        return self.plot.touch(self)
 
     def use_item(self):
         """Right click: place a module, or the lamp in hand."""
@@ -348,7 +357,7 @@ class Expedition:
     # Screen.
     def light(self, eye=None, clouds=None):
         """Shader parameters: position of the player, climate and clouds."""
-        clouds = self.plot.clouds(self.world) if clouds is None else clouds
+        clouds = self.plot.clouds(self.world, eye or self.position) if clouds is None else clouds
         return (*(eye or self.position), min(.995, max(0., self.climate))+clouds)
 
     def landscape(self, ui, center, params, brush, hurry=1.):
@@ -543,14 +552,14 @@ class Expedition:
         elif story.drone is not None:
             ahead = controls.facing(self.yaw)
             eye = tuple(a-b*3.4+c for a, b, c in zip(story.drone, ahead, (0, 1.1, 0)))
-            floor = self.campaign.height(math.floor(eye[0]), math.floor(eye[2]))+1.6
+            floor = self.campaign.floor(math.floor(eye[0]), math.floor(eye[2]))+1.6
             eye = (eye[0], max(eye[1], floor), eye[2])
             focus = tuple(a+b*8 for a, b in zip(story.drone, ahead))
             shown = True
         draws = self.landscape(ui, center, params, brush)
         if story.drone is not None:
-            brush.models.heard.add("drone")
-            draws.append(self.vehicles.show_drone(ui, self, brush.models.mesh(ui, "drone"), params))
+            brush.models.heard.add(self.plot.flyer)
+            draws.append(self.vehicles.show_drone(ui, self, brush.models.mesh(ui, self.plot.flyer), params))
         if story.rover:
             draws.extend(self.vehicles.show_rover(ui, self, params, story.driving))
         if story.drone is None:
@@ -558,9 +567,12 @@ class Expedition:
         if shown and story.driving:
             brush.person(self.vehicles.seat(), 0., story.rover[3]+math.pi, helmet=self.plot.masked(story), seated=True)
         elif shown:
-            draws.extend(controls.avatar(ui, self))
+            if story.drone is None or self.plot.flyer == "drone":      # else the player sits in it
+                draws.extend(controls.avatar(ui, self))
             if self.plot.masked(story):
                 brush.add("helmet", (x, y+controls.lift, z), 1., ((self.yaw+math.pi)/math.tau, 0, 0))
+        elif story.drone is None and not story.driving and not self.overlook:
+            draws.extend(controls.legs(ui, self))
         if advice and advice[1]:
             a, b, c = advice[1]
             brush.shapes(("beam",), lambda: (((0, 0, 0), (.16, 18, .16), GOLD),), (a+.5, b+9, c+.5))
@@ -577,6 +589,7 @@ class Expedition:
                              (a+.5, self.campaign.height(a, c)+9, c+.5))
         draws.extend(self.dust.draws(ui, self, params, dt))
         draws.extend(self.flags.draws(ui, self, center))
+        draws.extend(self.fabrics.draws(ui, story, center))
         self.plot.air(brush, self)
         self.render(ui, draws+brush.draws, eye, focus, params, height)
 
@@ -659,7 +672,7 @@ class Expedition:
                 ui.same_line()
             mark = " <" if task.piece == piece else ""
             number = f"{index+1} " if index < 6 else ""
-            if (ui.button(f"{number}{translate(LABELS[piece])}{mark}") or index < 6 and ui.key(str(index+1))) and playing:
+            if (ui.button(f"{number}{translate(task.labels.get(piece, LABELS[piece]))}{mark}") or index < 6 and ui.key(str(index+1))) and playing:
                 task.piece = piece
         ui.text("  |  ".join(f"{translate(label)} {value}/{wanted}" for label, value, wanted in task.report()))
         if playing and ui.key("n") and task.follow_plan(self.world, self.position):

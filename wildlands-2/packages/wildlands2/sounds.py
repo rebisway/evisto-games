@@ -6,6 +6,7 @@ import random
 from .depths import Depths
 from .islands import SkyIslands
 from .observatory import Observatory
+from .realms import EARTH, FIRE, LAND, LIGHT, METAL, SITES
 from .sanctuary import Sanctuary
 from .valley_decor import LEAVES
 from .voxels import FLUID, HUMUS, ROAD, SAND, SOIL
@@ -18,7 +19,9 @@ QUICK = {"rover_low": .25, "rover_mid": .25, "rover_high": .25, "gravel": .2, "c
 STRIDE = 1.9                 # blocks between two footsteps
 BIRDS, OWL, DROPS = ("bird_1", "bird_2", "bird_3"), ("owl",), ("drop_1", "drop_2", "drop_3")
 TOOLS = {"axe": "chop", "reinforced pickaxe": "mine", "metal pick": "mine", "torches": "place",
-         "multi-tool": "tool", "scanner": "tool"}
+         "multi-tool": "tool", "scanner": "tool",
+         "maul": "chop", "stone pickaxe": "mine"}
+STONY = (FIRE, METAL)        # realms of bare rock
 ACTION_KEYS = "123456efgnv"
 
 
@@ -28,6 +31,9 @@ def surface(session):
     block = session.campaign.block(math.floor(x), math.floor(y-.01), math.floor(z)) if session.campaign else GRASS
     if block == SAND:
         return "grass" if session.climate > .6 else "sand"
+    if LAND <= (block or 0) < LAND+len(SITES):
+        site = SITES[block-LAND]
+        return "sand" if site in (EARTH, LIGHT) else "stone" if site in STONY else "grass"
     if block in (SOIL, HUMUS, ROAD):
         return "sand"
     return "grass" if block in (None, GRASS, LEAVES) else "wood" if block == PLANK else "stone"
@@ -215,13 +221,15 @@ class Sounds:
         callers = BIRDS
         if climate is not None:
             heard = session.finale_meshes.heard
-            wanted.update(desert=.5*(1-climate), wind=.35*climate, rain=.5*("drop" in heard),
-                          rocket=.8*("flame" in heard), drone=.25*(world.drone is not None))
+            wanted.update(desert=session.plot.desert*(1-climate), wind=.35*max(climate, 1-2*session.plot.desert), rain=.5*("drop" in heard),
+                          rocket=.8*("flame" in heard), drone=.25*(world.drone is not None and session.plot.flyer == "drone"))
             heard.clear()
             if world.driving:
                 wanted.update(self.engine(session.vehicles, now, last, dt))
-            if climate < .4:
+            if climate < .4 and session.plot.desert > .5:
                 callers = ()
+            elif session.plot.clouds(world, session.position) > 3:
+                wanted["night"], callers = .5, OWL     # the dusk of the realm of shadow
         elif isinstance(world, Depths) and session.local_position()[1] < 0:
             wanted["cave"], callers = .6, DROPS
         elif isinstance(world, Observatory) and world.stage in (5, 6):

@@ -27,10 +27,12 @@ class Task:
     guided = True            # whether the bottom line gives the way to the target
     advice = None            # bottom line shown near the target, in place of the keys
 
-    def __init__(self, goal, clue, solution=None, gives=None, takes=None, on_done=None):
+    def __init__(self, goal, clue, solution=None, gives=None, takes=None, on_done=None,
+                 outcome=None):
         self.goal, self.clue, self.solution = goal, clue, solution
         self.gives, self.takes = gives or {}, takes or {}      # items won and used up once done
         self.on_done = on_done
+        self.outcome = outcome                                 # blocks which appear once done, from the story
 
     def save(self):
         return [getattr(self, name) for name in self.fields]
@@ -45,6 +47,12 @@ class Task:
 
     def apply(self, story):
         """Put the blocks which result from the state in the world."""
+
+    def leave(self, story):
+        """Called once, when the objective is complete."""
+        if self.outcome:
+            for cell, material in self.outcome(story):
+                story.world.set(cell, material)
 
     def done(self, story):
         return True

@@ -58,6 +58,10 @@ class VoxelWorld:
     def top(self, x, z):
         return self.height(x, z)
 
+    def floor(self, x, z):
+        """Height which limits the flights."""
+        return self.height(x, z)
+
     def chunk(self, x, z):
         return x//self.CHUNK, z//self.CHUNK
 

@@ -5,7 +5,7 @@ from .atlas import Journey
 from .archives import CAPSULES, RECORDS, Archives
 from .awakening import Awakening, PARCHMENT_CELL
 from .campaign import ARCHIVES, AWAKENING, DEPTHS, FORGE, GRID, ISLANDS, OBSERVATORY, SANCTUARY, SAVE_KEY, TEMPLE, VILLAGE, Campaign
-from .closures import CLOSURE_LENGTH, completed_closure, draw_closure
+from .closures import closure_length, completed_closure, draw_closure
 from .controls import Controls
 from .depths import Depths
 from .finale import DURATION, FinaleMeshes, draw_finale
@@ -19,6 +19,7 @@ from .islands import RING_TARGETS, SkyIslands
 from .parchment import carried, draw_parchment
 from .observatory import BIRD, FAINT, Observatory
 from .orma_plot import OrmaPlot
+from .realms_plot import RealmsPlot
 from .progress import progress
 from .power_grid import FREQUENCIES, PowerGrid
 from .reconstruction import DIALOGUE, PROJECTS
@@ -26,7 +27,9 @@ from .render import SHADER, TerrainMesh
 from .sanctuary import ANGLES, Sanctuary
 from .shelter import PLANK_RESERVE, SIDE
 from .sky import DAY, NIGHT, sky_draw
+from .staging import Stage
 from .surroundings import surroundings
+from .fabrics import Fabrics
 from .flags import Flags
 from .motion import Motion, valley_motion
 from .sounds import Sounds
@@ -52,9 +55,9 @@ def save_key(scenario):
 
 
 # One button per scenario on the start screen: (title, first mission, or None while it is not playable).
-PLOTS = {"orma": OrmaPlot}
+PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot}
 MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (OrmaPlot.title, "orma"),
-                ("The Ten Elemental Realms", None), ("The Drowned Lands", None), ("The Mechanical World", None),
+                (RealmsPlot.title, "realms"), ("The Drowned Lands", None), ("The Mechanical World", None),
                 ("The Last Lighthouse", None), ("Free mode", FREE))
 
 
@@ -160,6 +163,7 @@ class Session:
         self.mesh = TerrainMesh()
         self.finale_meshes = FinaleMeshes()
         self.motion, self.flags = Motion(), Flags()
+        self.fabrics, self.stage = Fabrics(), Stage()
         self.workshop = Workshop()
         self.hotbar = Hotbar(saved.get("quick_slot"))
         self.show_help = False
@@ -492,6 +496,8 @@ def draw_localized(ui, session):
     if ui.active() and ui.key("m"):
         ui.data[session.save_key] = session.snapshot()
         session.mesh.release(ui)
+        session.flags.release(ui)
+        session.fabrics.release(ui)
         session.finale_meshes.release(ui)
         session.hotbar.release(ui)
         return draw_menu(ui)
@@ -524,7 +530,7 @@ def draw_localized(ui, session):
             return session
         draw_closure(ui,session,name,elapsed)
         elapsed += max(0.,min(.25,ui.dt())) if active else 0.
-        session.closure = (name,elapsed) if elapsed<CLOSURE_LENGTH else None
+        session.closure = (name,elapsed) if elapsed<closure_length(name) else None
         return session
     if active and carried(session) and ui.key("j"):
         session.parchment_open = not session.parchment_open
@@ -720,6 +726,8 @@ def draw_localized(ui, session):
     draws.extend(session.hotbar.scene(ui,session,eye,dt))
     if show_avatar:
         draws.extend(controls.avatar(ui,session))
+    elif not session.overlook and not (islands and world.flight):
+        draws.extend(controls.legs(ui,session))
     local_x, _, local_z = session.local_position()
     below = bool((world.message if worksite or survival else "") or post or (temple and world.stage==8)
                  or (grid and world.generator))

@@ -369,8 +369,7 @@ class Sandbox:
             if self.torch:
                 draws.append({"mesh": self.hotbar.mesh(ui, "torches"), "at": self.torch, "scale": .39})
         draws.extend(self.hotbar.scene(ui, self, eye, dt))
-        if shown:
-            draws.extend(self.controls.avatar(ui, self))
+        draws.extend(self.controls.avatar(ui, self) if shown else self.controls.legs(ui, self))
         draws.append(sky_draw(ui, self.finale_meshes, eye))
         draws.extend(self.motion.draws(ui, self))
         if self.mode == FREE:
