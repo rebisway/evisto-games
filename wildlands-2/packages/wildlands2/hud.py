@@ -3,6 +3,7 @@
 from . import settings
 from .i18n import tr
 from .item_models import draw_icon
+from .saves import message
 
 SLOT_X = (1122, 1186, 1250)
 BUTTONS = (("inventory", 1318, "Inventory  |  I"), ("recipes", 1380, "Workshop  |  K"), ("map", 1442, "Map  |  O"),
@@ -14,7 +15,8 @@ COMMANDS = (
     ("Shift", "Run"), ("Space", "Jump"), ("C", "Descend in flight"), ("B", "First / third person"),
     ("F / E / Left click", "Interact"), ("G / Right click", "Place a torch"),
     ("7 8 9", "Quick slots"), ("0", "Stow"), ("I", "Inventory"), ("K", "Workshop"), ("O", "Map"),
-    ("P", "Overlook"), ("J", "Parchment"), ("L", "Help: clue, place, solution"), ("R", "Replay a mission ending"), ("M", "Menu"),
+    ("P", "Overlook"), ("J", "Parchment"), ("L", "Help: clue, place, solution"), ("R", "Replay a mission ending"),
+    ("V", "Save"), ("M", "Menu"),
 )
 
 
@@ -25,7 +27,7 @@ def draw_help(ui, height, commands=COMMANDS):
     half = (len(commands)+1)//2
     for index,(key,action) in enumerate(commands):
         x = 200+index//half*700
-        y = 665-index%half*61
+        y = 670-index%half*57
         ui.label(key,(x,y),"#fff0cb",1.0,"right")
         ui.label(action,(x+300,y),"#c4d2b8",1.0,"right")
     ui.label("H or Esc to close",(800,40),"#9bbab6",.9)
@@ -97,7 +99,7 @@ def draw_strip(ui,session,title,status,hint,active):
                     session.show_help = False
                     session.workshop.toggle(name,session)
     ui.label(tr('{0}  —  {1}',title,status),(14,44),"#d0e7ca",.95,"right")
-    ui.label(hover or hotbar.notice or hint,(14,17),"#f3d9a1",.85,"right")
+    ui.label(message(ui) or hover or hotbar.notice or hint,(14,17),"#f3d9a1",.85,"right")
     if not controls.captured:
         ui.label("Click here to capture the mouse",(830,17),"#9bbab6",.75,"right")
     over_icons = pointer is not None and pointer[0]>ICONS_LEFT

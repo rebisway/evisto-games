@@ -11,7 +11,7 @@ from .depths import Depths
 from .finale import DURATION, FinaleMeshes, draw_finale
 from .expedition import Expedition
 from .forge import AncientForge
-from . import glyphs, settings
+from . import glyphs, saves, settings
 from .hints import Help, beam
 from .hotbar import SLOT_KEYS, TOOL_SHADER, Hotbar
 from .hud import draw_help, draw_strip
@@ -61,16 +61,40 @@ MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (Or
                 ("The Last Lighthouse", None), ("Free mode", FREE))
 
 
+def saved_scenarios():
+    """Title, scenario and save key of everything which can be saved."""
+    return [(title,scenario,PLOTS[scenario].save_key if scenario in PLOTS else FREE_SAVE if scenario==FREE else save_key(scenario))
+            for title,scenario in MENU_ENTRIES if scenario not in (None,TUTORIAL)]
+
+
+def scenario_of(session):
+    return next((scenario for _,scenario,key in saved_scenarios() if key==session.save_key),None)
+
+
+def save_game(ui,session):
+    """Save on request, except during a scene and in the tutorial."""
+    if any(getattr(session,name,None) is not None for name in ("scene","closure")) or getattr(session.world,"finale",None) is not None:
+        return
+    scenario = scenario_of(session)
+    if scenario:
+        session.save(ui) if isinstance(session,Sandbox) else ui.data.__setitem__(session.save_key,session.snapshot())
+        saves.save(ui,scenario,session,PLOTS,SCENARIO_INFO)
+
+
 def draw_menu(ui):
     """Centred buttons, in one column or two. Return the session once one is chosen."""
+    if saves.SCREEN.opened:
+        chosen = saves.draw(ui,saved_scenarios(),PLOTS,SCENARIO_INFO)
+        return open_scenario(ui,chosen) if chosen else None
     ui.begin_canvas((0,1600),(0,850),height=.53,equal=False,background="#122427",mouse=True)
     pointer = ui.mouse()
+    clicked = saves.SCREEN.click(pointer)
     ui.label("Wildlands 2",(800,765),"#f3d9a1",3.)
     ui.label("Choose a scenario",(800,665),"#9bbab6",1.2)
     chosen = None
     for index,(title,scenario) in enumerate(MENU_ENTRIES):
         two = len(MENU_ENTRIES)>4
-        x,y = 800+(index%2*660-330)*two,565-(index//2 if two else index)*110
+        x,y = 800+(index%2*660-330)*two,580-(index//2 if two else index)*100
         over = scenario and pointer is not None and abs(pointer[0]-x)<300 and abs(pointer[1]-y)<44
         ui.polygon(((x-300,y-44),(x+300,y-44),(x+300,y+44),(x-300,y+44)),
                    fill="#2b4952" if over else "#1c303c",color="#eed39a" if over else "#345460")
@@ -83,8 +107,12 @@ def draw_menu(ui):
                     ui.polygon(((x-280,y-37),(x-280+560*end,y-37),(x-280+560*end,y-31),(x-280,y-31)),fill=color)
         if not scenario:
             continue
-        if over and pointer[2] or ui.key(str(index+1)) or index==0 and ui.key("enter"):
+        if over and clicked or ui.key(str(index+1)) or index==0 and ui.key("enter"):
             chosen = scenario
+    over = pointer is not None and abs(pointer[0]-800)<220 and abs(pointer[1]-185)<27
+    saves.panel(ui,800,185,220,27,over,"Load a game  |  L",1.2)
+    if (over and clicked or ui.key("l")) and ui.active():
+        saves.open_list(ui,saved_scenarios())
     settings.draw(ui,115)
     current = LOCALE.get()
     for index,(code,name) in enumerate(LANGUAGES):
@@ -491,6 +519,8 @@ def draw_game(ui, session):
 def draw_localized(ui, session):
     if session is None:
         return draw_menu(ui)
+    if ui.active() and ui.key("v"):
+        save_game(ui,session)
     if isinstance(session, (Sandbox, Expedition)):
         return session.draw(ui)
     if ui.active() and ui.key("m"):
@@ -599,7 +629,7 @@ def draw_localized(ui, session):
         session.previous_y = y_pressed
         if (ui.key("g") or "left_trigger" in press) and session.use_item():
             ui.data[session.save_key] = session.snapshot()
-        if (interact and session.interact()) or session.walk_event or ui.key("v") or ui.data.get(session.save_key) is None:
+        if (interact and session.interact()) or session.walk_event or ui.data.get(session.save_key) is None:
             ui.data[session.save_key] = session.snapshot()
             session.walk_event = False
     dial = world.dial(session.local_position())

@@ -8,6 +8,7 @@ from .finale import FinaleMeshes
 from .hotbar import TOOL_SHADER, Hotbar
 from .hud import box, draw_button, draw_help
 from .render import TerrainMesh
+from .saves import message
 from .sky import sky_draw
 from .surroundings import surroundings
 from .motion import Motion
@@ -144,6 +145,7 @@ class Sandbox:
     def __init__(self, mode, maps, saved=None):
         saved = saved or {}
         self.mode = mode
+        self.save_key = FREE_SAVE if mode == FREE else None
         self.world = (FreeValley(maps, saved.get("edits", [])) if mode == FREE else Clearing())
         self.campaign = self.world           # what the camera reads blocks from
         self.position = list(saved.get("position", self.world.spawn))
@@ -296,7 +298,7 @@ class Sandbox:
         if (ui.key("g") or "left_trigger" in press) and self.place():
             changed = True
         self.since_save += dt
-        if changed or ui.key("v") or (self.since_save > 8 and before[0] != self.position):
+        if changed or (self.since_save > 8 and before[0] != self.position):
             self.save(ui)
 
     def strip(self, ui, active):
@@ -326,7 +328,7 @@ class Sandbox:
             self.show_help = not self.show_help
         ui.label(title, (14,44), "#f3d9a1", .95, "right")
         ui.label(status, (220,44), "#d0e7ca", .95, "right")
-        ui.label(hint, (14,17), "#f3d9a1", .85, "right")
+        ui.label(message(ui) or hint, (14,17), "#f3d9a1", .85, "right")
         if not self.controls.captured:
             ui.label("Click here to capture the mouse", (640,17), "#9bbab6", .75, "right")
         over = pointer is not None and pointer[0] > (1025 if self.mode == FREE else 1525)

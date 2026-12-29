@@ -533,7 +533,7 @@ class Expedition:
         if wanted and self.interact():
             changed = True
         self.progressed()
-        if changed or ui.key("v") or ui.data.get(self.save_key) is None:
+        if changed or ui.data.get(self.save_key) is None:
             self.store(ui)
 
     def view(self, ui, dt, height, advice):
