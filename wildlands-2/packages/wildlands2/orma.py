@@ -135,11 +135,9 @@ class Orma(VoxelWorld):
             return False
         return 0 < y-elevation(x, z) <= 2
 
-    def faces(self, chunk):
-        vertices = super().faces(chunk)
-        if self.grass and self.grown > .3 and len(chunk) == 2:
+    def decorate(self, vertices, chunk):
+        if self.grass and self.grown > .3:
             self.tufts(vertices, chunk)
-        return vertices
 
     def trees(self, chunk):
         """Wild plants of a chunk: (place, kind, scale, turn, climate they need)."""

@@ -303,6 +303,9 @@ def camera(session, eye):
 def play(ui, session, index, t):
     """Draw one frame of a mission ending. Return its length."""
     position = session.position
+    if index == 9 and math.hypot(position[0]-UNITY[0], position[2]-UNITY[1]) < 10:
+        # The world tree grows where the player stood: the game resumes in front of its door.
+        position, session.yaw = [UNITY[0]+.5, GROUND+1., UNITY[1]+13.5], math.pi
     try:
         return finale(ui, session, t) if index == 9 else ending(ui, session, index, t)
     finally:

@@ -152,17 +152,36 @@ class VoxelWorld:
                if max(abs(key[0]-cx), abs(key[1]-cz)) <= self.SITES}
         return near | far
 
+    def decorate(self, vertices, chunk):
+        """Add the small plants of a chunk."""
+
     def faces(self, chunk):
         """Vertices of a chunk, or of its structures alone for a key which ends with True."""
-        bare, chunk = len(chunk) == 3, chunk[:2]
         vertices = array("f")
+        for _ in self.meshing(vertices, chunk):
+            pass
+        return vertices
+
+    def meshing(self, vertices, chunk):
+        """Fill the vertices of a chunk by small steps, which can be spread over several frames."""
+        yield from self.blocks(vertices, chunk)
+        if len(chunk) == 2:
+            yield
+            self.decorate(vertices, chunk)
+
+    def blocks(self, vertices, chunk):
+        bare, chunk = len(chunk) == 3, chunk[:2]
         size = self.CHUNK
         x0, z0 = chunk[0]*size, chunk[1]*size
         special = any((chunk[0]+a, chunk[1]+b) in self.built for a in (-1, 0, 1) for b in (-1, 0, 1))
-        heights = {(x, z): self.height(x, z) for x in range(x0-1, x0+size+1) for z in range(z0-1, z0+size+1)}
+        heights = {}
+        for x in range(x0-1, x0+size+1):
+            for z in range(z0-1, z0+size+1):
+                heights[x, z] = self.height(x, z)
+            yield
         if not special:
-            self.terrain(vertices, x0, z0, heights)
-            return vertices
+            yield from self.terrain(vertices, x0, z0, heights)
+            return
         cells = {}
         for source in (self.base, self.changes):
             for cell, material in self.chunk_cells(source, chunk).items():
@@ -197,7 +216,9 @@ class VoxelWorld:
                 low = min(top, heights[x-1, z]+1, heights[x+1, z]+1, heights[x, z-1]+1, heights[x, z+1]+1)
                 for y in range(min(low, dug.get((x, z), low)), top+1):
                     todo.add((x, y, z))
-        for x, y, z in todo:
+        for step, (x, y, z) in enumerate(todo):
+            if not step % 32:
+                yield
             material = block(x, y, z)
             if material is None or material == DOOR:
                 continue
@@ -222,7 +243,6 @@ class VoxelWorld:
                         around = ((i-1, j-1, z+c), (i-1, j, z+c), (i, j-1, z+c), (i, j, z+c))
                     shades.append(sum(block(*cell) not in CLEAR for cell in around))
                 quad(vertices, corners, normal, material, shades)
-        return vertices
 
     def chunk_cells(self, source, chunk):
         """Cells of a layer in a chunk. The fixed layer is indexed once."""
@@ -238,6 +258,7 @@ class VoxelWorld:
         """Faces of a chunk without structures, from its heights alone."""
         size, ground, extend = self.CHUNK, self.ground, vertices.extend
         for x in range(x0, x0+size):
+            yield
             for z in range(z0, z0+size):
                 top = heights[x, z]
                 x1, z1, y = x+1, z+1, top+1
@@ -268,6 +289,7 @@ class Terrain:
         self.handles = {}
         self.empty = set()      # chunks without anything to draw
         self.stale = set()
+        self.job = None         # chunk being meshed: key, vertices, remaining steps
         self.far = None
         self.reach = 0          # rings of chunks ready around the player
 
@@ -276,6 +298,7 @@ class Terrain:
             ui.mesh_release(handle)
         self.handles.clear()
         self.empty.clear()
+        self.job = None
         if self.far is not None:
             ui.mesh_release(self.far)
             self.far = None
@@ -302,20 +325,37 @@ class Terrain:
             self.distant(ui, world)
         visible = world.visible(position)
         for key in [key for key in self.handles if key not in visible]:
-            ui.mesh_release(self.handles.pop(key))
+            # The structures stay until the detailed chunk which replaces them is ready.
+            if len(key) == 2 or key[:2] not in visible or key[:2] in self.handles:
+                ui.mesh_release(self.handles.pop(key))
         self.empty &= visible
         cx, cz = world.center
         # A changed chunk can be drawn in full or by its structures alone: mark each version.
         for key in world.dirty:
             self.stale.update((key, (*key, True)))
+        if self.job and (self.job[0] not in visible or self.job[0][:2] in world.dirty):
+            self.job = None
         world.dirty.clear()
         known = self.handles.keys() | self.empty
         self.stale &= known
         work = sorted((key for key in visible if key not in known or key in self.stale),
                       key=lambda key: ((key[0]-cx)**2+(key[1]-cz)**2, key))
         end = time.perf_counter()+world.BUDGET*hurry
+        if self.job:
+            work = [self.job[0]]+[key for key in work if key != self.job[0]]
         for key in work:
-            vertices = world.faces(key)
+            if self.job is None:
+                vertices = array("f")
+                self.job = key, vertices, world.meshing(vertices, key)
+            _, vertices, steps = self.job
+            late = False
+            for _ in steps:
+                late = time.perf_counter() > end
+                if late:
+                    break
+            if late:
+                break
+            self.job = None
             self.stale.discard(key)
             self.empty.discard(key)
             if not vertices:

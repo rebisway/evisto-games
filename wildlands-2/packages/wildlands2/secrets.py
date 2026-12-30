@@ -49,7 +49,7 @@ ORMA = (
 REALMS = (
     Secret("C01", (113, 61, 192), "northwest", "Mason's plumb", "It still points to the middle of the world."),
     Secret("C02", (280, 65, 139), "northeast", "Reed flute", "Three holes: rain, river and sea."),
-    Secret("C03", (376, 85, 82), "south", "Glass tear", "The mountain wept it on the day of the breaking."),
+    Secret("C03", (376, 88, 84), "south", "Glass tear", "The mountain wept it on the day of the breaking."),
     Secret("C04", (492, 78, 241), "northeast", "Paper bird", "It has crossed the abyss more often than anyone."),
     Secret("C05", (488, 62, 310), "southeast", "Pocket prism", "A child kept a rainbow in it."),
     Secret("C06", (428, 64, 430), "southeast", "Moth lantern", "It shines only for those who do not look at it."),

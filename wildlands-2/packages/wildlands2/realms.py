@@ -99,6 +99,18 @@ def plant(gx, gz):
     return x, z, kinds[(seed//7) % len(kinds)], index
 
 
+# Share of the ground of each realm under grass, in clumps. Fire only has dry stems, metal has none.
+GRASS = (.20, .26, .035, .17, .12, .20, 0., .34, .12, .17)
+
+
+def scatter(x, z):
+    """Even random number of a cell, from 0 to 1: a plain product would draw rows."""
+    seed = (x*0x1f1f1f1f ^ z*0x5f356495) & 0xffffffff
+    seed = (seed ^ seed >> 15)*0x2c1b3c6d & 0xffffffff
+    seed = (seed ^ seed >> 12)*0x297a2d39 & 0xffffffff
+    return (seed ^ seed >> 15)/0x100000000
+
+
 class Realms(VoxelWorld):
     size = SIZE
 
@@ -131,7 +143,7 @@ class Realms(VoxelWorld):
     def trunk(self, x, y, z):
         if self.grown > .95:                 # the tree of the finale, and the door between its roots
             a, b = x-UNITY[0], z-UNITY[1]
-            if math.hypot(a, b) < 4.2 or abs(a) < 3 and 4 <= b < 7:
+            if math.hypot(a, b) < 4.9 or abs(a) < 3 and 4 <= b < 7:
                 return y < GROUND+(40 if b < 4 else 6)
         found = plant(x//6, z//6)
         if found is None or found[0] != x or found[1] != z:
@@ -144,11 +156,9 @@ class Realms(VoxelWorld):
             return None
         return height
 
-    def faces(self, chunk):
-        vertices = super().faces(chunk)
-        if self.grass and len(chunk) == 2:
+    def decorate(self, vertices, chunk):
+        if self.grass:
             self.tufts(vertices, chunk)
-        return vertices
 
     def tufts(self, vertices, chunk):
         """Grass, coloured by the shader for each realm."""
@@ -156,16 +166,20 @@ class Realms(VoxelWorld):
         x0, z0 = chunk[0]*size, chunk[1]*size
         for x in range(x0, x0+size):
             for z in range(z0, z0+size):
-                seed = (x*73856093 ^ z*19349663) & 0x7fffffff
                 index, _ = realm(x, z)
-                if seed % (5, 4, 99, 6, 9, 5, 99, 3, 9, 6)[index] or (x, FLOOR, z) in self.base or (x, GROUND, z) in self.base:
+                chance = scatter(x, z)
+                if chance >= 2*GRASS[index] or chance >= 2*GRASS[index]*smooth(.25, .75, noise(x/5.+9, z/5.)):
+                    continue
+                if (x, FLOOR, z) in self.base or (x, GROUND, z) in self.base:
                     continue
                 if (x, GROUND, z) in self.changes or border(x, z) > -1 or root_distance(x, z) < 3:
                     continue
-                y = elevation(x, z)+1
-                for (a, b), (c, d) in (((.1, .15), (.9, .85)), ((.15, .9), (.85, .1))):
+                y, tall, turn = elevation(x, z)+1, .42+.36*scatter(z, x), .6*scatter(x+7, z)
+                for angle in (.45+turn, -1.05+turn):         # never close to the z axis: the blades are cut along x
+                    c, d = .5+.52*math.cos(angle), .5+.52*math.sin(angle)
+                    a, b = 1-c, 1-d
                     corners = tuple((*corner, 0, 1, 0, TUFTS, index) for corner in
-                                    ((x+a, y, z+b), (x+c, y, z+d), (x+c, y+.6, z+d), (x+a, y+.6, z+b)))
+                                    ((x+a, y, z+b), (x+c, y, z+d), (x+c, y+tall, z+d), (x+a, y+tall, z+b)))
                     for corner in (0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0):
                         vertices.extend(corners[corner])
 
@@ -187,8 +201,8 @@ class Realms(VoxelWorld):
         return self.grouped[chunk]
 
 
-# Small islands which float around: offset from a realm, height and size.
-ISLES = tuple((index, 53+9*(index*7 % 3), (index*2.39+turn*2.6) % math.tau, 6+(index*5+turn*11) % 23, .8+.35*((index+turn) % 3))
+# Small islands which float around: offset from a realm, height and size. Two of them are raised above the relief.
+ISLES = tuple((index, 53+9*(index*7 % 3), (index*2.39+turn*2.6) % math.tau, {0: 11, 7: 27}.get(index*2+turn, 6+(index*5+turn*11) % 23), .8+.35*((index+turn) % 3))
               for index in range(9) for turn in (0, 1))
 
 

@@ -91,8 +91,8 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         if(max(gap.x,gap.y)<floor(param[3].w*.1)*16.-2.) discard;
     }
     if(item==M_TUFTS) {
-        float across=(p.x+p.z*.3)*11.;
-        if(fract(p.y)>.15+.45*hash2(vec2(floor(across),floor(p.x))) || abs(fract(across)-.5)>.42-fract(p.y)*.5) discard;
+        float across=p.x*13.;
+        if(fract(p.y)>.15+.45*hash2(vec2(floor(across),floor(p.z)+31.*floor(p.y))) || abs(fract(across)-.5)>.42-fract(p.y)*.5) discard;
     }
     bool top=abs(n.y)>.5;
     vec2 cell=top?p.xz:(abs(n.x)>.5?p.zy:p.xy);
@@ -161,8 +161,10 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         if(item==M_HUMUS) color=mix(color,vec3(.24,.36,.14),.5);
     } else if(item==M_TUFTS) {
         int index=int(uv.y+.5);
-        vec3 tip=index==5?vec3(.42,.36,.70):index==0?vec3(.72,.66,.34):index==3?vec3(.78,.88,.74):vec3(.56,.72,.30);
+        vec3 tip=index==5?vec3(.42,.36,.70):index==0?vec3(.72,.66,.34):index==3?vec3(.78,.88,.74):
+            index==2?vec3(.58,.38,.24):index==1?vec3(.44,.70,.40):index==4?vec3(.84,.78,.42):index==8?vec3(.50,.60,.66):vec3(.56,.72,.30);
         if(index==9) tip=mix(vec3(.66,.60,.44),vec3(.60,.82,.40),restored(9,harmony));
+        tip=mix(mix(vec3(dot(tip,vec3(.33))),tip,.6)*.9,tip,restored(index,harmony));
         color=mix(tip*.4,tip,clamp(fract(p.y)*1.8,0.,1.));
     } else if(item==M_CROWN) {
         int index=int(uv.y+.5);
