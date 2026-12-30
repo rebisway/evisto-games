@@ -39,7 +39,7 @@ def surface(terrain, cx, cz, fine):
     rows = [[corner(left + i, near + j) for i in range(-1, CHUNK + 3)] for j in range(-1, CHUNK + 3)]
     light = [[(*corner_light(terrain, min(terrain.cells, left + i), min(terrain.cells, near + j)), terrain.soil(left + i, near + j))
               for i in range(CHUNK + 2)] for j in range(CHUNK + 2)]
-    vertices, canopy = array("f"), terrain.canopy
+    vertices, canopy = array("f"), None if terrain.cast else terrain.canopy
     for j, v in places:
         four = list(zip(*rows[j:j + 4]))
         a, b, c, d = weights(v)

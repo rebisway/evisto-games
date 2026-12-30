@@ -7,7 +7,7 @@ import time
 from . import models_nature as models
 from .copies import Copies
 from .nature import TILE
-from .plants import KINDS
+from .plants import KINDS, shadow
 from .pond import LEVEL, POND, WIDE, depth
 from .turns import product, yaw
 
@@ -38,7 +38,7 @@ class NatureView:
 
     def forget(self):
         """Another game begins: only the models are still good."""
-        self.nature = self.known = None
+        self.nature = self.known = self.cast = None
         self.tiles = {}             # clumps of each square: (number of its last change, {(cover, light): transforms})
         self.grounds = {}           # altitude of the middle of each square
         self.woods, self.grown = {}, None       # plants by square, and the version of the nature they are of
@@ -55,8 +55,8 @@ class NatureView:
             self.forget()
             self.copies.clear(ui)
             self.nature = nature
-        if self.known != terrain.version:
-            self.known, self.shown, self.bed = terrain.version, None, None
+        if (self.known, self.cast) != (terrain.version, terrain.cast):
+            self.known, self.cast, self.shown, self.bed = terrain.version, terrain.cast, None, None
             self.tiles.clear()
             self.grounds.clear()
         if self.grown != nature.version:
@@ -94,7 +94,7 @@ class NatureView:
             for plant in plants:
                 high, radius, _ = KINDS[plant.kind]
                 y, size = plant.y + high * plant.size, plant.size
-                if sees(plant.x, y, plant.z, 1.7 * max(high, radius) * size):
+                if sees(plant.x, y, plant.z, 1.7 * max(high, radius) * size) or level.shadow and not near and falls(plant, sees):
                     away = math.dist((plant.x, y, plant.z), eye) / (level.plants * size)
                     if plant.kind in ("bush", "rock"):
                         away *= 1.7
@@ -135,7 +135,7 @@ class NatureView:
                 mesh = self.mesh(cover, fine)
                 if mesh is not None:
                     self.meadow.append({"mesh": mesh, "transforms": self.copies.put(ui, (fine, cover, light), places), "color": PLANT,
-                                        "params": ((light + .5) / LIGHTS, 0, 0 if cover == "lilies" else LOW, 0), "pick": False})
+                                        "params": ((light + .5) / LIGHTS, 0, 0 if cover == "lilies" else LOW, 0), "pick": False, "shadow": False})
         return self.meadow
 
     def pond(self, ui, terrain, camera, sees, level):
@@ -155,7 +155,7 @@ class NatureView:
                 ui.mesh_update(self.water, *made)
         if level.close and eye[1] > terrain.water + .1:
             self.mirror = self.trees(ui, camera, lambda *_: True, level, 1, POND)
-        return [{"mesh": self.water, "color": WATER if self.mirror is None else MIRROR, "params": (*eye, self.time % 3600), "pick": False}]
+        return [{"mesh": self.water, "color": WATER if self.mirror is None else MIRROR, "params": (*eye, self.time % 3600), "pick": False, "shadow": False}]
 
     def work(self, ui, terrain):
         """Go on with the squares, then with the models, the simplest first."""
@@ -181,6 +181,12 @@ class NatureView:
                 self.meshes[key] = ui.mesh_upload(*made)
                 self.making, self.shown = None, None
                 return
+
+
+def falls(plant, sees):
+    """Whether the shadow of a plant may be in the picture."""
+    x, z, radius = shadow(plant)
+    return sees(x, plant.y, z, radius)
 
 
 def clumps(terrain, canopy, i, j):
@@ -212,7 +218,7 @@ def clumps(terrain, canopy, i, j):
                         break
             if -.10 < wet and patches(x + 40, z) > 0:
                 cover = "reeds"
-        light = min(LIGHTS - 1, int((canopy.light(x, y, z) if light is None else light) * LIGHTS))
+        light = LIGHTS - 1 if terrain.cast else min(LIGHTS - 1, int((canopy.light(x, y, z) if light is None else light) * LIGHTS))
         lean = (0., 0., 0., 1.)
         if cover not in ("reeds", "lilies"):
             climb = [(terrain.height(x + a, z + b) - y) / .4 for a, b in ((.4, 0), (0, .4))]
@@ -237,7 +243,7 @@ def corners(terrain):
 def surface(terrain, bed):
     """The water: the grid of the pond, with the depth and the light of each corner."""
     row, places = bed
-    vertices, indices, level, light = array("f"), array("I"), terrain.water, terrain.canopy.light
+    vertices, indices, level, light = array("f"), array("I"), terrain.water, (lambda *_: 1.) if terrain.cast else terrain.canopy.light
     wet = [level - ground > -.02 for *_, ground in places]
     for x, z, ground in places:
         vertices.extend((x, level, z, 0, 1, 0, level - ground, light(x, level, z)))

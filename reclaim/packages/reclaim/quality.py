@@ -12,11 +12,12 @@ class Level:
     reach: float        # metres from the eye where the relief is finer and has objects
     samples: int        # per pixel, for the edges
     plants: float       # how far the plants are fine
+    shadow: int = 0     # pixels along the picture of the shadows cast; 0: they are worked out in the relief
 
 
 LEVELS = (Level("low", 1, 1, 2, False, 150, 1, .3), Level("medium", 2, 4, 4, False, 220, 2, .5),
-          Level("high", 3, 10, 5, True, 260, 4, .7), Level("ultra", 4, 25, 6, True, 420, 8, 1.5),
-          Level("extreme", 6, 50, 6, True, 700, 8, 3.5))
+          Level("high", 3, 10, 5, True, 260, 4, .7), Level("ultra", 4, 25, 6, True, 420, 8, 1.5, 2048),
+          Level("extreme", 6, 50, 6, True, 700, 8, 3.5, 4096))
 CHOICES = ("auto", *(level.name for level in LEVELS))
 SAVE_KEY = "reclaim_quality_choice"    # in ui.data, kept with the presentation; a channel of this name would overwrite it
 START = 2                       # first level of the automatic choice
