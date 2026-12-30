@@ -71,7 +71,9 @@ class Flags:
         else:
             story = session.world
             for index, mission in enumerate(story.missions[:story.index]):
-                yield index, (mission.site[0], campaign.height(*mission.site)+1, mission.site[1]), 12
+                site = getattr(mission, "flag", mission.site)
+                if site:                     # a cell, or a column of the ground
+                    yield index, site if len(site) == 3 else (site[0], campaign.height(*site)+1, site[1]), 12
 
     def cells(self, session):
         found = {}

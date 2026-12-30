@@ -61,6 +61,21 @@ REALMS = (
            ((241, 61, 285), (245, 61, 287)), ((247, 61, 285), (239, 61, 287))),
 )
 
+DROWNED = (
+    Secret("D01", (66, 61, 110), "southwest", "Bottled letter", "The ink is gone, but the wax still bears a kiss."),
+    Secret("D02", (164, 61, 151), "south", "Net weight", "A small clay seal, polished by a thousand tides."),
+    Secret("D03", (212, 48, 90), "southwest", "Captain's thimble", "He mended his own sails, and told no one."),
+    Secret("D04", (346, 55, 248), "northeast", "Roof garden key", "Someone grew tomatoes above the seventh street."),
+    Secret("D05", (450, 61, 134), "southwest", "Keeper's harmonica", "It knows one tune, and the wind hums it back."),
+    Secret("D06", (440, 61, 310), "northwest", "Tin submarine", "A toy. The drawing on your slate has the same nose."),
+    Secret("D07", (504, 15, 414), "west", "Black pearl", "The deepest light of the whole sea."),
+    Secret("D08", (188, 61, 485), "north", "Knitted gull", "Made on the first quiet evening of the town."),
+    Secret("D09", (425, 36, 529), "northwest", "Engineer's ring", "Inside: we will give it all back."),
+    Secret("D10", (274, 43, 322), "northeast", "Tram ticket", "Return trip, never used."),
+    Secret("D06", (472, 61, 276), "southeast", "Dockers' token", "Two crates carried together, one meal shared.",
+           ((468, 61, 272), (474, 61, 272)), ((470, 61, 276), (474, 61, 276))),
+)
+
 
 def shrine(valley):
     """A gem on its base, as (centre, extent, material) boxes around the middle of the cell."""

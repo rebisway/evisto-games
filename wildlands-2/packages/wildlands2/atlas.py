@@ -5,17 +5,19 @@ import time
 from textwrap import wrap
 
 from .campaign import GROUND, SAVE_KEY, SIZE
+from .drowned import CANVAS, CORAL, DECK, GLOW, LAMP, PAVE, ROOFTOP, RUST, TOWER, WEED, YELLOW
+from .drowned import MEADOW as PASTURE
 from .hints import objective
 from .i18n import tr, translate
 from .realms import BARK, CHAR, DUSKLEAF, EMBER, ESSENCE, LAND, LAVA, PALELEAF, QUARTZ
-from .secrets import ORMA, REACH, REALMS, VALLEY
+from .secrets import DROWNED, ORMA, REACH, REALMS, VALLEY
 from .valley_decor import LEAVES, MASONRY, MOSS
 from .voxels import (BRONZE, DARK, FLUID, FRAME, GLASS, GREEN, HULL, RELIC, ROAD, ROCK, SAND, SOIL, SOLAR, VIOLET,
                      HUMUS)
 from .world import ACTIVE, COPPER, GRASS, IRON, LIT, PLANK, STATION, STONE, WATER
 
 TILE = 16                    # blocks on the side of a tile, explored as a whole
-SECRETS = {"wildlands2_orma_world": ORMA, "wildlands2_realms_world": REALMS}
+SECRETS = {"wildlands2_orma_world": ORMA, "wildlands2_realms_world": REALMS, "wildlands2_drowned_world": DROWNED}
 MARKS = 8                    # markers of the player
 SPANS = (100, 200, 400, 800) # blocks across the map
 COLUMNS, ROWS = 200, 136
@@ -29,8 +31,13 @@ COLORS = {GRASS: "#5f8a3c", STONE: "#7d8784", PLANK: "#8a5a30", WATER: "#3d86b4"
           DUSKLEAF: "#5a3f8c", PALELEAF: "#8fae84", CHAR: "#3a3034", BARK: "#6a4d36",
           **{LAND+index: color for index, color in enumerate((
               "#a8783e", "#4c8a5a", "#5a3c38", "#b8c6bc", "#d8c088", "#4a3a74", "#8a96a8", "#5fa03c", "#5a66a0", "#b0a488"))}}
+NATURAL = (SAND, ROCK, SOIL, STONE)   # hidden by the sea
 CLASSES = {material: index for index, material in enumerate(COLORS)}
-MEADOW = len(CLASSES)        # sand once the planet is green
+# One byte holds a colour and its shade: the drowned lands borrow the closest colours.
+CLASSES.update((material, CLASSES[close]) for material, close in (
+    (TOWER, STONE), (ROOFTOP, MOSS), (DECK, PLANK), (CANVAS, HULL), (PAVE, MASONRY), (RUST, ROCK), (WEED, LEAVES), (YELLOW, STATION),
+    (PASTURE, GRASS), (CORAL, EMBER), (LAMP, LIT), (GLOW, RELIC)))
+MEADOW = len(COLORS)         # sand once the planet is green
 UNKNOWN = "#16262a"
 
 
@@ -207,7 +214,7 @@ class Survey:
 
     def tile(self, session, key):
         world, size = session.campaign, session.campaign.size if hasattr(session.campaign, "size") else SIZE
-        meadow = getattr(session, "climate", 0) > .6
+        meadow, sea = getattr(session, "climate", 0) > .6, getattr(world, "sea", -1)
         x0, z0 = key[0]*TILE, key[1]*TILE
         ground = {(x, z): self.surface(world, x, z) if 0 <= x < size and 0 <= z < size else (STONE, 0)
                   for x in range(x0-1, x0+TILE) for z in range(z0-1, z0+TILE)}
@@ -217,6 +224,9 @@ class Survey:
                 material, height = ground[x, z]
                 slope = height-(ground[x-1, z][1]+ground[x, z-1][1])/2
                 shade = 0 if slope < -2 else 1 if slope < 0 else 2 if slope == 0 else 3 if slope <= 2 else 4
+                if height < sea-1:           # lighter where the bed is close, with the ruins
+                    shade = max(0, 3-int(sea-height)//7) if material in NATURAL or material not in CLASSES else 1
+                    material = WATER if material in NATURAL or material not in CLASSES else material
                 index = MEADOW if material == SAND and meadow else CLASSES.get(material, CLASSES[STONE])
                 result.append(1+index*len(SHADES)+shade)
         return bytes(result)

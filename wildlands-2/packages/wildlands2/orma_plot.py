@@ -3,7 +3,7 @@
 import math
 
 from . import orma_scenes
-from .expedition import Belt
+from .expedition import Belt, Gear
 from .orma import CRASH, RELICS, SITES, SUMMITS, Forest, Orma
 from .orma_items import JOURNAL
 from .orma_missions import extension, missions
@@ -11,7 +11,7 @@ from .orma_shader import ORMA_SHADER
 from .voxels import GROUND
 
 
-class OrmaPlot:
+class OrmaPlot(Gear):
     title = "The Dead Planet"
     save_key = "wildlands2_orma_world"
     background = "#b88a76"

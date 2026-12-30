@@ -4,6 +4,7 @@ import math
 import random
 
 from .depths import Depths
+from .drowned import DECK, MEADOW, TOWER
 from .islands import SkyIslands
 from .observatory import Observatory
 from .realms import EARTH, FIRE, LAND, LIGHT, METAL, SITES
@@ -15,9 +16,11 @@ from .world import GRASS, PLANK, WATER
 FOLDER = "assets/sounds/"
 GAINS = (0., .4, 1.)         # by position of the setting
 FADE = 1.2                   # seconds for an ambience to come or go
-QUICK = {"rover_low": .25, "rover_mid": .25, "rover_high": .25, "gravel": .2, "chain": .2, "slide": .12}
+QUICK = {"rover_low": .25, "rover_mid": .25, "rover_high": .25, "screw": .3, "wake": .3, "under": .25, "gravel": .2, "chain": .2, "slide": .12}
 STRIDE = 1.9                 # blocks between two footsteps
 BIRDS, OWL, DROPS = ("bird_1", "bird_2", "bird_3"), ("owl",), ("drop_1", "drop_2", "drop_3")
+GULLS, DEEP = ("gull_1", "gull_2", "bird_3"), ("bubble_1", "bubble_2", "bubble_3", "whale")
+STROKE = 3.2                 # blocks between two strokes of the swimmer
 TOOLS = {"axe": "chop", "reinforced pickaxe": "mine", "metal pick": "mine", "torches": "place",
          "multi-tool": "tool", "scanner": "tool",
          "maul": "chop", "stone pickaxe": "mine"}
@@ -34,6 +37,8 @@ def surface(session):
     if LAND <= (block or 0) < LAND+len(SITES):
         site = SITES[block-LAND]
         return "sand" if site in (EARTH, LIGHT) else "stone" if site in STONY else "grass"
+    if TOWER <= (block or 0) <= MEADOW:
+        return "grass" if block == MEADOW else "wood" if block == DECK else "stone"
     if block in (SOIL, HUMUS, ROAD):
         return "sand"
     return "grass" if block in (None, GRASS, LEAVES) else "wood" if block == PLANK else "stone"
@@ -43,6 +48,8 @@ def shore(session):
     """Loudness of the water around the player, from 0 to 1."""
     if not session.campaign:
         return 0.
+    if hasattr(session.campaign, "sea"):          # the sea around the islands
+        return max(0., 1-abs(session.position[1]-session.campaign.sea)/26)
     x, y, z = (math.floor(value) for value in session.position)
     near = [math.hypot(a, c) for a in range(-8, 9, 2) for c in range(-8, 9, 2) for b in (-1, 0, 2)
             if session.campaign.block(x+a, y+b, z+c) in (WATER, FLUID)]
@@ -118,6 +125,7 @@ class Sounds:
             "secrets": len(journey.found) if journey else 0,
             "ended": ended or getattr(world, "finale", None) is not None,
             "swing": session.hotbar.swing, "pieces": pieces(session), "position": tuple(session.position),
+            "swimming": getattr(session, "swimming", False), "sonar": getattr(getattr(world, "current", None), "age", None),
             "driving": bool(getattr(world, "driving", False)), "lift": session.controls.lift, "fall": getattr(session, "speed_up", 0.)}
 
     def events(self, ui, session, now, last):
@@ -140,8 +148,14 @@ class Sounds:
             if away < reach:
                 self.next_chime = clock+1.4+2.2*away/reach
                 self.effect(ui, "chime", .15+.5*(1-away/reach))
+        sailing = hasattr(session, "swimming") and not session.world.over
         if now["driving"] != last["driving"]:
-            self.effect(ui, "rover_start" if now["driving"] else "rover_stop", .6)
+            powered = not sailing or session.powered
+            self.effect(ui, ("rover_start" if now["driving"] else "rover_stop") if powered else "creak_1", .6)
+        if now["swimming"] and not last["swimming"] or sailing and self.sunk(session, now) and not self.sunk(session, last):
+            self.effect(ui, "dive", .6)
+        if now["goal"] == last["goal"] and isinstance(now["sonar"], float) and now["sonar"] < last["sonar"]:
+            self.effect(ui, "sonar", .7)
         self.action(ui, session, now, last)
         self.steps(ui, session, now, last)
         goal, former = now["goal"], last["goal"]
@@ -164,6 +178,17 @@ class Sounds:
         elif ui.stored and not ui.pressed and (any(session.controls.buttons)
                                                or any(ui.key(key) for key in ACTION_KEYS)):
             self.effect(ui, "touch", .7)
+
+    @staticmethod
+    def sunk(session, state):
+        """Whether the ears are under water."""
+        return (state["driving"] or state["swimming"]) and state["position"][1] < session.campaign.sea-1.8
+
+    @staticmethod
+    def sailing(session, sunk):
+        """Loops of a vessel under way."""
+        pace = min(1., abs(session.speed)/11)
+        return {"wake": 0. if sunk else .4*pace, "screw": .1+.3*pace if session.powered else 0.}
 
     @staticmethod
     def engine(vehicles, now, last, dt):
@@ -207,6 +232,11 @@ class Sounds:
         if distance > 2 or now["lift"] or now["fall"] > 0:
             return
         self.walked += distance
+        if now["swimming"]:
+            if self.walked > STROKE:
+                self.walked = 0.
+                self.effect(ui, "swim", random.uniform(.25, .4))
+            return
         if self.walked > STRIDE:
             self.walked = 0.
             self.effect(ui, f"step_{surface(session)}_{random.randint(1, 3)}", random.uniform(.28, .42))
@@ -224,8 +254,15 @@ class Sounds:
             wanted.update(desert=session.plot.desert*(1-climate), wind=.35*max(climate, 1-2*session.plot.desert), rain=.5*("drop" in heard),
                           rocket=.8*("flame" in heard), drone=.25*(world.drone is not None and session.plot.flyer == "drone"))
             heard.clear()
+            afloat = hasattr(session, "swimming") and not world.over
             if world.driving:
-                wanted.update(self.engine(session.vehicles, now, last, dt))
+                wanted.update(self.sailing(session, self.sunk(session, now)) if afloat else self.engine(session.vehicles, now, last, dt))
+            if afloat:
+                wet = self.sunk(session, now)
+                wanted.update(water=0., sea=0. if wet else .45*self.water, under=.6 if wet else 0., desert=0.)
+                if wet:
+                    wanted["wind"] = 0.
+                callers = DEEP if wet else GULLS if self.water else ()
             if climate < .4 and session.plot.desert > .5:
                 callers = ()
             elif session.plot.clouds(world, session.position) > 3:
