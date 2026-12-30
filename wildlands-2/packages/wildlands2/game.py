@@ -21,6 +21,7 @@ from .observatory import BIRD, FAINT, Observatory
 from .orma_plot import OrmaPlot
 from .realms_plot import RealmsPlot
 from .drowned_plot import DrownedPlot
+from .mechanical_plot import MechanicalPlot
 from .progress import progress
 from .power_grid import FREQUENCIES, PowerGrid
 from .reconstruction import DIALOGUE, PROJECTS
@@ -56,9 +57,9 @@ def save_key(scenario):
 
 
 # One button per scenario on the start screen: (title, first mission, or None while it is not playable).
-PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot, "drowned": DrownedPlot}
+PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot, "drowned": DrownedPlot, "mechanical": MechanicalPlot}
 MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (OrmaPlot.title, "orma"),
-                (RealmsPlot.title, "realms"), (DrownedPlot.title, "drowned"), ("The Mechanical World", None),
+                (RealmsPlot.title, "realms"), (DrownedPlot.title, "drowned"), (MechanicalPlot.title, "mechanical"),
                 ("The Last Lighthouse", None), ("Free mode", FREE))
 
 

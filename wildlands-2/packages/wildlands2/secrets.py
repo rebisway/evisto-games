@@ -77,6 +77,22 @@ DROWNED = (
 )
 
 
+MECHANICAL = (
+    Secret("E01", (136, 61, 115), "north", "Apprentice's cap", "Too large for a child, too small for a master."),
+    Secret("E02", (176, 61, 246), "west", "Miller's whistle", "It called the water, and the water came."),
+    Secret("E03", (308, 61, 146), "northwest", "Stoker's coin", "Flattened by the last train which ever left."),
+    Secret("E04", (462, 61, 136), "north", "Blown fuse", "It gave its life for a village dance."),
+    Secret("E05", (570, 62, 254), "northeast", "Chalk stub", "Someone wrote on the wall: neither, and yet."),
+    Secret("E06", (540, 61, 388), "east", "Faulty gear", "Thirteen teeth. Nobody ever knew why."),
+    Secret("E07", (328, 75, 596), "southwest", "Season ticket", "Valid on every line, for as long as the land walks."),
+    Secret("E08", (223, 61, 550), "southwest", "Tin heart", "An automaton had asked for one."),
+    Secret("E09", (123, 61, 412), "west", "Surveyor's plumb line", "It never hung quite straight. Now you know why."),
+    Secret("E10", (368, 31, 364), "southeast", "First screw", "Everything else was built around it."),
+    Secret("E10", (337, 61, 367), "southwest", "Builders' oath", "Whoever wakes it will not stop it.",
+           ((340, 61, 362), (342, 61, 366)), ((337, 61, 363), (341, 61, 369))),
+)
+
+
 def shrine(valley):
     """A gem on its base, as (centre, extent, material) boxes around the middle of the cell."""
     metal, gem = (COPPER, WATER) if valley else (BRONZE, VIOLET)

@@ -6,6 +6,7 @@ import random
 from .depths import Depths
 from .drowned import DECK, MEADOW, TOWER
 from .islands import SkyIslands
+from .mechanical import BALLAST, MOSS, TIMBER
 from .observatory import Observatory
 from .realms import EARTH, FIRE, LAND, LIGHT, METAL, SITES
 from .sanctuary import Sanctuary
@@ -21,9 +22,10 @@ STRIDE = 1.9                 # blocks between two footsteps
 BIRDS, OWL, DROPS = ("bird_1", "bird_2", "bird_3"), ("owl",), ("drop_1", "drop_2", "drop_3")
 GULLS, DEEP = ("gull_1", "gull_2", "bird_3"), ("bubble_1", "bubble_2", "bubble_3", "whale")
 STROKE = 3.2                 # blocks between two strokes of the swimmer
-TOOLS = {"axe": "chop", "reinforced pickaxe": "mine", "metal pick": "mine", "torches": "place",
+TOOLS = {"axe": "chop", "reinforced pickaxe": "mine", "metal pick": "mine", "torches": "place", "work hammer": "chop", "wrench": "tool",
          "multi-tool": "tool", "scanner": "tool",
          "maul": "chop", "stone pickaxe": "mine"}
+MACHINES = {"steam": .3, "train": .5, "conveyor": .3, "gears": .22, "heartbeat": .8, "heart asleep": .4}     # loops of the works
 STONY = (FIRE, METAL)        # realms of bare rock
 ACTION_KEYS = "123456efgnv"
 
@@ -39,7 +41,9 @@ def surface(session):
         return "sand" if site in (EARTH, LIGHT) else "stone" if site in STONY else "grass"
     if TOWER <= (block or 0) <= MEADOW:
         return "grass" if block == MEADOW else "wood" if block == DECK else "stone"
-    if block in (SOIL, HUMUS, ROAD):
+    if block in (MOSS, TIMBER):
+        return "grass" if block == MOSS else "wood"
+    if block in (SOIL, HUMUS, ROAD, BALLAST):
         return "sand"
     return "grass" if block in (None, GRASS, LEAVES) else "wood" if block == PLANK else "stone"
 
@@ -126,7 +130,7 @@ class Sounds:
             "ended": ended or getattr(world, "finale", None) is not None,
             "swing": session.hotbar.swing, "pieces": pieces(session), "position": tuple(session.position),
             "swimming": getattr(session, "swimming", False), "sonar": getattr(getattr(world, "current", None), "age", None),
-            "driving": bool(getattr(world, "driving", False)), "lift": session.controls.lift, "fall": getattr(session, "speed_up", 0.)}
+            "driving": bool(getattr(world, "driving", False)), "riding": getattr(world, "riding", None), "lift": session.controls.lift, "fall": getattr(session, "speed_up", 0.)}
 
     def events(self, ui, session, now, last):
         clock = ui.time()
@@ -152,6 +156,8 @@ class Sounds:
         if now["driving"] != last["driving"]:
             powered = not sailing or session.powered
             self.effect(ui, ("rover_start" if now["driving"] else "rover_stop") if powered else "creak_1", .6)
+        if now["riding"] != last["riding"]:
+            self.effect(ui, "whistle" if now["riding"] == "train" else "lock", .6)
         if now["swimming"] and not last["swimming"] or sailing and self.sunk(session, now) and not self.sunk(session, last):
             self.effect(ui, "dive", .6)
         if now["goal"] == last["goal"] and isinstance(now["sonar"], float) and now["sonar"] < last["sonar"]:
@@ -221,7 +227,7 @@ class Sounds:
     def steps(self, ui, session, now, last):
         world = session.world
         if (getattr(world, "driving", False) or getattr(world, "drone", None) or getattr(session, "fly", False)
-                or isinstance(world, SkyIslands) and (world.flight or world.travel)):
+                or now["riding"] or isinstance(world, SkyIslands) and (world.flight or world.travel)):
             self.walked = 0.
             return
         if last["lift"] > 0 and not now["lift"] or last["fall"] < -3 and not now["fall"]:
@@ -253,6 +259,7 @@ class Sounds:
             heard = session.finale_meshes.heard
             wanted.update(desert=session.plot.desert*(1-climate), wind=.35*max(climate, 1-2*session.plot.desert), rain=.5*("drop" in heard),
                           rocket=.8*("flame" in heard), drone=.25*(world.drone is not None and session.plot.flyer == "drone"))
+            wanted.update((name, volume) for name, volume in MACHINES.items() if name in heard)
             heard.clear()
             afloat = hasattr(session, "swimming") and not world.over
             if world.driving:
@@ -263,6 +270,9 @@ class Sounds:
                 if wet:
                     wanted["wind"] = 0.
                 callers = DEEP if wet else GULLS if self.water else ()
+            if "heartbeat" in wanted or "heart asleep" in wanted:       # chamber under the ground
+                wanted.update(cave=.35, wind=0., desert=0.)
+                callers = DROPS
             if climate < .4 and session.plot.desert > .5:
                 callers = ()
             elif session.plot.clouds(world, session.position) > 3:
