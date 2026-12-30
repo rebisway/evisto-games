@@ -259,7 +259,7 @@ class Isles:
             for b in range(cz-world.NEAR, cz+world.NEAR+1):
                 for kind, copies in world.copies((a, b)).items():
                     result.append({"mesh": models.mesh(ui, kind), "at": (a*world.CHUNK, GROUND, b*world.CHUNK),
-                                   "transforms": copies, "params": params})
+                                   "transforms": copies, "still": True, "params": params})
         for step, (index, away, angle, height, size) in enumerate(ISLES):
             a, b = SITES[index]
             at = a+away*math.sin(angle), GROUND+height+.7*math.sin(ui.time()*.3+step), b+away*math.cos(angle)

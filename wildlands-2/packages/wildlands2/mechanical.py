@@ -267,10 +267,10 @@ class Works:
             for b in range(cz-world.NEAR, cz+world.NEAR+1):
                 for kind, copies in world.copies((a, b)).items():
                     result.append({"mesh": models.mesh(ui, kind), "at": (a*world.CHUNK, GROUND, b*world.CHUNK),
-                                   "transforms": copies, "params": params})
+                                   "transforms": copies, "still": True, "params": params})
         for (a, b), copies in railway.groups():
             if math.hypot(a-x, b-z) < 190:
-                result.append({"mesh": models.mesh(ui, "rails"), "at": (a, FLOOR, b), "transforms": copies, "params": params})
+                result.append({"mesh": models.mesh(ui, "rails"), "at": (a, FLOOR, b), "transforms": copies, "still": True, "params": params})
         for a, b, lift, radius, yaw, speed, mission in WHEELS:
             if math.hypot(a-x, b-z) < 330:
                 turn = ui.time()*speed % 1. if world.running > mission else .07

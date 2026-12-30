@@ -244,7 +244,7 @@ class Forest:
             for b in range(cz-world.NEAR, cz+world.NEAR+1):
                 for kind, copies in world.copies((a, b), climate).items():
                     result.append({"mesh": models.mesh(ui, kind), "at": (a*world.CHUNK, GROUND, b*world.CHUNK),
-                                   "transforms": copies, "params": params})
+                                   "transforms": copies, "still": True, "params": params})
         return result
 
 

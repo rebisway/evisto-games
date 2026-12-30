@@ -1,5 +1,6 @@
 import math
 
+from .stored import compact
 from .i18n import LANGUAGES, LOCALE, LocalizedUI, short_code, translate, tr
 from .atlas import Journey
 from .archives import CAPSULES, RECORDS, Archives
@@ -511,6 +512,7 @@ def draw_game(ui, session):
     try:
         options = settings.read(ui)
         settings.apply(session,options["quality"])
+        compact(ui.data)
         screen = LocalizedUI(ui,options["quality"])
         session = draw_localized(screen,session)
         SOUNDS.frame(screen,session,options["sound"])

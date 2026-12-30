@@ -2,6 +2,8 @@
 
 from functools import lru_cache
 
+from .stored import unpack
+
 LOW, MEDIUM, HIGH = range(3)
 SAVE_KEY = "wildlands2_settings"
 ROWS = (("quality", "Graphics", ("Low", "Medium", "High"), 330),
@@ -14,7 +16,7 @@ PLANET = ((2, 4, 110, .005, False), (3, 5, 165, .006, True), (3, 7, 220, .008, T
 
 
 def read(ui):
-    saved = ui.data.get(SAVE_KEY) or {}
+    saved = unpack(SAVE_KEY, ui.data.get(SAVE_KEY)) or {}
     result = {}
     for name, _, choices, _ in ROWS:
         value = saved.get(name, DEFAULT[name])

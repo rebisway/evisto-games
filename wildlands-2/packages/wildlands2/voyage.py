@@ -412,7 +412,7 @@ class Scenery:
             for b in range(cz-world.NEAR, cz+world.NEAR+1):
                 for kind, copies in world.copies((a, b)).items():
                     result.append({"mesh": models.mesh(ui, kind), "at": (a*world.CHUNK, drowned.GROUND, b*world.CHUNK),
-                                   "transforms": copies, "params": params})
+                                   "transforms": copies, "still": True, "params": params})
         for a, b in drowned.SPRINGS:
             if math.hypot(a-x, b-z) < 70 and world.sea > drowned.elevation(a, b)+2:
                 result.append({"mesh": models.mesh(ui, "air spring"), "at": (a+.5, drowned.elevation(a, b)+1, b+.5), "params": params})

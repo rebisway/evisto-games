@@ -5,7 +5,9 @@ from functools import lru_cache
 from pathlib import Path
 import math
 
+from . import view
 from .settings import HIGH, graded
+from .stored import Stored
 
 # Languages of Evisto: code given to ui.lang, name shown on the start screen.
 LANGUAGES = (("en-us","English"),("fr-fr","Français"),("de-de","Deutsch"),("es-es","Español"),
@@ -39,23 +41,6 @@ def translate(text):
 
 def tr(text,*values):
     return translate(text).format(*(translate(value) for value in values))
-
-
-class Stored:
-    """Saved data which tells the wrapper about each write."""
-
-    def __init__(self,ui):
-        self.ui = ui
-
-    def __getattr__(self,key):
-        return getattr(self.ui.raw.data,key)
-
-    def __getitem__(self,key):
-        return self.ui.raw.data[key]
-
-    def __setitem__(self,key,value):
-        self.ui.stored = True
-        self.ui.raw.data[key] = value
 
 
 class LocalizedUI:
@@ -93,7 +78,21 @@ class LocalizedUI:
     def scene3d(self,draws,**kwargs):
         draws = [self.facing(draw,kwargs["eye"]) if isinstance(draw,dict) and "glow" in draw else draw
                  for draw in draws]
+        draws = view.seen(draws,kwargs["eye"],kwargs["target"],kwargs["fov"],kwargs["height"])
         return self.raw.scene3d(draws,**{**kwargs,"shader":graded(kwargs["shader"],self.quality)})
+
+    def mesh_upload(self,vertices,*args,**kwargs):
+        handle = self.raw.mesh_upload(vertices,*args,**kwargs)
+        view.learn(handle,vertices)
+        return handle
+
+    def mesh_update(self,handle,vertices,*args,**kwargs):
+        view.learn(handle,vertices)
+        return self.raw.mesh_update(handle,vertices,*args,**kwargs)
+
+    def mesh_release(self,handle):
+        view.BOUNDS.pop(handle,None)
+        return self.raw.mesh_release(handle)
 
     def combo(self,label,index,items):
         return self.raw.combo(translate(label),index,[translate(item) for item in items])
