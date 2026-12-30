@@ -15,16 +15,18 @@ from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
 from .saving import Saving
-from .shop_window import SHARE, ShopWindow
+from .shop_window import ShopWindow
+from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, PALE, TEXT, Toolbar
-from .town_panel import BASIN, amounts, chosen_shop, describe, draw_town, growing
+from .town_panel import BASIN, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
+from .window import SHARE
 from .workshop import new_place
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "v", "b", "p", "n", "o", "h", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "v", "b", "p", "n", "o", "h", "i", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "reclaim_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 556
 SCENE_SHAPE = .4544         # the same, against the width of the widget
@@ -35,7 +37,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window")
 
 
 def terrain_water(world):
@@ -59,7 +61,9 @@ class Game:
         self.things = Things()
         self.nature = NatureView()
         self.saving = Saving()
-        self.bar, self.shop_window = Toolbar(), ShopWindow()
+        self.bar, store = Toolbar(), StoreWindow()
+        self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow()}      # by kind of place
+        self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
         self.asked = 0.             # seconds left to confirm a new game
         self.collecting = False     # the pointer is the brush which marks the waste
@@ -93,14 +97,14 @@ class Game:
         self.things.planned = self.plan()
         things = self.things.draws(ui, self.world, camera, self.chosen, dt, brush if self.collecting else 0, self.visit)
         things += self.nature.draws(ui, self.world.settlement, camera, self.quality.level, dt)
-        shop = chosen_shop(self)
-        if shop:                    # its window stands beside the scene
+        opened = self.opened
+        if opened:                  # its window stands beside the scene
             ui.begin_columns([1 - SHARE, SHARE])
         self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
                                           hovered, self.selected, SCENE_HEIGHT, things, brush, self.nature.mirror))
-        if shop:
+        if opened:
             ui.next_column()
-            if not self.shop_window.draw(ui, translator(ui.lang), self.world.settlement.yard, shop, SCENE_SHAPE / SHARE):
+            if not self.windows[opened.kind].draw(ui, translator(ui.lang), self, opened, SCENE_SHAPE / SHARE):
                 self.chosen = None
             ui.end_columns()
         turning = self.visit.look(ui, not (self.collecting or self.planting or self.placing))
@@ -133,6 +137,32 @@ class Game:
             self.visit.fly_to(self.world.terrain, *aim)
         elif aim:
             self.camera.fly_to(*aim)
+
+    @property
+    def opened(self):
+        """The chosen place whose window is open, or None."""
+        kind, number = self.chosen or (None, 0)
+        place = self.world.settlement.yard.places[number] if kind == "place" else None
+        if place is None or not place.built:
+            self.rising = place
+            return None
+        return place if place.kind in self.windows and place is not self.rising else None
+
+    def open(self, place):
+        """Choose a place, or nothing."""
+        self.clear()
+        if place:
+            self.rising, self.chosen = None, ("place", self.world.settlement.yard.places.index(place))
+
+    def follow(self, agent):
+        """Choose somebody and look at them."""
+        self.clear()
+        self.chosen = "agent", agent.id
+        self.camera.x, self.camera.z, self.camera.approach = agent.x, agent.z, None
+        if self.visit.view == "fly":
+            self.visit.fly_to(self.world.terrain, agent.x, agent.z)
+        elif self.visit.view:
+            self.visit.follow(self.world.settlement, agent.id)
 
     @property
     def seen_by(self):
@@ -234,7 +264,7 @@ class Game:
                 if not self.refused:
                     self.placing, self.chosen = None, ("place", len(town.yard.places) - 1)
         elif left and not self.left_down:
-            self.chosen = seen or self.nearest()
+            self.chosen, self.rising = seen or self.nearest(), None
             self.selected = None if self.chosen or self.visit.view else self.hovered
         if right:
             self.clear()
@@ -297,6 +327,7 @@ class Game:
                   sum(town.nature.seeds.values()), len(town.spots), town.nature.trees, 100 * town.nature.living, max(0., terrain_water(self.world)),
                   len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
                   sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places),
-                  len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain))
+                  len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain),
+                  ("", "store", "craft_shop").index(self.windows[self.opened.kind].title if self.opened else ""))
         for name, value in zip(CHANNELS, values):
             ui.shared["reclaim_" + name] = value

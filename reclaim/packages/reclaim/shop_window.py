@@ -1,32 +1,23 @@
 """The window of the workshop: what can be made, what is being made, what is ready."""
-from .toolbar import EDGE, GOOD, ICONS, PALE, SHORT, TEXT, Panel
+from .toolbar import EDGE, GOOD, ICONS, PALE, SHORT, TEXT
+from .window import WIDE, Window
 from .workshop import LONGEST, RECIPES
 
-SHARE = .36                 # of the width of the scene
-WIDE = 600.                 # units of the window
 CARD, PICTURE = 112., 92.
 MADE = 74.                  # units of a picture in the rows below the cards
 
 
-class ShopWindow(Panel):
-    def draw(self, ui, tr, yard, shop, ratio):
-        """Its height is `ratio` times its width. False when the player closes it."""
-        self.begin(ui, WIDE, WIDE * ratio, "#1B2226")
-        self.text(tr("craft_shop"), 10, 26, TEXT, 1.3)
-        closed = self.button("give_up", tr("leave_shop") + " (H)", WIDE - 50, 6, 42)
+class ShopWindow(Window):
+    title, key = "craft_shop", "H"
+
+    def fill(self, tr, game, shop):
+        yard = game.world.settlement.yard
         y = self.heading(tr("to_make"), 58)
         for name, recipe in RECIPES.items():
             self.card(tr, yard, shop, name, recipe, y)
             y += CARD + 8
         self.queue(tr, shop, self.heading(tr("in_hand"), y + 6))
         self.ready(tr, yard, self.heading(tr("made"), y + 6 + 32 + MADE + 24))
-        self.end()
-        return not closed
-
-    def heading(self, text, y):
-        self.text(text, 10, y + 10, EDGE, .95)
-        self.box(18, y + 24, WIDE - 36, 1, "#46545B")
-        return y + 32
 
     def card(self, tr, yard, shop, name, recipe, y):
         """A thing with what it takes, in orange when the camp has not enough of it. A click orders one."""

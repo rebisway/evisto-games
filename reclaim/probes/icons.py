@@ -172,6 +172,26 @@ def saw():
     return join((blade, (0, 0, 0), 1, straight), (slab(((-.10, -.62), (.14, -.62), (.17, -.28), (-.08, -.28)), .12, "can", 1.2), (0, 0, 0), 1, straight))
 
 
+def hung(shape):
+    return join((shape, (0, 0, 0), 1, upright(-.6)))
+
+
+def rake():
+    """Shorter than that of the inhabitants, as the spade, to be known when they are small."""
+    shape = Shape().bar((0, -.75, 0), (0, .45, 0), .045, "wood", 12, 1.2)
+    shape.box((0, .47, 0), (.85, .09, .09), "tin", tone=1.2)
+    for n in range(7):
+        shape.bar((-.38 + .127 * n, .47, .02), (-.38 + .127 * n, .72, .05), .028, "tin", 8, 1.2, end=.012)
+    return join((shape, (0, 0, 0), 1, rolled(-.6)))
+
+
+def spade():
+    shape = Shape().bar((0, -.70, 0), (0, .20, 0), .045, "wood", 12, 1.2)
+    shape.bar((-.16, -.72, 0), (.16, -.72, 0), .045, "wood", 12, 1.2)
+    blade = slab(((-.22, .15), (.22, .15), (.21, .52), (0, .72), (-.21, .52)), .05, "tin", 1.3)
+    return join((shape, (0, 0, 0), 1, rolled(2.5)), (blade, (0, 0, 0), 1, rolled(2.5)))
+
+
 def tools():
     return join((mallet(), (0, 0, .14), 1, rolled(.75)), (saw(), (0, 0, -.10), 1.05, rolled(-.75)))
 
@@ -202,7 +222,10 @@ PAINT = {"pause": pause, "play": play, "speed": speed, "day": day, "quality": qu
          "who": lambda: person(3), "new_game": lambda: arrow_round("yellow_paint"), "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,
-         "scrap_wood": models_waste.planks, "scrap_metal": models_waste.iron, "scrap_rubber": models_yard.tyres, "gravel": models_yard.gravel,
+         "scrap_wood": models_waste.planks, "scrap_metal": models_waste.iron, "scrap_rubber": models_yard.tyres, "mixed_waste": models_waste.sack,
+         "organic_waste": models_yard.organic, "scrap_glass": models_yard.glass_crate, "scrap_plastic": models_yard.plastic, "inert_residue": models_yard.residue,
+         "tongs": lambda: hung(models_people.tongs()), "rake": rake, "hammer": lambda: join((mallet(), (0, 0, 0), 1, rolled(-.6))),
+         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "gravel": models_yard.gravel,
          "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(3)}}
 TREES = "birch", "bush", "pine", "spruce", "oak"
 # where the eye is, from the front: turn and height in degrees

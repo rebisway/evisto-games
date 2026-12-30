@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "store",
+  "title": "Magasin",
+  "presentation": "..",
+  "probe": "store.py",
+  "script": "store.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "start", "channel": "reclaim_window", "op": "eq", "value": 0},
+    {"snapshot": "opened", "channel": "reclaim_window", "op": "eq", "value": 1},
+    {"snapshot": "closed", "channel": "reclaim_window", "op": "eq", "value": 0},
+    {"snapshot": "clicked", "channel": "reclaim_window", "op": "eq", "value": 1},
+    {"snapshot": "planting", "channel": "reclaim_window", "op": "eq", "value": 0}
+  ],
+  "artifacts": ["values.txt", "store.png", "clicked.png", "seeds.png", "planting.png"],
+  "visual_review": true
+}
