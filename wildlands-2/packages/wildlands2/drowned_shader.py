@@ -98,7 +98,7 @@ vec4 surface(vec3 p, vec3 w, vec3 normal, vec2 uv, float fallen) {
     else if(item==M_YELLOW) color=mix(vec3(.72,.49,.08),vec3(.98,.76,.20),coarse*.5+fine*.5)*(.72+.28*joint);
     else if(item==M_BLUE) color=mix(vec3(.10,.26,.44),vec3(.22,.48,.68),coarse)*(.76+.24*joint);
     else if(item==M_GLASS) {
-        if(edge>.07 && fract(cell.x*8.+floor(cell.y*8.)*.5)>.24) discard;
+        if(edge>.07) opacity=.28;
         color=edge<=.07?vec3(.30,.36,.38):vec3(.62,.86,.90);
     } else if(item==M_RELIC) {
         float line=step(.86,fract(cell.x*.5+floor(cell.y)*.37))+step(.93,fract(cell.y));
@@ -116,7 +116,7 @@ vec4 surface(vec3 p, vec3 w, vec3 normal, vec2 uv, float fallen) {
         color=mix(tip*.4,tip,clamp(fract(p.y)*1.8,0.,1.));
     } else if(item==M_LAMP) { color=vec3(1.,.86,.52); glowing=.9; }
     else if(item==M_GLOW) { color=mix(vec3(.20,.90,.78),vec3(.62,1.,.90),.5+.5*sin(param[0].w*1.7+p.x+p.z)); glowing=.9; }
-    else if(item==M_BUBBLE) { color=vec3(.80,.96,1.); glowing=.5; if(hash2(floor(gl_FragCoord.xy))>.6) discard; }
+    else if(item==M_BUBBLE) { color=vec3(.80,.96,1.); glowing=.5; opacity=.5; }
     else if(item==M_SOLAR) color=mix(vec3(.09,.15,.32),vec3(.20,.30,.52),coarse)*(.75+.25*joint);
     else if(item==M_VIOLET) { color=mix(vec3(.30,.20,.55),vec3(.70,.55,.98),fract(p.y*.6+coarse)); glowing=.18; }
     else if(item==M_BULB) color=mix(vec3(.90,.42,.20),vec3(1.,.76,.38),fine);
@@ -125,7 +125,7 @@ vec4 surface(vec3 p, vec3 w, vec3 normal, vec2 uv, float fallen) {
     else if(item==M_RED) { color=vec3(.92,.28,.20); glowing=.25; }
     else if(item==M_SILICA) color=mix(vec3(.62,.68,.68),vec3(.90,.94,.92),fine);
     else if(item==M_BELT) color=vec3(.20,.22,.24);
-    else if(item==M_FLUID || item==4) color=mix(vec3(.05,.36,.46),vec3(.42,.84,.88),soft(cell*3.+vec2(param[0].w*.35,param[0].w*.2)));
+    else if(item==M_FLUID || item==4) { color=mix(vec3(.05,.36,.46),vec3(.42,.84,.88),soft(cell*3.+vec2(param[0].w*.35,param[0].w*.2))); opacity=.7; }
     else if(item==9 || item==5) { color=vec3(1.,.82,.36); glowing=.45; }
     else if(item==2 || item==6) color=vec3(.54,.56,.58);
     else if(item==3) color=vec3(.30,.20,.14);

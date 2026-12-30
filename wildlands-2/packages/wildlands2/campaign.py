@@ -462,5 +462,5 @@ class Campaign:
                             yield tuple((x+i,y+j,z+k) for i,j,k in corners),normal,material
                 if district is self.districts[VILLAGE] and 15 <= z-district.z <= 17:
                     if district.quest.blocks.get((x-district.x,0,z-district.z)) is None:
-                        y=GROUND-.17
+                        y=GROUND+.72                    # over the bed, whose top is at GROUND
                         yield ((x,y,z+1),(x+1,y,z+1),(x+1,y,z),(x,y,z)),(0,1,0),WATER

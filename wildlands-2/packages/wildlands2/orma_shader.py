@@ -113,7 +113,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     } else if(item==M_FRAME) color=mix(vec3(.17,.19,.22),vec3(.34,.36,.39),coarse)*(.75+.25*smoothstep(0.,.05,edge));
     else if(item==M_GLASS) {
         float glint=abs(fract(cell.x+cell.y)-.5);
-        if(edge>.045 && (glint>.03 || fract(cell.y)<.55 || fract(cell.x)<.55)) discard;
+        if(edge>.045) opacity=glint>.03 || fract(cell.y)<.55 || fract(cell.x)<.55?.24:.7;
         color=edge<=.045?vec3(.82,.86,.88):vec3(.72,.90,.96);
     } else if(item==M_PIPE) color=mix(vec3(.13,.36,.58),vec3(.27,.58,.80),coarse);
     else if(item==M_GREEN) { color=vec3(.30,.92,.48); glowing=.45; }
@@ -150,6 +150,8 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     else if(item==M_FLUID || item==4) {
         vec2 flow=cell*3.+vec2(param[0].w*.35,param[0].w*.2);
         color=mix(vec3(.06,.30,.40),vec3(.45,.80,.84),soft(flow));
+        float slant=1.-abs(normalize(p-param[3].xyz-vec3(0.,1.6,0.)).y);
+        opacity=mix(.58,.96,slant*slant*slant);
     } else if(item==M_CROP) color=mix(vec3(.16,.34,.10),vec3(.52,.72,.24),fine);
     else if(item==9 || item==5) { color=vec3(1.,.80,.30); glowing=.35; }
     else if(item==2 || item==6) color=vec3(.50,.54,.58);

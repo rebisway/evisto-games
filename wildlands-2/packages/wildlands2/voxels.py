@@ -228,8 +228,9 @@ class VoxelWorld:
                 if other not in CLEAR or other == material:
                     continue
                 if material == FLUID:
-                    if b == 1:
-                        quad(vertices, tuple((x+i, y+.82, z+k) for i, j, k in corners), normal, material)
+                    # The sides are seen where nothing holds the water back.
+                    if b == 1 or b == 0 and other is None:
+                        quad(vertices, tuple((x+i, y+.82*j, z+k) for i, j, k in corners), normal, material)
                     continue
                 axis = 0 if a else 1 if b else 2
                 corners = tuple((x+i, y+j, z+k) for i, j, k in corners)

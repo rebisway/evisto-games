@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 import math
 
-from . import view
+from . import glazing, view
 from .settings import HIGH, SHADOWS, graded
 from .stored import Stored
 from .wind import MOVES
@@ -79,6 +79,7 @@ class LocalizedUI:
     def scene3d(self,draws,**kwargs):
         draws = [self.facing(draw,kwargs["eye"]) if isinstance(draw,dict) and "glow" in draw else draw
                  for draw in draws]
+        draws = glazing.layered(draws)
         sun = None
         if kwargs["shader"] in MOVES:
             kwargs["vertex"],sun = MOVES[kwargs["shader"]]
@@ -89,15 +90,34 @@ class LocalizedUI:
         return view.KEEPER.draw(self.raw,draws,**{**kwargs,"shader":graded(kwargs["shader"],self.quality)})
 
     def mesh_upload(self,vertices,*args,**kwargs):
+        solid,clear = glazing.parted(vertices)
+        handle = self.sent(solid or clear,*args,**kwargs)
+        if clear:
+            glazing.PANES[handle] = self.sent(clear) if solid else handle
+        return handle
+
+    def sent(self,vertices,*args,**kwargs):
         handle = self.raw.mesh_upload(vertices,*args,**kwargs)
         view.learn(handle,vertices)
         return handle
 
     def mesh_update(self,handle,vertices,*args,**kwargs):
-        view.learn(handle,vertices)
-        return self.raw.mesh_update(handle,vertices,*args,**kwargs)
+        self.unglaze(handle)
+        solid,clear = glazing.parted(vertices)
+        if clear:
+            glazing.PANES[handle] = self.sent(clear) if solid else handle
+        view.learn(handle,solid or clear)
+        return self.raw.mesh_update(handle,solid or clear,*args,**kwargs)
+
+    def unglaze(self,handle):
+        """Forget the clear faces of a mesh."""
+        pane = glazing.PANES.pop(handle,handle)
+        if pane != handle:
+            view.BOUNDS.pop(pane,None)
+            self.raw.mesh_release(pane)
 
     def mesh_release(self,handle):
+        self.unglaze(handle)
         view.BOUNDS.pop(handle,None)
         return self.raw.mesh_release(handle)
 

@@ -29,8 +29,17 @@ void compute(uint i)
 """
 
 
+# Opacity of the grains, in two hexadecimal digits. The others are solid.
+VEILS = {"dust": "50", "blast": "78", "smoke": "38", "steam": "38", "splash": "90"}
+
+
 def random(value):
     return math.sin(value*12.9898)*43758.5453 % 1.
+
+
+def veiled(draws, kind):
+    veil = VEILS.get(kind)
+    return [{**draw, "blend": True, "color": "#ffffff"+veil} for draw in draws] if veil else draws
 
 
 class Cloud:
@@ -69,13 +78,15 @@ class Stage:
             try:
                 buffer = f"wildlands2.{kind}.{name}"
                 made = ui.gpu_buffer(buffer, cloud.many)
-                ui.gpu_compute(CODE, [buffer], cloud.many, params=(clock, *place, strength, *drift, 0., *cloud.settings))
+                ui.gpu_compute(CODE, [buffer], cloud.many, params=(clock, 0., 0., 0., strength, *drift, 0., *cloud.settings))
                 if made is not None:
-                    return [{"mesh": mesh, "buffer": buffer, "params": params}]
+                    # Placed by the draw: the clear ones are sorted by the distance of their place.
+                    return veiled([{"mesh": mesh, "buffer": buffer, "at": tuple(place),
+                                    "params": (*(a-b for a, b in zip(params, place)), params[3])}], kind)
             except (RuntimeError, ValueError):
                 pass
             self.compute = False
-        return self.few(mesh, clock, place, strength, drift, cloud, params)
+        return veiled(self.few(mesh, clock, place, strength, drift, cloud, params), kind)
 
     @staticmethod
     def few(mesh, clock, place, strength, drift, cloud, params):

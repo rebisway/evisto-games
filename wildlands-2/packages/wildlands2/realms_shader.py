@@ -130,7 +130,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         // Stained glass between lead bars.
         vec2 pane=floor(cell*2.);
         float lead=min(min(fract(cell.x*2.),1.-fract(cell.x*2.)),min(fract(cell.y*2.),1.-fract(cell.y*2.)));
-        if(lead>.07 && hash2(pane+3.)>.62) discard;
+        if(lead>.07) opacity=hash2(pane+3.)>.62?.2:.6;
         color=lead<=.07?vec3(.24,.21,.20):mix(vec3(.96,.74,.30),mix(vec3(.30,.70,.78),vec3(.86,.38,.30),step(.6,hash2(pane))),
                                               step(.35,hash2(pane+9.)));
         glowing=lead<=.07?0.:.35;
@@ -186,6 +186,8 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     else if(item==M_FLUID || item==4) {
         vec2 flow=cell*3.+vec2(param[0].w*.35,param[0].w*.2);
         color=mix(vec3(.05,.36,.42),vec3(.42,.84,.84),soft(flow));
+        float slant=1.-abs(normalize(p-param[3].xyz-vec3(0.,1.6,0.)).y);
+        opacity=mix(.58,.96,slant*slant*slant);
     } else if(item>=M_ESSENCE && item<M_ESSENCE+10) {
         color=ESSENCES[item-M_ESSENCE]*(.86+.2*soft(cell*3.+param[0].w*.4)); glowing=.62; }
     else if(item==9 || item==5) { color=vec3(1.,.82,.36); glowing=.38; }

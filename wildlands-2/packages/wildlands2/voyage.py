@@ -383,7 +383,8 @@ class Voyage(Expedition):
                 continue
             placed = "at" in draw
             draw["params"] = (*eye, params[3]+100*(not placed))
-            draw["color"] = view if placed else f"#{ring[0]:02x}{ring[1]:02x}00" if draw["mesh"] in hidden else "#ffffff"
+            alpha = draw.get("color", "")[7:]
+            draw["color"] = (view if placed else f"#{ring[0]:02x}{ring[1]:02x}00" if draw["mesh"] in hidden else "#ffffff")+alpha
 
     def hint(self):
         text = super().hint()

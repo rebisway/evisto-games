@@ -164,7 +164,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     else if(item==M_GLASS) {
         vec2 pane=fract(cell*.5*2.);
         float bar=min(min(pane.x,1.-pane.x),min(pane.y,1.-pane.y));
-        if(bar>.08 && hash2(floor(cell)+3.)>.35) discard;
+        if(bar>.08) opacity=hash2(floor(cell)+3.)>.35?.2:.45;
         color=bar<=.08?vec3(.50,.38,.18):vec3(.70,.88,.86);
         glowing=bar<=.08?0.:.2;
     } else if(item==M_CONSOLE) {
@@ -193,6 +193,8 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         vec2 flow=cell*2.2+vec2(param[0].w*.3,-param[0].w*.7);
         float wave=soft(flow);
         color=mix(vec3(.10,.42,.50),vec3(.50,.84,.86),wave)+vec3(.18)*smoothstep(.72,.85,wave);
+        float slant=1.-abs(normalize(p-param[3].xyz-vec3(0.,1.6,0.)).y);
+        opacity=mix(.58,.96,slant*slant*slant);
     }
     else if(item==9 || item==5) { color=vec3(1.,.80,.34); glowing=.40; }
     else if(item==2 || item==6) color=vec3(.56,.57,.57);

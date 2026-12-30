@@ -49,13 +49,11 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     // The dome normals point to the camera.
     if(item==19) return vec4(sky(-n,param[3].w),1.);
     if(item==22) {
-        // Ball of light on a card facing the camera. The view has no transparency:
-        // pixels are dropped at random, more and more towards the rim.
+        // Ball of light on a card facing the camera, fainter towards the rim.
         float r=length(p.xy), t=param[0].w;
         float wave=valueNoise(p.xy*2.6+vec2(t*.5,-t*.7));
         float density=pow(max(0.,1.-r*(.92+.16*wave)),2.1)*1.9*(.92+.08*sin(t*2.3));
-        float grain=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+5.588*floor(mod(t*60.,64.)),vec2(.06711056,.00583715))));
-        if(density<=grain) discard;
+        opacity=min(1.,density);
         vec3 light=mix(vec3(1.,.60,.18),vec3(1.,.85,.48),smoothstep(.75,.3,r));
         return vec4(mix(light,vec3(1.,.98,.88),smoothstep(.36,.05,r)),1.);
     }
@@ -115,6 +113,10 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         float foam=valueNoise(flow*vec2(12.,top?9.:1.65))*.36+ribbon*.64;
         color=mix(vec3(.055,.25,.31),vec3(.49,.81,.82),smoothstep(.24,.74,foam));
         color=mix(color,vec3(.86,.95,.93),smoothstep(.66,.83,foam)*(top?.45:1.));
+        if(top) {
+            float slant=1.-abs(normalize(p-param[3].xyz-vec3(0.,1.6,0.)).y);
+            opacity=mix(.58,.96,slant*slant*slant);
+        }
     }
     if(item==20) color=mix(vec3(.16,.29,.09),vec3(.55,.64,.24),fract(p.y)*2.);
     if(item==21) {

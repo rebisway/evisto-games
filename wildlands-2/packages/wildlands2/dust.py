@@ -6,6 +6,7 @@ OpenGL has no compute shader: a small cloud is then computed here, with the same
 from array import array
 import math
 
+from .staging import veiled
 from .finale import cuboid
 from .surroundings import upload
 from .voxels import SAND
@@ -91,7 +92,7 @@ class Dust:
                 made = [ui.gpu_buffer(name, MANY) for name in (BUFFER, BUFFER+".speed")]
                 ui.gpu_compute(CODE, [BUFFER, BUFFER+".speed"], MANY, params=(dt, *place, strength, yaw, spread, self.clock))
                 if made[0] is not None:
-                    return [{"mesh": mesh, "buffer": BUFFER, "params": params}]
+                    return veiled([{"mesh": mesh, "buffer": BUFFER, "params": params}], "dust")
             except (RuntimeError, ValueError):
                 pass
             self.compute = False

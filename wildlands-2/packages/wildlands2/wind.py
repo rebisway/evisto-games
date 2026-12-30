@@ -4,7 +4,18 @@ The picture of the shadows is made without the shader of the pixels: what this o
 """
 
 START = "    vec3 n=normalize(normal);\n"
+PAINT = "vec4 shade("
 SKY, GLOW = 19, 22           # materials of the sky and of the balls of light
+# `opacity` is lowered by the clear materials. The solid draws ignore it: their alpha would leave a hole in the picture.
+VEIL = """
+float opacity=1.;
+"""
+SHOWN = """
+vec4 shade(vec3 p, vec3 normal, vec2 uv) {
+    vec4 seen=painted(p,normal,uv);
+    return vec4(seen.rgb,param[1].a<1.?opacity*param[1].a:1.);
+}
+"""
 MOVES = {}                   # shader -> its function for the vertices, and the direction of its sun
 
 # Both functions depend on the place alone: the shader of the pixels takes the motion off to find the pattern of a leaf.
@@ -50,8 +61,9 @@ vec3 move(vec3 position, vec3 normal, vec2 uv, vec3 at) {{
     return position;
 }}
 """
-    assert shader.count(START) == 1
-    made = BREEZE+shader.replace(START, START+f"""    if({among(grass)}) p-=bent(p-bent(p,{wet}),{wet});
+    assert shader.count(START) == shader.count(PAINT) == 1
+    shader = shader.replace(PAINT, "vec4 painted(")+SHOWN
+    made = VEIL+BREEZE+shader.replace(START, START+f"""    if({among(grass)}) p-=bent(p-bent(p,{wet}),{wet});
     else if({moving}) p-=flutter(p);
 """)
     MOVES[made] = vertex, sun
