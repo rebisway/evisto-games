@@ -12,7 +12,7 @@ from .depths import Depths
 from .finale import DURATION, FinaleMeshes, draw_finale
 from .expedition import Expedition
 from .forge import AncientForge
-from . import glyphs, saves, settings
+from . import footing, glyphs, saves, settings
 from .hints import Help, beam
 from .hotbar import SLOT_KEYS, TOOL_SHADER, Hotbar
 from .hud import draw_help, draw_strip
@@ -618,8 +618,9 @@ def draw_localized(ui, session):
             boost = 2.7*(2.7 if ui.key_down("shift") else 1.)
             session.air_move(dx*boost,(rise-descend)*5.*dt,dz*boost,dt)
         else:
-            controls.jump(ui.key("space") or "a" in press,dt)
+            controls.jump(ui.key("space") or "a" in press,dt,footing.floor(session))
             session.move(dx,dz)
+            footing.stop(session,start)
         controls.animate(math.hypot(session.position[0]-start[0],session.position[2]-start[2]),dt)
         if session.journey:
             session.journey.walk(session.position)

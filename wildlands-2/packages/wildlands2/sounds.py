@@ -162,7 +162,7 @@ class Sounds:
             "ended": ended or getattr(world, "finale", None) is not None,
             "swing": session.hotbar.swing, "pieces": pieces(session), "position": tuple(session.position),
             "swimming": getattr(session, "swimming", False), "sonar": getattr(getattr(world, "current", None), "age", None),
-            "driving": bool(getattr(world, "driving", False)), "riding": getattr(world, "riding", None), "lift": session.controls.lift, "fall": getattr(session, "speed_up", 0.)}
+            "driving": bool(getattr(world, "driving", False)), "riding": getattr(world, "riding", None), "lift": session.controls.airborne, "fall": getattr(session, "speed_up", 0.)}
 
     def events(self, ui, session, now, last):
         clock = ui.time()
@@ -262,7 +262,7 @@ class Sounds:
                 or now["riding"] or isinstance(world, SkyIslands) and (world.flight or world.travel)):
             self.walked = 0.
             return
-        if last["lift"] > 0 and not now["lift"] or last["fall"] < -3 and not now["fall"]:
+        if last["lift"] and not now["lift"] or last["fall"] < -3 and not now["fall"]:
             self.effect(ui, "land", .5)
             self.walked = 0.
         (x, _, z), (a, _, c) = now["position"], last["position"]

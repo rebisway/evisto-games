@@ -7,6 +7,7 @@ from .atlas import Journey
 from .building import LABELS, Build
 from .controls import Controls
 from .dust import Dust
+from . import footing
 from .fabrics import Fabrics
 from .hoists import Hoists
 from .flags import Flags
@@ -526,8 +527,9 @@ class Expedition:
                 story.rover = [*self.position, self.yaw]
             else:
                 if not self.swim(ui, dx, dz, dt):
-                    controls.jump(ui.key("space") or "a" in press, dt)
+                    controls.jump(ui.key("space") or "a" in press, dt, footing.floor(self))
                     self.move(dx, dz)
+                    footing.stop(self, start)
                 if self.vehicles.kind:
                     self.vehicles.stop(ui)
             self.position = self.campaign.settle(self.position)
