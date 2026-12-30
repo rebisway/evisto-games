@@ -188,9 +188,11 @@ class Sorting(Task):
         self.placed, self.carried = [*self.placed, self.carried], None
         return True
 
-    def shown(self, brush, at, pulses):
+    def shown(self, brush, at, pulses, heard=False):
         """A crystal whose size follows its pulses."""
         beat = max(0., math.sin(brush.clock*pulses*1.6))**4
+        if heard:
+            ring(brush, at, pulses)
         brush.add("low crystal" if pulses < 4 else "high crystal", at, .8+.35*beat, (brush.clock*.05 % 1., 0, 0))
 
     def draw(self, story, brush, position, current):
@@ -203,22 +205,34 @@ class Sorting(Task):
                 self.shown(brush, (cell[0]+.1+.4*step, cell[1]+.7, cell[2]+.5), self.crystals[item][1])
         if not current:
             return
+        # Only one crystal is heard: the one carried, or the closest.
+        left = [index for index in range(len(self.crystals)) if index not in self.placed]
+        singer = None if self.carried is not None or not left else min(left, key=lambda index: distance(position, self.crystals[index][0]))
         for index, (cell, pulses) in enumerate(self.crystals):
             if index not in self.placed and index != self.carried:
-                self.shown(brush, (cell[0]+.5, cell[1], cell[2]+.5), pulses)
+                self.shown(brush, (cell[0]+.5, cell[1], cell[2]+.5), pulses, index == singer)
                 brush.row(cell, 1.7, [True]*pulses)
         if self.carried is not None:
             x, y, z = position
             a, _, c = self.target(story, position)
             way = math.atan2(a+.5-x, c+.5-z)
-            self.shown(brush, (x+.9*math.sin(way), y+.8, z+.9*math.cos(way)), self.crystals[self.carried][1])
+            self.shown(brush, (x+.9*math.sin(way), y+.8, z+.9*math.cos(way)), self.crystals[self.carried][1], True)
+
+
+def ring(brush, at, pulses):
+    """Note of a crystal, at the moment when it swells."""
+    count = math.floor((brush.clock*pulses*1.6-math.pi/2)/math.tau)
+    if brush.beat(("crystal", pulses), count):
+        near_ = max(0., 1-math.dist(at, brush.position)/11)
+        if near_:
+            brush.call("crystal_low" if pulses < 4 else "crystal_high", .55*near_)
 
 
 class Crossing(Route):
     """Lamps to reach one after the other. Between them the lantern weakens and the shadows come closer."""
 
     SAFE, LOSS = 4.5, 9.     # radius of the light of a lamp, and what the lantern loses in a second
-    left, called = 100., 0.
+    left, caught = 100., False
 
     def tick(self, story, position, dt):
         last = self.points[self.passed-1] if self.passed else self.points[0]
@@ -231,6 +245,7 @@ class Crossing(Route):
                 self.left = 100.
                 position[:] = last[0]+.5, float(last[1]), last[2]+1.5
                 story.message = "The shadows close in: you step back to the last lamp."
+                self.caught = True
                 return True
         return super().tick(story, position, dt)
 
@@ -239,6 +254,9 @@ class Crossing(Route):
             brush.model("street lamp" if index < self.passed or not current else "bare post", cell)
         if not current:
             return
+        if self.caught:
+            self.caught = False
+            brush.call("shadow_2", .8)
         brush.beacon(self.points[self.passed], True, True, False)
         x, y, z = position
         if distance(position, self.points[0]) < 70:
@@ -252,6 +270,11 @@ class Crossing(Route):
 def shadow(brush, at, angle, index=0, scale=1.):
     """A creature of shadow which looks towards the light."""
     x, y, z = at
+    brush.loop("murmur", at, .5, 24)
+    if brush.beat(("shadow", index), math.floor(brush.clock/(16+2.3*(index % 5))+index*.37)):
+        far = math.dist(at, brush.position)
+        if far < 26:
+            brush.call(f"shadow_{1+index % 3}", .5*(1-far/26))
     y += .12+.1*math.sin(brush.clock*1.7+index)
     brush.add("shadow", (x, y, z), scale*(1.+.05*math.sin(brush.clock*2.3+index)), ((angle+math.pi)/math.tau, 0, 0))
 

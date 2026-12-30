@@ -6,7 +6,7 @@ from .ascent import RIDES
 from .finale import ease, mix, offset
 from .lighthouse import (BEACONS, CRYSTAL, FOREST, HIGH, KEEP, LANTERN, LAST, MINE, OBSERVATORY, REFUGE, SKY, SUMMIT,
                          TOWER, TOWERS, VAULT, VILLAGE, WORKS, elevation)
-from .lighthouse_puzzles import beam, shadow
+from .lighthouse_puzzles import beam, ring, shadow
 from .line import stage
 from .orma_scenes import caption
 from .staging import film, salute, walk, wave
@@ -71,6 +71,8 @@ CROWN = TOWER[0]+.5, SUMMIT+3.6, TOWER[1]+.5
 def mechanism(brush, story, clock, turning, force=0.):
     """Rings and discs of the sky, over the middle of the hall."""
     x, y, z = VAULT[0]+.5, HIGH+12., VAULT[1]+.5
+    if turning:
+        brush.loop("rings", (x, y, z), min(.8, .5+.08*turning), 70)
     for index, (tilt, speed) in enumerate(((.03, .012), (.11, -.02), (.2, .031))):
         brush.add(f"ring{index}", (x, y, z), 1., ((clock*speed*turning+index*.17) % 1., tilt, 0))
     if story.index > 8 or stage(story, 8, 7):
@@ -116,7 +118,10 @@ def extras(brush, session):
             if math.hypot(place[0]-x, place[2]-z) < 150:
                 brush.add(ride.model, place)
             if story.riding == name:
-                brush.models.heard.add("gears" if ride.model == "cage" else "heartbeat")
+                if ride.model == "cage":
+                    brush.models.heard.add("gears")
+                else:
+                    brush.loop("glow", place, .45, 12)
     # Rays between what has been joined.
     if index > 3 or stage(story, 3, 8):
         for a, b in ((0, 1), (1, 2), (2, 0)):
@@ -130,15 +135,20 @@ def extras(brush, session):
             beam(brush, top(number), CROWN)
         beam(brush, (KEEP[0]+.5, SKY+8., KEEP[1]+.5), CROWN)
     if index > 9 or stage(story, 9, 1):
+        brush.loop("glow", CROWN, .5, 30)
         brush.add("solar core", CROWN, 1.5+.12*math.sin(clock*2), (clock*.05 % 1., 0, 0))
     if index > 9:
         beam(brush, CROWN, offset(CROWN, (0, 170, 0)), 2.)
     if close(VAULT, 140) and y > GROUND+20:
         mechanism(brush, story, clock, 1. if index > 8 or stage(story, 8, 2) else 0.)
-        if index == 8:
-            brush.models.heard.add("gears")
     if stage(story, 5, 2) and close(OBSERVATORY):
         brush.add("telescope", at(OBSERVATORY, .5, 0, -13.5))
+    if index == 2 and story.step == 4 and scene is None:     # crystals still in the rock: slow ones, then quick ones
+        task = story.current
+        left = [number for number, cell in enumerate(task.cells(story)) if not task.hits[number]]
+        if left:
+            number = min(left, key=lambda number: math.dist(task.cells(story)[number], (x, y, z)))
+            ring(brush, task.cells(story)[number], 2 if number < 4 else 5)
     # The village comes back to life.
     if close(VILLAGE):
         if index > 1:
@@ -377,6 +387,8 @@ def finale(ui, session, t):
             if t > 38:
                 brush.bird(offset(focus, (22*math.sin(angle), 6+number, 22*math.cos(angle))), angle/math.tau+.25, number)
     else:
+        if brush.beat(("dawn",), int(t > 50.5)):
+            brush.call("rooster", .6)
         for step, (points, start) in enumerate((
                 (((-13, 0, -1.5), (-5, 0, 3)), 0.), (((-13, 0, 8.5), (-3, 0, 6)), .7), (((12, 0, 7.5), (4, 0, 5)), 1.1),
                 (((-3.5, 0, -11.5), (-1, 0, -4.5)), .4), (((12.5, 0, -8), (4.5, 0, -2)), 1.5))):

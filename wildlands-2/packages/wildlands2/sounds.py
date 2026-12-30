@@ -294,6 +294,12 @@ class Sounds:
                           rocket=.8*("flame" in heard), drone=.25*(world.drone is not None and session.plot.flyer == "drone"))
             wanted.update((name, volume) for name, volume in MACHINES.items() if name in heard)
             heard.clear()
+            models = session.finale_meshes
+            wanted.update(models.loops)
+            for name, volume in models.calls.items():
+                self.effect(ui, name, volume)
+            models.loops.clear()
+            models.calls.clear()
             afloat = hasattr(session, "swimming") and not world.over
             if world.driving:
                 wanted.update(self.sailing(session, self.sunk(session, now)) if afloat else self.engine(session.vehicles, now, last, dt))

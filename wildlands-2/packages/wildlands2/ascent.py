@@ -23,6 +23,7 @@ RIDES = {
 # Grounds which the rides join.
 LINKS = {"pit": ("land", "hill"), "ascent": ("land", "keep"), "ferry": ("keep", "vault"), "spire": ("land", "vault"), "tower": ("land", "summit")}
 DAY = 420.                   # seconds from one dawn to the next one, once the sky turns again
+SUNRISE = .08                # hour at which the sun comes up, once the story is over
 
 
 def region(place):
@@ -70,6 +71,15 @@ class Ascent(Expedition):
         lamps = {(x, y+2, z) for x, y, z in lamps}
         if lamps != self.campaign.lamps:
             self.campaign.light(lamps)
+
+    @staticmethod
+    def lights(task):
+        """Number of lamps which an objective has lit."""
+        if hasattr(task, "glows"):
+            return len(task.glows())
+        if getattr(task, "glow", None):
+            return sum(task.hits) if hasattr(task, "hits") else getattr(task, "passed", 0)
+        return 0
 
     def progressed(self):
         super().progressed()
@@ -122,8 +132,12 @@ class Ascent(Expedition):
         story = self.world
         if story.riding:
             return False
+        task = None if story.over else story.current
+        lit = self.lights(task)
         if super().interact(choice):
             self.kindle()
+            if self.lights(task) > lit:
+                self.finale_meshes.calls["ignite"] = .6
             return True
         name = self.close()
         if name is None:
@@ -139,12 +153,16 @@ class Ascent(Expedition):
         story = self.world
         story.looking = self.yaw, self.controls.pitch
         if story.over:
-            self.hour = (self.hour+dt/DAY) % 1.
+            former, self.hour = self.hour, (self.hour+dt/DAY) % 1.
+            if former < SUNRISE <= self.hour:
+                self.finale_meshes.calls["rooster"] = .4
         if not story.riding:
             lamps = len(self.campaign.torches)
             super().update(ui, dt)
             if lamps != len(self.campaign.torches):
                 self.kindle()
+                if lamps < len(self.campaign.torches):
+                    self.finale_meshes.calls["ignite"] = .5
             return
         controls = self.controls
         if ui.key("b") or "right_thumb" in controls.pressed(ui):
