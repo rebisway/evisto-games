@@ -3,6 +3,7 @@
 import math
 
 from . import orma_scenes
+from .expedition import Belt
 from .orma import CRASH, RELICS, SITES, SUMMITS, Forest, Orma
 from .orma_items import JOURNAL
 from .orma_missions import extension, missions
@@ -18,7 +19,8 @@ class OrmaPlot:
     journal = JOURNAL
     spawn = (CRASH[0]+.5, GROUND+1., CRASH[1]+8.5)
     heading = math.pi
-    world, scenery = Orma, Forest
+    world, scenery, belt = Orma, Forest, Belt
+    flyer, desert = "drone", .5        # what the player flies, loudness of the empty land
     missions = staticmethod(missions)
     extension = staticmethod(extension)
     extras = staticmethod(orma_scenes.extras)
@@ -34,7 +36,7 @@ class OrmaPlot:
         return (0., 0., 0., .02, .06, .06, .06, .42, .70, .70)[story.index]
 
     @staticmethod
-    def clouds(story):
+    def clouds(story, position):
         return (0, 0, 0, 0, 1, 1, 1, 3, 3, 2, 1)[story.index]
 
     @staticmethod
@@ -53,6 +55,11 @@ class OrmaPlot:
         if story.index >= 6:
             reached += SUMMITS
         return any(math.hypot(x-a, z-b) < SITES.get((a, b), 34)+6 for a, b in reached)
+
+    @staticmethod
+    def touch(session):
+        """Use something else than the objective. Return whether something happened."""
+        return False
 
     @staticmethod
     def air(brush, session):

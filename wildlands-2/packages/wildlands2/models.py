@@ -433,16 +433,16 @@ class Brush:
         self.add(("ray", length, build), (start[0]+.5, start[1]+.08, start[2]+.5), 1.,
                  (math.atan2(dx, dz)/math.tau if away else 0, 0, 0))
 
-    def beam(self, start, end, height):
+    def beam(self, start, end, height, material=GOLD):
         """Ray of light between two cells of the ground plan, with sparks which show its way."""
         dx, dz = end[0]-start[0], end[1]-start[1]
         length = max(abs(dx), abs(dz))
         yaw = math.atan2(dx, dz)/math.tau
         middle = (start[0]+end[0]+1)/2, height, (start[1]+end[1]+1)/2
-        self.shapes(("beam", length), lambda: (((0, 0, 0), (.07, .07, length), GOLD),), middle, 1., yaw)
+        self.shapes(("beam", length, material), lambda: (((0, 0, 0), (.07, .07, length), material),), middle, 1., yaw)
         for index in range(0, length, 3):
             share = ((self.clock*5+index) % length)/length
-            self.shapes(("spark",), lambda: (((0, 0, 0), (.17, .17, .17), GOLD),),
+            self.shapes(("spark", material), lambda: (((0, 0, 0), (.17, .17, .17), material),),
                         (start[0]+.5+dx*share, height, start[1]+.5+dz*share))
 
     def bell(self, cell, size, lit):

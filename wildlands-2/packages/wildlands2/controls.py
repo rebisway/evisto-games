@@ -146,13 +146,28 @@ class Controls:
             return eyes, focus, False
         return tuple(a+b*clear/steps for a, b in zip(eyes, offset)), focus, True
 
+    def pace(self):
+        """Swing and pace of the legs."""
+        if self.lift:
+            return 0., 0.
+        return math.sin(self.stride)*self.activity*.1, math.cos(self.stride)*self.activity
+
+    def legs(self, ui, session):
+        """The legs of the player, seen from the eyes when looking down."""
+        if self.third_person or self.pitch > -.3:
+            return []
+        x, y, z = session.position
+        # A little behind the eyes, as under a leaning head.
+        base = (x-.16*math.sin(session.yaw), y+self.lift, z-.16*math.cos(session.yaw))
+        gait, step = self.pace()
+        return session.finale_meshes.legs(ui, base, gait, session.yaw+math.pi, step)
+
     def avatar(self, ui, session):
         """Scene draws of the player seen from behind, with the equipped tool."""
         yaw = session.yaw+math.pi        # the actor mesh faces -z
         x, y, z = session.position
         base = (x, y+self.lift, z)
-        gait = math.sin(self.stride)*self.activity*.1 if not self.lift else 0.
-        step = math.cos(self.stride)*self.activity if not self.lift else 0.
+        gait, step = self.pace()
         draws = session.finale_meshes.person(ui, base, gait, yaw=yaw, step=step)
         item = session.hotbar.held_item(session)
         if item and item != "hand":

@@ -4,7 +4,7 @@ from collections import Counter
 import math
 
 from .tasks import Task, distance
-from .voxels import (CONSOLE, DOOR, FLUID, GLASS, GREEN, GROUND, HULL, HUMUS, PAD, PIPE, SOIL, BRONZE,
+from .voxels import (CONSOLE, DARK, DOOR, FLUID, GLASS, GREEN, GROUND, HULL, HUMUS, PAD, PIPE, SOIL, BRONZE,
                      BLUE)
 
 FLOOR = GROUND+1
@@ -14,16 +14,17 @@ AROUND = ((1, 0), (-1, 0), (0, 1), (0, -1))
 # Pieces standing on the ground: material of their block, or None when only a model shows them.
 OBJECTS = {"recycler": PIPE, "battery": GREEN, "bed": BLUE, "service": CONSOLE, "beacon": BRONZE,
            "hive": BRONZE, "fern": None, "palm": None, "bulb": None, "reed": None, "flower": None,
-           "lamp": None}
-COLUMNS = {"wall": HULL, "glass": GLASS}
-ROOFS = {"roof": HULL, "skylight": GLASS}
+           "lamp": None, "dam": HULL, "firebrick": DARK}
+COLUMNS = {"wall": HULL, "glass": GLASS, "pillar": HULL}
+ROOFS = {"roof": HULL, "skylight": GLASS, "lintel": HULL}
 # Pieces which replace the ground: material and length of a strip.
 STRIPS = {"tray": (SOIL, 4), "soil": (HUMUS, 4), "slab": (PAD, 9), "track": (PAD, 15)}
 LABELS = {"recycler": "Air recycler", "battery": "Battery", "bed": "Bed", "service": "Service post",
           "beacon": "Beacon", "hive": "Pollinator shelter", "fern": "Fern tree", "palm": "Palm tree",
           "bulb": "Bulb tree", "reed": "Reeds", "flower": "Flowers", "lamp": "Lamp", "wall": "Wall",
           "glass": "Glass wall", "roof": "Roof", "skylight": "Glass roof", "door": "Airlock",
-          "tray": "Crop bed", "soil": "Rich soil", "slab": "Slabs", "track": "Slabs", "basin": "Basin"}
+          "tray": "Crop bed", "soil": "Rich soil", "slab": "Slabs", "track": "Slabs", "basin": "Basin", "dam": "Dam stone",
+          "firebrick": "Firebrick", "pillar": "Pillar", "lintel": "Lintel"}
 
 
 class Room:
@@ -47,8 +48,11 @@ class Build(Task):
 
     fields = ("pieces", "cleared", "complete")
 
-    def __init__(self, goal, clue, solution, area, kit, rules, plan, rocks=(), batch=1, **options):
+    def __init__(self, goal, clue, solution, area, kit, rules, plan, rocks=(), batch=1, looks=None,
+                 labels=None, **options):
+        """`looks` and `labels` replace the materials and the names of some pieces."""
         super().__init__(goal, clue, solution, **options)
+        self.looks, self.labels = looks or {}, labels or {}
         self.area, self.kit, self.rules, self.plan_of = area, kit, rules, plan
         self.rocks, self.batch = [tuple(rock) for rock in rocks], batch
         self.pieces, self.cleared, self.complete = [], [], False
@@ -85,6 +89,12 @@ class Build(Task):
 
     # Pieces and blocks.
     def blocks(self, piece):
+        look = self.looks.get(piece[0])
+        for cell, material in self.materials(piece):
+            yield cell, look or material
+
+    @staticmethod
+    def materials(piece):
         kind, cells = piece
         for index, cell in enumerate(cells):
             if kind == "door":

@@ -5,13 +5,13 @@ from .atlas import Journey
 from .archives import CAPSULES, RECORDS, Archives
 from .awakening import Awakening, PARCHMENT_CELL
 from .campaign import ARCHIVES, AWAKENING, DEPTHS, FORGE, GRID, ISLANDS, OBSERVATORY, SANCTUARY, SAVE_KEY, TEMPLE, VILLAGE, Campaign
-from .closures import CLOSURE_LENGTH, completed_closure, draw_closure
+from .closures import closure_length, completed_closure, draw_closure
 from .controls import Controls
 from .depths import Depths
 from .finale import DURATION, FinaleMeshes, draw_finale
 from .expedition import Expedition
 from .forge import AncientForge
-from . import glyphs, settings
+from . import glyphs, saves, settings
 from .hints import Help, beam
 from .hotbar import SLOT_KEYS, TOOL_SHADER, Hotbar
 from .hud import draw_help, draw_strip
@@ -19,6 +19,7 @@ from .islands import RING_TARGETS, SkyIslands
 from .parchment import carried, draw_parchment
 from .observatory import BIRD, FAINT, Observatory
 from .orma_plot import OrmaPlot
+from .realms_plot import RealmsPlot
 from .progress import progress
 from .power_grid import FREQUENCIES, PowerGrid
 from .reconstruction import DIALOGUE, PROJECTS
@@ -26,7 +27,9 @@ from .render import SHADER, TerrainMesh
 from .sanctuary import ANGLES, Sanctuary
 from .shelter import PLANK_RESERVE, SIDE
 from .sky import DAY, NIGHT, sky_draw
+from .staging import Stage
 from .surroundings import surroundings
+from .fabrics import Fabrics
 from .flags import Flags
 from .motion import Motion, valley_motion
 from .sounds import Sounds
@@ -52,22 +55,46 @@ def save_key(scenario):
 
 
 # One button per scenario on the start screen: (title, first mission, or None while it is not playable).
-PLOTS = {"orma": OrmaPlot}
+PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot}
 MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (OrmaPlot.title, "orma"),
-                ("The Ten Elemental Realms", None), ("The Drowned Lands", None), ("The Mechanical World", None),
+                (RealmsPlot.title, "realms"), ("The Drowned Lands", None), ("The Mechanical World", None),
                 ("The Last Lighthouse", None), ("Free mode", FREE))
+
+
+def saved_scenarios():
+    """Title, scenario and save key of everything which can be saved."""
+    return [(title,scenario,PLOTS[scenario].save_key if scenario in PLOTS else FREE_SAVE if scenario==FREE else save_key(scenario))
+            for title,scenario in MENU_ENTRIES if scenario not in (None,TUTORIAL)]
+
+
+def scenario_of(session):
+    return next((scenario for _,scenario,key in saved_scenarios() if key==session.save_key),None)
+
+
+def save_game(ui,session):
+    """Save on request, except during a scene and in the tutorial."""
+    if any(getattr(session,name,None) is not None for name in ("scene","closure")) or getattr(session.world,"finale",None) is not None:
+        return
+    scenario = scenario_of(session)
+    if scenario:
+        session.save(ui) if isinstance(session,Sandbox) else ui.data.__setitem__(session.save_key,session.snapshot())
+        saves.save(ui,scenario,session,PLOTS,SCENARIO_INFO)
 
 
 def draw_menu(ui):
     """Centred buttons, in one column or two. Return the session once one is chosen."""
+    if saves.SCREEN.opened:
+        chosen = saves.draw(ui,saved_scenarios(),PLOTS,SCENARIO_INFO)
+        return open_scenario(ui,chosen) if chosen else None
     ui.begin_canvas((0,1600),(0,850),height=.53,equal=False,background="#122427",mouse=True)
     pointer = ui.mouse()
+    clicked = saves.SCREEN.click(pointer)
     ui.label("Wildlands 2",(800,765),"#f3d9a1",3.)
     ui.label("Choose a scenario",(800,665),"#9bbab6",1.2)
     chosen = None
     for index,(title,scenario) in enumerate(MENU_ENTRIES):
         two = len(MENU_ENTRIES)>4
-        x,y = 800+(index%2*660-330)*two,565-(index//2 if two else index)*110
+        x,y = 800+(index%2*660-330)*two,580-(index//2 if two else index)*100
         over = scenario and pointer is not None and abs(pointer[0]-x)<300 and abs(pointer[1]-y)<44
         ui.polygon(((x-300,y-44),(x+300,y-44),(x+300,y+44),(x-300,y+44)),
                    fill="#2b4952" if over else "#1c303c",color="#eed39a" if over else "#345460")
@@ -80,8 +107,12 @@ def draw_menu(ui):
                     ui.polygon(((x-280,y-37),(x-280+560*end,y-37),(x-280+560*end,y-31),(x-280,y-31)),fill=color)
         if not scenario:
             continue
-        if over and pointer[2] or ui.key(str(index+1)) or index==0 and ui.key("enter"):
+        if over and clicked or ui.key(str(index+1)) or index==0 and ui.key("enter"):
             chosen = scenario
+    over = pointer is not None and abs(pointer[0]-800)<220 and abs(pointer[1]-185)<27
+    saves.panel(ui,800,185,220,27,over,"Load a game  |  L",1.2)
+    if (over and clicked or ui.key("l")) and ui.active():
+        saves.open_list(ui,saved_scenarios())
     settings.draw(ui,115)
     current = LOCALE.get()
     for index,(code,name) in enumerate(LANGUAGES):
@@ -160,6 +191,7 @@ class Session:
         self.mesh = TerrainMesh()
         self.finale_meshes = FinaleMeshes()
         self.motion, self.flags = Motion(), Flags()
+        self.fabrics, self.stage = Fabrics(), Stage()
         self.workshop = Workshop()
         self.hotbar = Hotbar(saved.get("quick_slot"))
         self.show_help = False
@@ -487,11 +519,15 @@ def draw_game(ui, session):
 def draw_localized(ui, session):
     if session is None:
         return draw_menu(ui)
+    if ui.active() and ui.key("v"):
+        save_game(ui,session)
     if isinstance(session, (Sandbox, Expedition)):
         return session.draw(ui)
     if ui.active() and ui.key("m"):
         ui.data[session.save_key] = session.snapshot()
         session.mesh.release(ui)
+        session.flags.release(ui)
+        session.fabrics.release(ui)
         session.finale_meshes.release(ui)
         session.hotbar.release(ui)
         return draw_menu(ui)
@@ -524,7 +560,7 @@ def draw_localized(ui, session):
             return session
         draw_closure(ui,session,name,elapsed)
         elapsed += max(0.,min(.25,ui.dt())) if active else 0.
-        session.closure = (name,elapsed) if elapsed<CLOSURE_LENGTH else None
+        session.closure = (name,elapsed) if elapsed<closure_length(name) else None
         return session
     if active and carried(session) and ui.key("j"):
         session.parchment_open = not session.parchment_open
@@ -593,7 +629,7 @@ def draw_localized(ui, session):
         session.previous_y = y_pressed
         if (ui.key("g") or "left_trigger" in press) and session.use_item():
             ui.data[session.save_key] = session.snapshot()
-        if (interact and session.interact()) or session.walk_event or ui.key("v") or ui.data.get(session.save_key) is None:
+        if (interact and session.interact()) or session.walk_event or ui.data.get(session.save_key) is None:
             ui.data[session.save_key] = session.snapshot()
             session.walk_event = False
     dial = world.dial(session.local_position())
@@ -720,6 +756,8 @@ def draw_localized(ui, session):
     draws.extend(session.hotbar.scene(ui,session,eye,dt))
     if show_avatar:
         draws.extend(controls.avatar(ui,session))
+    elif not session.overlook and not (islands and world.flight):
+        draws.extend(controls.legs(ui,session))
     local_x, _, local_z = session.local_position()
     below = bool((world.message if worksite or survival else "") or post or (temple and world.stage==8)
                  or (grid and world.generator))

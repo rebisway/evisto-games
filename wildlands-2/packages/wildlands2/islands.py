@@ -179,6 +179,7 @@ class SkyIslands(World):
         self.paint_ring(index)
         if tuple(self.rings)==RING_TARGETS:
             self.stage = 9
+            self.put(self.layout["chest"],LIT)
         return True
 
     def advance_flight(self,position,dx,dy,dz,dt):

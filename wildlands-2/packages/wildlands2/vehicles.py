@@ -303,7 +303,7 @@ class Vehicles:
             return False
         (x, y, z), speed = body["at"], body["velocity"]
         edge = campaign.size-4
-        ground = max(campaign.height(math.floor(max(3., min(edge, x+speed[0]*ahead))),
+        ground = max(campaign.floor(math.floor(max(3., min(edge, x+speed[0]*ahead))),
                                      math.floor(max(3., min(edge, z+speed[2]*ahead)))) for ahead in (0., .35, .7))
         if y < ground+LOWEST+.5:
             rise = max(rise, min(8., (ground+LOWEST+.5-y)*4))

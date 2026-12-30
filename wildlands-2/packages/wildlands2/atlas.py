@@ -7,13 +7,15 @@ from textwrap import wrap
 from .campaign import GROUND, SAVE_KEY, SIZE
 from .hints import objective
 from .i18n import tr, translate
-from .secrets import ORMA, REACH, VALLEY
+from .realms import BARK, CHAR, DUSKLEAF, EMBER, ESSENCE, LAND, LAVA, PALELEAF, QUARTZ
+from .secrets import ORMA, REACH, REALMS, VALLEY
 from .valley_decor import LEAVES, MASONRY, MOSS
 from .voxels import (BRONZE, DARK, FLUID, FRAME, GLASS, GREEN, HULL, RELIC, ROAD, ROCK, SAND, SOIL, SOLAR, VIOLET,
                      HUMUS)
 from .world import ACTIVE, COPPER, GRASS, IRON, LIT, PLANK, STATION, STONE, WATER
 
 TILE = 16                    # blocks on the side of a tile, explored as a whole
+SECRETS = {"wildlands2_orma_world": ORMA, "wildlands2_realms_world": REALMS}
 MARKS = 8                    # markers of the player
 SPANS = (100, 200, 400, 800) # blocks across the map
 COLUMNS, ROWS = 200, 136
@@ -23,7 +25,10 @@ COLORS = {GRASS: "#5f8a3c", STONE: "#7d8784", PLANK: "#8a5a30", WATER: "#3d86b4"
           STATION: "#a98548", ACTIVE: "#c98f3a", LIT: "#f2c14e", LEAVES: "#3f6a2c", MASONRY: "#968b72", MOSS: "#6d7f4a",
           SAND: "#bd7a4e", ROCK: "#8a4f38", DARK: "#5e3d36", ROAD: "#d8a878", HULL: "#d9dde0", FRAME: "#4a505a",
           GLASS: "#8fd0d8", GREEN: "#4fae7a", RELIC: "#3fa8a0", SOLAR: "#3556a0", SOIL: "#6b4a34", HUMUS: "#54402e",
-          VIOLET: "#8f5fc0", BRONZE: "#a8743f", FLUID: "#3f9fd0"}
+          VIOLET: "#8f5fc0", BRONZE: "#a8743f", FLUID: "#3f9fd0", LAVA: "#f0702a", QUARTZ: "#e8dcc8", EMBER: "#c8482a",
+          DUSKLEAF: "#5a3f8c", PALELEAF: "#8fae84", CHAR: "#3a3034", BARK: "#6a4d36",
+          **{LAND+index: color for index, color in enumerate((
+              "#a8783e", "#4c8a5a", "#5a3c38", "#b8c6bc", "#d8c088", "#4a3a74", "#8a96a8", "#5fa03c", "#5a66a0", "#b0a488"))}}
 CLASSES = {material: index for index, material in enumerate(COLORS)}
 MEADOW = len(CLASSES)        # sand once the planet is green
 UNKNOWN = "#16262a"
@@ -41,7 +46,7 @@ class Journey:
 
     def __init__(self, session, saved):
         self.valley = session.save_key == SAVE_KEY
-        self.secrets = VALLEY if self.valley else ORMA if session.save_key == "wildlands2_orma_world" else ()
+        self.secrets = VALLEY if self.valley else SECRETS.get(session.save_key, ())
         saved = saved or {}
         self.found = {index for index in saved.get("found", []) if index < len(self.secrets)}
         self.marks = [tuple(mark) for mark in saved.get("marks", [])][:MARKS]
@@ -403,7 +408,7 @@ class Atlas:
             secret = journey.secrets[self.selected]
             text = secret.note if self.selected in journey.found else tr(
                 "On the {0} side of the site, push a crate onto each plate." if secret.plates else
-                "At the edge of the area, {0} side. A chime tells when you are close." if journey.valley else
+                "At the edge of the area, {0} side. A chime tells when you are close." if journey.secrets is not ORMA else
                 "In the heights, {0} side of the site. A chime tells when you are close.", secret.side)
         for index, line in enumerate(wrap(translate(text), 46)):
             ui.label(line, (1303, 226-index*27), "#c4d2b8", 1.1)
