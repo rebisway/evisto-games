@@ -18,12 +18,12 @@ OBJECTS = {"recycler": PIPE, "battery": GREEN, "bed": BLUE, "service": CONSOLE, 
 COLUMNS = {"wall": HULL, "glass": GLASS, "pillar": HULL}
 ROOFS = {"roof": HULL, "skylight": GLASS, "lintel": HULL}
 # Pieces which replace the ground: material and length of a strip.
-STRIPS = {"tray": (SOIL, 4), "soil": (HUMUS, 4), "slab": (PAD, 9), "track": (PAD, 15)}
+STRIPS = {"tray": (SOIL, 4), "soil": (HUMUS, 4), "slab": (PAD, 9), "track": (PAD, 15), "deck": (PAD, 6)}
 LABELS = {"recycler": "Air recycler", "battery": "Battery", "bed": "Bed", "service": "Service post",
           "beacon": "Beacon", "hive": "Pollinator shelter", "fern": "Fern tree", "palm": "Palm tree",
           "bulb": "Bulb tree", "reed": "Reeds", "flower": "Flowers", "lamp": "Lamp", "wall": "Wall",
           "glass": "Glass wall", "roof": "Roof", "skylight": "Glass roof", "door": "Airlock",
-          "tray": "Crop bed", "soil": "Rich soil", "slab": "Slabs", "track": "Slabs", "basin": "Basin", "dam": "Dam stone",
+          "tray": "Crop bed", "soil": "Rich soil", "slab": "Slabs", "track": "Slabs", "deck": "Deck", "basin": "Basin", "dam": "Dam stone",
           "firebrick": "Firebrick", "pillar": "Pillar", "lintel": "Lintel"}
 
 
@@ -49,10 +49,11 @@ class Build(Task):
     fields = ("pieces", "cleared", "complete")
 
     def __init__(self, goal, clue, solution, area, kit, rules, plan, rocks=(), batch=1, looks=None,
-                 labels=None, **options):
-        """`looks` and `labels` replace the materials and the names of some pieces."""
+                 labels=None, floor=FLOOR, **options):
+        """`looks` and `labels` replace the materials and the names of some pieces, `floor` is the level of the pieces."""
         super().__init__(goal, clue, solution, **options)
         self.looks, self.labels = looks or {}, labels or {}
+        self.floor = floor
         self.area, self.kit, self.rules, self.plan_of = area, kit, rules, plan
         self.rocks, self.batch = [tuple(rock) for rock in rocks], batch
         self.pieces, self.cleared, self.complete = [], [], False
@@ -75,7 +76,7 @@ class Build(Task):
 
     def center(self):
         x0, z0, x1, z1 = self.area
-        return [(x0+x1)//2, FLOOR, (z0+z1)//2]
+        return [(x0+x1)//2, self.floor, (z0+z1)//2]
 
     def done(self, story):
         return self.complete
@@ -129,25 +130,25 @@ class Build(Task):
             return None
         if kind in STRIPS:
             (dx, dz), length = ways[0], STRIPS[kind][1]
-            cells = [(hit[0]+dx*index, GROUND, hit[2]+dz*index) for index in range(length)]
+            cells = [(hit[0]+dx*index, self.floor-1, hit[2]+dz*index) for index in range(length)]
             return [cell for cell in cells if self.inside(cell[0], cell[2])
-                    and cell not in self.owner and not world.solid(cell[0], FLOOR, cell[2])] or None
+                    and cell not in self.owner and not world.solid(cell[0], self.floor, cell[2])] or None
         if kind == "basin":
             dx = 1 if math.sin(yaw) >= 0 else -1
             dz = 1 if math.cos(yaw) >= 0 else -1
-            return [(hit[0]+a, GROUND-depth, hit[2]+b) for a in (0, dx) for b in (0, dz) for depth in (0, 1)
-                    if (hit[0]+a, GROUND, hit[2]+b) not in self.owner] or None
+            return [(hit[0]+a, self.floor-1-depth, hit[2]+b) for a in (0, dx) for b in (0, dz) for depth in (0, 1)
+                    if (hit[0]+a, self.floor-1, hit[2]+b) not in self.owner] or None
         if before is None:
             return None
         x, z = before[0], before[2]
         if kind in OBJECTS:
-            return [(x, FLOOR, z)]
-        return [(x, FLOOR+level, z) for level in range(WALL)]
+            return [(x, self.floor, z)]
+        return [(x, self.floor+level, z) for level in range(WALL)]
 
     def strip(self, world, x, z, dx, dz):
         """Free cells of a roof strip from the wall at (x, z) to the wall across the room."""
         def wall(a, b):
-            piece = self.owner.get((a, FLOOR+WALL-1, b))
+            piece = self.owner.get((a, self.floor+WALL-1, b))
             return piece is not None and (piece[0] in COLUMNS or piece[0] == "door")
 
         if not wall(x, z):
@@ -155,7 +156,7 @@ class Build(Task):
         cells, crossed = [], False
         for index in range(SPAN):
             a, b = x+dx*index, z+dz*index
-            cells.append((a, FLOOR+WALL, b))
+            cells.append((a, self.floor+WALL, b))
             if wall(a, b):
                 if crossed:
                     cells = [cell for cell in cells if cell not in self.owner]
@@ -179,13 +180,13 @@ class Build(Task):
                 return False
             if (x, y, z) in self.owner:
                 return False
-            if y >= FLOOR and world.solid(x, y, z):
+            if y >= self.floor and world.solid(x, y, z):
                 return False
-            if y in (FLOOR, FLOOR+1) or kind == "basin":
-                if abs(player[0]-x-.5) < .8 and abs(player[2]-z-.5) < .8 and player[1] < FLOOR+2:
+            if y in (self.floor, self.floor+1) or kind == "basin":
+                if abs(player[0]-x-.5) < .8 and abs(player[2]-z-.5) < .8 and player[1] < self.floor+2:
                     story.message = "Step back to place this piece."
                     return False
-        if kind in OBJECTS and self.owner.get((cells[0][0], GROUND, cells[0][2]), ("",))[0] == "basin":
+        if kind in OBJECTS and self.owner.get((cells[0][0], self.floor-1, cells[0][2]), ("",))[0] == "basin":
             return False
         return True
 
@@ -264,7 +265,7 @@ class Build(Task):
         x0, z0, x1, z1 = self.area
         shut = {cell for kind, cells in self.pieces if kind in COLUMNS or kind in ROOFS or kind == "door"
                 for cell in cells}
-        top = FLOOR+WALL+1
+        top = self.floor+WALL+1
 
         def fill(start):
             found, queue = {start}, [start]
@@ -272,7 +273,7 @@ class Build(Task):
                 x, y, z = queue.pop()
                 for cell in ((x+1, y, z), (x-1, y, z), (x, y+1, z), (x, y-1, z), (x, y, z+1), (x, y, z-1)):
                     if (cell not in found and cell not in shut and x0-1 <= cell[0] <= x1+1
-                            and FLOOR <= cell[1] <= top and z0-1 <= cell[2] <= z1+1):
+                            and self.floor <= cell[1] <= top and z0-1 <= cell[2] <= z1+1):
                         found.add(cell)
                         queue.append(cell)
             return found
@@ -285,17 +286,17 @@ class Build(Task):
         rooms, seen = [], set(outside)
         for x in range(x0, x1+1):
             for z in range(z0, z1+1):
-                start = (x, FLOOR, z)
+                start = (x, self.floor, z)
                 if start in seen or start in shut:
                     continue
                 air = fill(start)
                 seen |= air
-                floor = {(a, c) for a, b, c in air if b == FLOOR}
+                floor = {(a, c) for a, b, c in air if b == self.floor}
                 contents = Counter(things[cell] for cell in air if things.get(cell) in OBJECTS)
                 contents["tray"] = len(trays & floor)
                 ways = [door for door in doors
-                        if any((door[0]+a, FLOOR, door[2]+b) in air for a, b in AROUND)
-                        and any((door[0]+a, FLOOR, door[2]+b) in outside for a, b in AROUND)]
+                        if any((door[0]+a, self.floor, door[2]+b) in air for a, b in AROUND)
+                        and any((door[0]+a, self.floor, door[2]+b) in outside for a, b in AROUND)]
                 rooms.append(Room(floor, ways, contents, len(glass & floor)))
         self.cached = self.version, rooms
         return rooms
@@ -315,7 +316,7 @@ class Build(Task):
             x0, z0, x1, z1 = self.area
             for x in (x0, x1+1):
                 for z in (z0, z1+1):
-                    brush.post((x, FLOOR, z))
+                    brush.post((x, self.floor, z))
 
 
 # Rules of the sites.
@@ -357,8 +358,8 @@ def hall_rules(build):
 def pad_rules(side, corners, posts=0):
     """A clear paved square, beacons at its corners and service posts along its edges."""
     def rules(build):
-        blocked = {(x, z) for x, _, z in build.rocks if [x, FLOOR, z] not in build.cleared}
-        blocked |= {(x, z) for kind, cells in build.pieces for x, y, z in cells if y >= FLOOR and kind != "beacon"}
+        blocked = {(x, z) for x, _, z in build.rocks if [x, build.floor, z] not in build.cleared}
+        blocked |= {(x, z) for kind, cells in build.pieces for x, y, z in cells if y >= build.floor and kind != "beacon"}
         paved = build.tiles("slab", "track")-blocked
         size, corner = largest_square(paved)
         size = min(size, side)
@@ -381,7 +382,7 @@ def pad_center(build, side):
     """Middle of the paved square."""
     _, corner = largest_square(build.tiles("slab", "track"))
     x, z = corner if corner else (build.area[0], build.area[1])
-    return [x+side//2, FLOOR, z+side//2]
+    return [x+side//2, build.floor, z+side//2]
 
 
 def soil_rules(build):
@@ -412,20 +413,20 @@ def hive_rules(build):
 
 
 # Suggested plans.
-def column(x, z):
-    return [(x, FLOOR+level, z) for level in range(WALL)]
+def column(x, z, floor=FLOOR):
+    return [(x, floor+level, z) for level in range(WALL)]
 
 
-def house(x, z, width, depth, inside=(), door=None, wall="wall", roof="roof"):
+def house(x, z, width, depth, inside=(), door=None, wall="wall", roof="roof", floor=FLOOR):
     """Walls around a floor of width by depth, a door on the first side, then a roof."""
     door = width//2 if door is None else door
     for a in range(width):
-        yield "door" if a == door else wall, column(x+a, z-1)
-        yield wall, column(x+a, z+depth)
+        yield "door" if a == door else wall, column(x+a, z-1, floor)
+        yield wall, column(x+a, z+depth, floor)
     for b in range(depth):
-        yield wall, column(x-1, z+b)
-        yield wall, column(x+width, z+b)
+        yield wall, column(x-1, z+b, floor)
+        yield wall, column(x+width, z+b, floor)
     for a in range(width):
-        yield roof, [(x+a, FLOOR+WALL, z+b) for b in range(-1, depth+1)]
+        yield roof, [(x+a, floor+WALL, z+b) for b in range(-1, depth+1)]
     for kind, a, b in inside:
-        yield kind, [(x+a, FLOOR, z+b)]
+        yield kind, [(x+a, floor, z+b)]

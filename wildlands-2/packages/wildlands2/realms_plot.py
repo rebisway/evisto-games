@@ -4,7 +4,7 @@ import math
 
 from . import realms_scenes
 from .models import CATALOG
-from .expedition import Belt
+from .expedition import Belt, Gear
 from .realms import EARTH, GATE, SHADOW, SITES, Isles, Realms
 from .realms_items import JOURNAL
 from .realms_missions import extension, missions
@@ -27,7 +27,7 @@ class RealmBelt(Belt):
                 "torch": ("lamp", max(0, self.LAMPS-len(world.torches)))}
 
 
-class RealmsPlot:
+class RealmsPlot(Gear):
     title = "The Ten Elemental Realms"
     save_key = "wildlands2_realms_world"
     background = "#1c3d48"

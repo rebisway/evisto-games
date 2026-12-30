@@ -20,6 +20,7 @@ from .parchment import carried, draw_parchment
 from .observatory import BIRD, FAINT, Observatory
 from .orma_plot import OrmaPlot
 from .realms_plot import RealmsPlot
+from .drowned_plot import DrownedPlot
 from .progress import progress
 from .power_grid import FREQUENCIES, PowerGrid
 from .reconstruction import DIALOGUE, PROJECTS
@@ -55,9 +56,9 @@ def save_key(scenario):
 
 
 # One button per scenario on the start screen: (title, first mission, or None while it is not playable).
-PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot}
+PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot, "drowned": DrownedPlot}
 MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (OrmaPlot.title, "orma"),
-                (RealmsPlot.title, "realms"), ("The Drowned Lands", None), ("The Mechanical World", None),
+                (RealmsPlot.title, "realms"), (DrownedPlot.title, "drowned"), ("The Mechanical World", None),
                 ("The Last Lighthouse", None), ("Free mode", FREE))
 
 
@@ -130,7 +131,8 @@ def open_scenario(ui,scenario):
     if scenario in (TUTORIAL, FREE):
         return Sandbox(scenario, SCENARIO_INFO, ui.data.get(FREE_SAVE) if scenario == FREE else None)
     if scenario in PLOTS:
-        return Expedition(PLOTS[scenario], ui.data.get(PLOTS[scenario].save_key))
+        plot = PLOTS[scenario]
+        return (plot.session or Expedition)(plot, ui.data.get(plot.save_key))
     saved = ui.data.get(save_key(scenario))
     if not saved and save_key(scenario)==SAVE_KEY:
         saved = {"legacy_valley":ui.data.get("wildlands2_awakening") or {},

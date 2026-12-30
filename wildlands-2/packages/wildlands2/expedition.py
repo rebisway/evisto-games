@@ -21,7 +21,7 @@ from .sky import sky_draw
 from .staging import Stage
 from .tasks import Route, near
 from .vehicles import Vehicles
-from .voxels import CONSOLE, GREEN, GROUND, Terrain
+from .voxels import CONSOLE, GREEN, Terrain
 from .workshop import Card, Workshop, inventory
 
 ORDERS = tuple(entry if entry[0] != "J" else ("J", "Journal") for entry in COMMANDS)
@@ -213,8 +213,17 @@ class Stores(Workshop):
         return card
 
 
+class Gear:
+    """Parts of a session which a campaign may replace."""
+
+    controls, terrain, vehicles = Controls, Terrain, Vehicles
+    session = None           # class of the session, when it is not an expedition on land
+
+
 class Expedition:
     """One campaign being played. `plot` gathers what belongs to the campaign."""
+
+    fuel = True              # whether the vehicle runs on a battery
 
     def __init__(self, plot, saved):
         saved = saved or {}
@@ -228,9 +237,9 @@ class Expedition:
         self.shelter = list(saved.get("shelter", self.position))
         self.climate = plot.climate(self.world)
         self.campaign.climate, self.campaign.grown = self.climate, self.climate
-        self.controls = Controls(saved.get("pitch", -.02), saved.get("third_person", False))
-        self.mesh, self.finale_meshes, self.scenery = Terrain(), Models(), plot.scenery()
-        self.motion, self.vehicles, self.dust, self.flags = Motion(), Vehicles(), Dust(), Flags()
+        self.controls = plot.controls(saved.get("pitch", -.02), saved.get("third_person", False))
+        self.mesh, self.finale_meshes, self.scenery = plot.terrain(), Models(), plot.scenery()
+        self.motion, self.vehicles, self.dust, self.flags = Motion(), plot.vehicles(), Dust(), Flags()
         self.fabrics, self.stage = Fabrics(), Stage()
         self.workshop, self.hotbar = Stores(), plot.belt(saved.get("quick_slot"))
         self.help = Guide()
@@ -265,6 +274,10 @@ class Expedition:
         if height is not None:
             z, y = z+dz, height
         self.position = [x, float(y), z]
+
+    def swim(self, ui, dx, dz, dt):
+        """Move in the water during a frame. Return False on foot."""
+        return False
 
     def fly(self, dx, dy, dz):
         drone = self.world.drone
@@ -387,14 +400,18 @@ class Expedition:
         draws.append(sky_draw(ui, self.finale_meshes, eye, radius=dome))
         # The distant relief is hidden where the detailed chunks are ready.
         params = (*params[:3], params[3]+10*max(0, self.mesh.reach))
+        self.mark(draws, params, eye, focus)
+        ui.scene3d(draws, eye=eye, target=focus, fov=fov, near=.1, far=VIEW, height=height,
+                   background=self.plot.background, shader=self.plot.shader)
+
+    def mark(self, draws, params, eye, focus):
+        """Give each draw what the shader needs to place it."""
         for draw in draws:
             # The shader reads the place of the player from the origin of each model.
             if "soft" in draw:
                 continue
             at = draw.get("at")
             draw["params"] = (params[0]-at[0], params[1]-at[1], params[2]-at[2], params[3]) if at else params
-        ui.scene3d(draws, eye=eye, target=focus, fov=fov, near=.1, far=VIEW, height=height,
-                   background=self.plot.background, shader=self.plot.shader)
 
     def draw(self, ui):
         """Draw one frame. Return the session, or None to show the menu."""
@@ -505,8 +522,9 @@ class Expedition:
                     self.move(dx*speed/3, dz*speed/3)
                 story.rover = [*self.position, self.yaw]
             else:
-                controls.jump(ui.key("space") or "a" in press, dt)
-                self.move(dx, dz)
+                if not self.swim(ui, dx, dz, dt):
+                    controls.jump(ui.key("space") or "a" in press, dt)
+                    self.move(dx, dz)
                 if self.vehicles.kind:
                     self.vehicles.stop(ui)
             self.position = self.campaign.settle(self.position)
@@ -579,8 +597,8 @@ class Expedition:
         if isinstance(story.current, Build) and not self.overlook and not story.driving:
             for a, b, c in story.current.preview(self):
                 # The outline of a piece set in the ground shows just above it.
-                if b >= GROUND:
-                    brush.frame((a, b+.1*(b == GROUND), c))
+                if b >= story.current.floor-1:
+                    brush.frame((a, b+.1*(b < story.current.floor), c))
         for a, b, c in self.journey.visible(center, 70.):
             brush.shapes(("secret",), lambda: shrine(False), (a+.5, b+.5, c+.5), 1.3, ui.time()*.12 % 1.)
         for a, c in self.journey.marks:
@@ -645,7 +663,7 @@ class Expedition:
                 parts.append(translate("Space up / C down"))
         else:
             parts.append(translate("Press E / Y"))
-        if story.driving:
+        if story.driving and self.fuel:
             parts.append(tr('Range {0:.0f} %', story.charge))
             parts.append(translate("Space  Handbrake"))
         if self.air < 99:
