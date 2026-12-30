@@ -1,0 +1,9 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 1500
+shot {out}/v0.png

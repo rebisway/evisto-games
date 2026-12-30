@@ -1,0 +1,13 @@
+open {project}
+connections deny
+scripts allow
+wait 210
+channels "{out}/values.txt" title
+shot {out}/title.png
+move 960 918
+wait 20
+shot {out}/over.png
+click 960 918
+wait 200
+channels "{out}/values.txt" begun
+shot {out}/begun.png

@@ -8,7 +8,7 @@ ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", 
          "pine", "spruce", "oak", "storage", "sorting", "basin", "board", "wheelbarrow", "bucket", "person0",
          "person1", "person2", "scrap_wood", "scrap_metal", "scrap_rubber", "gravel", "mixed_waste", "organic_waste", "scrap_glass", "scrap_plastic",
          "inert_residue", "tongs", "rake", "hammer", "saw", "spade", "store", "pipe", "pump", "sand",
-         "charcoal", "filter")
+         "charcoal", "filter", "rain_sheet", "water_tower")
 PLATE, OVER, CHOSEN, EDGE = "#2C363C", "#3D4B53", "#5E4A26", "#FFC84A"
 TEXT, PALE, GOOD, SHORT = "#F0F0EC", "#9BB0B4", "#9BC48A", "#E8A33D"
 LETTER = 9.6                # mean width of a letter of size 1, in the units of a panel 1682 wide

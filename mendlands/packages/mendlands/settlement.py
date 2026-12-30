@@ -15,6 +15,7 @@ from .nature import Nature
 from .navigation import Paths
 from .pipes import SPRAY, Pipes
 from .planting import Spot
+from .rainwater import CAUGHT as SHED, LIP, receiver
 from .ruins import RUINS
 from .salvage import pieces
 from .watering import Watering
@@ -114,14 +115,29 @@ class Settlement:
                 self.choose(agent)
         self.reason = self.why()
 
+    def placed(self, kind, x, z, turn):
+        """A place to build there. A sheet turns by itself to the water it fills."""
+        water = kind == "rain_sheet" and self.receiver(x, z)
+        return new_place(kind, x, z, math.atan2(water.x - x, water.z - z) if water else turn)
+
+    def receiver(self, x, z, turn=None):
+        """The water a sheet fills from there, or None."""
+        return receiver(self.terrain, self.watering.barrels, x, z, turn)
+
     def refuses(self, place):
         """Why this place cannot be built, or None."""
+        if place.kind == "rain_sheet":
+            water = self.receiver(place.x, place.z)
+            if not water:
+                return "sheet_far"
+            if place.floor(self.terrain) + LIP < self.pipes.top(water) + .1:
+                return "sheet_low"
         return (self.yard.refusal(place, self.items, self.plants + self.spots, self.agents)
                 or ("taken" if self.yard.covers(place, self.pipes.steps, .3) else None))
 
     def build(self, kind, x, z, turn):
         """Open a site. Why it cannot be, or None."""
-        place = new_place(kind, x, z, turn)
+        place = self.placed(kind, x, z, turn)
         refusal = self.refuses(place)
         if refusal:
             return refusal
@@ -238,6 +254,9 @@ class Settlement:
             self.watering.rain(BARREL * MINUTES_PER_TICK / LONG)
         change = CAUGHT * MINUTES_PER_TICK / LONG if rain else -LOST * MINUTES_PER_TICK / 1440
         moved = [basin.pour(change) for basin in self.terrain.basins if basin.stage]
+        if rain:
+            waters = [self.receiver(sheet.x, sheet.z, sheet.turn) for sheet in self.yard.sheets]
+            moved += [water.pour(SHED * MINUTES_PER_TICK / LONG) for water in waters if water]
         moved.append(self.pipes.flow(MINUTES_PER_TICK / 60))
         for basin in self.terrain.basins:
             if abs(basin.level - basin.seen) > .1:

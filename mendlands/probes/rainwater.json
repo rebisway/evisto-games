@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "rainwater",
+  "title": "Tôles à pluie et château d'eau",
+  "presentation": "..",
+  "probe": "rainwater.py",
+  "script": "rainwater.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "start", "channel": "mendlands_sheets", "op": "eq", "value": 0},
+    {"snapshot": "ordered", "channel": "mendlands_sites", "op": "eq", "value": 1},
+    {"snapshot": "sheet", "channel": "mendlands_sheets", "op": "eq", "value": 1},
+    {"snapshot": "hollow", "channel": "mendlands_sheets", "op": "eq", "value": 5},
+    {"snapshot": "tower", "channel": "mendlands_tower", "op": "gt", "value": 400},
+    {"snapshot": "pumped", "channel": "mendlands_tower", "op": "gt", "value": 1}
+  ],
+  "artifacts": ["values.txt", "bar.png", "hover.png", "ghost.png", "sheet.png", "hollow.png", "tower.png", "pumped.png", "store.png"],
+  "visual_review": true
+}

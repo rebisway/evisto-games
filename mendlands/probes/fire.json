@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "fire",
+  "title": "Feu du camp",
+  "presentation": "..",
+  "probe": "fire.py",
+  "script": "fire.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "end", "channel": "mendlands_fps", "op": "gt", "value": 30}
+  ],
+  "artifacts": ["values.txt", "a.png", "b.png", "c.png", "d.png"],
+  "visual_review": true
+}

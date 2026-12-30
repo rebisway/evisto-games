@@ -3,6 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from .places import Place
+from .rainwater import RainSheet, Tower
 
 LONGEST = 8             # orders waiting in a workshop
 
@@ -98,4 +99,4 @@ class Workshop(Place):
 
 def new_place(kind, *values):
     """A place of this kind, with the same values as those of its class."""
-    return (Workshop if kind == "craft_shop" else Place)(kind, *values)
+    return {"craft_shop": Workshop, "water_tower": Tower, "rain_sheet": RainSheet}.get(kind, Place)(kind, *values)

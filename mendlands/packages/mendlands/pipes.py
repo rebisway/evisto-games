@@ -4,6 +4,7 @@ import math
 from .basins import RADIUS, Basin
 from .chores import Lay, Pump
 from .pond import depth, near_pond
+from .rainwater import INLET, OUTLET, Tank
 from .watering import Barrels
 
 LENGTH = 10.            # metres of a pipe made at the workshop
@@ -12,7 +13,7 @@ PUMPED = .25            # m³ moved by somebody before looking for something els
 SIPHON = 2.             # metres above the water a pipe may pass over a bank
 SPRAY = 6.              # metres watered around an open end
 SPRINKLED = .02         # m³ it takes
-NEAR = 2.5              # metres around the barrels where a click means them
+NEAR = 2.5              # metres around the barrels or a tower where a click means them
 SAME = 1.5              # metres between two clicks on a same place
 ARM = 1.12              # metres between a pump and who works it
 TALL = 1.1              # metres of the barrels
@@ -80,13 +81,18 @@ class Pipes:
         """The points no building nor hollow may cover."""
         return [point for line in self.lines for point in line.steps()]
 
+    @property
+    def vessels(self):
+        """The waters above the ground."""
+        return [self.watering.barrels, *self.yard.tanks]
+
     # --- altitudes
 
     def vessel(self, x, z):
         """The water kept at a point of the map, or None."""
-        barrels = self.watering.barrels
-        if math.dist((x, z), (barrels.x, barrels.z)) < NEAR:
-            return barrels
+        for vessel in self.vessels:
+            if math.dist((x, z), (vessel.x, vessel.z)) < NEAR:
+                return vessel
         for basin in self.terrain.basins:
             if basin.dug and math.dist((x, z), (basin.x, basin.z)) < RADIUS:
                 return basin
@@ -96,15 +102,23 @@ class Pipes:
         """Altitude of a water, `most` being that of a full basin."""
         if isinstance(source, Barrels):
             return self.terrain.height(source.x, source.z) + TALL
+        if isinstance(source, Tank):
+            return source.tower.floor(self.terrain) + OUTLET
         if isinstance(source, Basin):
             return source.brim if most else source.level
         return self.terrain.water
 
     def mouth(self, line):
         """Altitude the water has to reach at the end."""
-        if isinstance(line.end, Basin):
-            return line.end.brim
-        return self.terrain.height(*line.points[-1]) + (TALL if line.end else 0)
+        return self.top(line.end) if line.end else self.terrain.height(*line.points[-1])
+
+    def top(self, vessel):
+        """Altitude at which water comes into the barrels, a tower or a hollow."""
+        if isinstance(vessel, Basin):
+            return vessel.brim
+        if isinstance(vessel, Tank):
+            return vessel.tower.floor(self.terrain) + INLET
+        return self.terrain.height(vessel.x, vessel.z) + TALL
 
     def climbs(self, line):
         """Whether the water does not go to the end by itself, even from a full basin."""
@@ -118,7 +132,7 @@ class Pipes:
         def inside(vessel, point, other):
             if vessel is None or vessel is self.watering.pond:
                 return point
-            away = (1. if vessel is self.watering.barrels else 1.4) / max(.1, math.dist((vessel.x, vessel.z), other))
+            away = (1. if vessel is self.watering.barrels else .25 if isinstance(vessel, Tank) else 1.4) / max(.1, math.dist((vessel.x, vessel.z), other))
             return vessel.x + (other[0] - vessel.x) * away, vessel.z + (other[1] - vessel.z) * away
 
         source = self.vessel(*points[0])
@@ -133,9 +147,9 @@ class Pipes:
             return "pipe_short"
         if line.end is self.watering.pond:
             return "pipe_pond"
-        barrels = self.watering.barrels
+        ends = [(vessel.x, vessel.z) for vessel in self.vessels if vessel in (line.source, line.end)]
         for point in line.steps(.5):
-            if math.dist(point, (barrels.x, barrels.z)) > NEAR and any(math.dist(point, (x, z)) < radius for x, z, radius in solids):
+            if all(math.dist(point, end) > NEAR for end in ends) and any(math.dist(point, (x, z)) < radius for x, z, radius in solids):
                 return "pipe_blocked"
         if line.pieces > self.free:
             return "pipe_lacking"
@@ -254,14 +268,18 @@ class Pipes:
     # --- saved games
 
     def pack(self):
-        basins = self.terrain.basins
+        basins, tanks = self.terrain.basins, self.yard.tanks
 
         def name(vessel):
+            if vessel in tanks:
+                return ["tank", tanks.index(vessel)]
             return None if vessel is None else basins.index(vessel) if vessel in basins else "barrels" if vessel is self.watering.barrels else "pond"
         return [[name(line.source), name(line.end), line.points, line.pumped, line.done, line.pump] for line in self.lines]
 
     def restore(self, saved):
         def vessel(name):
+            if isinstance(name, list):
+                return self.yard.tanks[name[1]]
             return name if name is None else {"barrels": self.watering.barrels, "pond": self.watering.pond}.get(name) or self.terrain.basins[name]
         for source, end, *more in saved:
             self.add(Line(vessel(source), vessel(end), *more))

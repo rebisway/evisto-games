@@ -1,7 +1,7 @@
 """Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
 import math
 
-from mendlands import models_camp, models_nature, models_people, models_waste, models_yard
+from mendlands import models_camp, models_nature, models_people, models_waste, models_water, models_yard
 from mendlands.game import Game, register
 from mendlands.nature_view import PLANT
 from mendlands.people import LOOKS, NECK
@@ -234,7 +234,7 @@ PAINT = {"pause": pause, "play": play, "speed": speed, "day": day, "quality": qu
          "scrap_wood": models_waste.planks, "scrap_metal": models_waste.iron, "scrap_rubber": models_yard.tyres, "mixed_waste": models_waste.sack,
          "organic_waste": models_yard.organic, "scrap_glass": models_yard.glass_crate, "scrap_plastic": models_yard.plastic, "inert_residue": models_yard.residue,
          "tongs": lambda: hung(models_people.tongs()), "rake": rake, "hammer": lambda: join((mallet(), (0, 0, 0), 1, rolled(-.6))),
-         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow, "sand": models_yard.sand, "charcoal": models_yard.charcoal, "filter": models_camp.filter_drum,
+         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow, "sand": models_yard.sand, "charcoal": models_yard.charcoal, "filter": models_camp.filter_drum, "rain_sheet": models_water.rain_sheet, "water_tower": models_water.water_tower,
          "pump": lambda: join((models_yard.pump(), (0, 0, 0), 1, straight), (models_yard.pump_handle(), (0, models_yard.PIVOT, 0), 1, straight)), "gravel": models_yard.gravel,
          "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(3)}}
 TREES = "birch", "bush", "pine", "spruce", "oak"

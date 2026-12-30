@@ -9,6 +9,7 @@ from .model import World
 from .navigation import Route
 from .places import TO_BUILD
 from .planting import Spot
+from .rainwater import Tower
 from .ruins import RUINS
 from .workshop import RECIPES, Workshop, new_place
 
@@ -46,7 +47,9 @@ def pack(world, camera):
 def pack_place(place):
     """The values new_place() makes it from."""
     kept = [place.kind, place.x, place.z, place.turn, dict(place.held), place.done]
-    return kept + [list(place.orders), dict(place.made)] if isinstance(place, Workshop) else kept
+    if isinstance(place, Workshop):
+        return kept + [list(place.orders), dict(place.made)]
+    return kept + [place.tank.volume] if isinstance(place, Tower) else kept
 
 
 def unpack(saved, camera):

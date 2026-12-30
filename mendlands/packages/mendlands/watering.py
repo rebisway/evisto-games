@@ -49,7 +49,7 @@ class Watering:
         found = [self.barrels, *self.terrain.basins]
         if self.terrain.water > -math.inf:
             found.append(self.pond)
-        return found
+        return found + self.yard.tanks
 
     def shore(self, source):
         """Where one stands to fill a bucket: the first dry place on the way to the camp, or None."""

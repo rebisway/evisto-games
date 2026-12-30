@@ -11,7 +11,7 @@ from mendlands.meshes import FLAP, around, chunk as mesh, grid
 from mendlands.model import World
 from mendlands.render import Renderer
 from mendlands.quality import CHOICES, LEVELS, WINDOW, Quality
-from mendlands.terrain import CHUNK, PIT, PLATFORMS, ROADS, Terrain
+from mendlands.terrain import CHUNK, PIT, PLATFORMS, ROADS, Terrain, hill
 
 FINE = 3
 SIDE = CHUNK * FINE + 1
@@ -129,7 +129,13 @@ class TerrainTest(unittest.TestCase):
         self.assertLess(max(abs(t.height(0, z) - t.wild(-.01, z)) for z in range(0, 512, 3)), FLAP)
 
     def test_east_is_lower(self):
-        self.assertGreater(self.terrain.height(20, 480), self.terrain.height(500, 480) + 8)
+        self.assertGreater(self.terrain.height(20, 30), self.terrain.height(500, 30) + 8)
+
+    def test_hill_across_the_quarry(self):
+        """It rises behind the pits, seen from the camp, and leaves the camp and the workshop as they are."""
+        self.assertGreater(self.terrain.height(400, 490), 90)
+        for x, z, *_ in PLATFORMS[:2]:
+            self.assertLess(hill(x, z), .1)
 
     def test_platforms_are_flat(self):
         for x, z, radius, level, _ in PLATFORMS:

@@ -7,6 +7,7 @@ from .chores import Boil, Build, Craft, Dig, Drink, Haul, Lay, Pump, Sort, Water
 from .drinking import PARCHED
 from .places import PLANS, TO_BUILD
 from .planting import Spot
+from .rainwater import CAUGHT, HOLDS, RainSheet, Tower
 from .ruins import RUINS
 from .salvage import KEPT
 from .watering import THIRSTY
@@ -14,6 +15,7 @@ from .workshop import Workshop
 
 BASIN = "basin"             # what is in the hand when a hollow is to be dug
 PIPE = "pipe"               # the same when a pipe is to be laid
+WATER_WORKS = "rain_sheet", "water_tower"      # shown after the pipes
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
@@ -93,11 +95,11 @@ def draw_build(game, bar, tr):
         game.placing = kind
     if game.placing:
         bar.gap()
-        for kind in (*TO_BUILD, BASIN, PIPE):
+        for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS):
             cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
             if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
                 game.placing, game.points, game.refused = kind, [], None
-        if game.placing in PLANS and bar.add("turn_place", tr("turn_place"), "X"):
+        if game.placing in PLANS and game.placing != "rain_sheet" and bar.add("turn_place", tr("turn_place"), "X"):
             game.turn = (game.turn + EIGHTH) % math.tau
         bar.gap()
 
@@ -160,12 +162,17 @@ def describe(tr, town, chosen):
             return tr("kept", name, tr(KEPT[RUINS[number].kind]))
         return tr("ruin", name, town.holding[number], town.whole[number], tools_for(tr, "ruin"))
     if kind == "place":
-        return describe_place(tr, town.yard.places[number])
+        return describe_place(tr, town, town.yard.places[number])
     item = town.items[number]
     return tr("item", tr(item.kind), item.kg, tools_for(tr, item.kind), tr("wanted") if item.marked else tr("not_wanted"))
 
 
-def describe_place(tr, place):
+def describe_place(tr, town, place):
+    if place.built and isinstance(place, Tower):
+        return tr("tower_holds", place.tank.volume, HOLDS)
+    if place.built and isinstance(place, RainSheet):
+        water = town.receiver(place.x, place.z, place.turn)
+        return tr("sheet_fills", tr("the_barrels" if water is town.watering.barrels else "the_hollow"), 1000 * CAUGHT)
     if place.built and isinstance(place, Workshop):
         orders = ", ".join(tr("ordered", tr(name), place.orders.count(name)) for name in dict.fromkeys(place.orders)) or tr("no_order")
         lacking = tr("lacking", amounts(tr, {kind: place.lacking(kind) for kind in place.wanted})) if place.wanted else ""

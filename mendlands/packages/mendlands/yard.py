@@ -7,6 +7,7 @@ from .camp import BEDS, CASK, COOK, FILTER, HOME, SEATS
 from .chores import LOT, STINT, Build, Craft, Dig, Haul, Sort
 from .places import Place, first_depot
 from .pond import in_hollow
+from .rainwater import RainSheet, Tower
 from .workshop import LONGEST, RECIPES, Workshop
 
 STEEP = .22             # steepest ground to build on
@@ -38,6 +39,15 @@ class Yard:
     @property
     def workshops(self):
         return [place for place in self.places if place.built and isinstance(place, Workshop)]
+
+    @property
+    def tanks(self):
+        """The drums of the water towers."""
+        return [place.tank for place in self.places if place.built and isinstance(place, Tower)]
+
+    @property
+    def sheets(self):
+        return [place for place in self.places if place.built and isinstance(place, RainSheet)]
 
     @property
     def barrows(self):

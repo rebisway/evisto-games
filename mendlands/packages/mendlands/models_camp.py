@@ -1,6 +1,7 @@
 """Models of the first camp."""
 import math
 
+from .shader_fire import PANE
 from .shapes import Shape, wavy
 
 
@@ -114,10 +115,11 @@ def fireplace():
 
 
 def flame():
+    """The pane turned to the eye on which shader_fire.py draws the fire. Its normals are its points, from its middle."""
+    corners = (-PANE, -PANE, 0), (PANE, -PANE, 0), (PANE, PANE, 0), (-PANE, PANE, 0)
     shape = Shape()
-    for n, (x, z, high) in enumerate(((0, 0, .75), (.13, .08, .5), (-.12, .1, .55), (.02, -.14, .45), (-.05, .02, .62))):
-        shape.loft((x, .08, z), ((0, .07, .07), (.10, .12, .10), (high * .5, .08, .07, .02), (high * .8, .03, .03, -.02), (high, .004, .004, .02)),
-                   "ember" if n % 2 else "fire", sides=10)
+    for n in (0, 1, 2, 0, 2, 3):
+        shape.vertices.extend((*corners[n], *corners[n], 0, 0))
     return shape
 
 

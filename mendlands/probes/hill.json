@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "name": "hill",
+  "title": "Colline en face du camp",
+  "presentation": "..",
+  "probe": "hill.py",
+  "script": "hill.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "camp",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 20
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "camp.png",
+    "above.png",
+    "bottom.png",
+    "map.png"
+  ],
+  "visual_review": true
+}

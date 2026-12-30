@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "name": "opening",
+  "title": "Démarrage en plein écran et titre",
+  "presentation": "..",
+  "script": "opening.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "begun",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 20
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "title.png",
+    "over.png",
+    "begun.png"
+  ],
+  "visual_review": true,
+  "starts": true
+}

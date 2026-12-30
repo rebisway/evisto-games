@@ -3,6 +3,8 @@
   "title": "MENDLANDS — Restore the land. Rebuild life.",
   "language": "",
   "layout": "free",
+  "autostart": true,
+  "full_script": true,
   "slides": [
     {
       "title": "MENDLANDS",
@@ -15,7 +17,7 @@
             "w": 1576,
             "h": 876
           },
-          "code": "from mendlands.game import Game, register\n\nregister(ui)\ngame = Game()\n\ndef draw(ui):\n    game.draw(ui)\n",
+          "code": "from mendlands.game import Game, register\nfrom mendlands.title import Title\n\nregister(ui)\ngame, title = Game(), Title()\n\ndef draw(ui):\n    if not title.draw(ui):\n        game.draw(ui)\n",
           "size": 20
         }
       ],

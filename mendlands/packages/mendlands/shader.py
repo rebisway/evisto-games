@@ -1,6 +1,6 @@
 """Shader of the scene: ground, rock, sky and things, with the light of the sun and the haze."""
 
-# param[1].x: 0 relief, up to 0.125 shadow on the ground, see shadows.py, 0.25 things of the game, 0.5 stones, 0.75 tufts, 1 sky
+# param[1].x: 0 relief, up to 0.125 shadow on the ground, see shadows.py, 0.2 fire, see shader_fire.py, 0.25 things of the game, 0.5 stones, 0.75 tufts, 1 sky
 # param[1].z of the relief: altitude of the pond, see render.py, 0 without water
 # param[1].y of the relief: radius of the brush, 25.5 m for 1; its centre then takes the place of the cell under the pointer
 # param[3] of the things: x light of the sun, y mark, from 0 to 1, 2 bright without light, 3 and more colour of an inhabitant
@@ -215,6 +215,8 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
         return hazy(screen(lit(mix(vec3(0.54, 0.51, 0.46), vec3(0.74, 0.71, 0.65), grain), n, param[3].x * cast_(), 0.75 + 0.25 * n.y)), deep);
     }
 
+    if (kind > 0.15 && kind < 0.22)
+        return fire(normal, deep);
     if (kind > 0.15)
         return thing(position, n, uv, deep);
     // the shadow of a thing is a piece of ground, its light and its grass being in the colour

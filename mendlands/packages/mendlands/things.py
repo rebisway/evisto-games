@@ -11,10 +11,12 @@ from .pipe_view import PipeView
 from .place_view import PlaceView
 from .ruin_view import RuinView
 from .shadows import SHADOW, ground_color, lean, lean_to_end, patch, shadow_place
+from .shader_fire import MIDDLE
 from .shapes import THING, lowest, ring, simpler
-from .turns import product, yaw
+from .turns import pitch, product, yaw
 
 LIGHTS = 4
+FLAME = "#334040FF"  # colour which tells the shader to draw the fire
 FACING = 1.5        # turn of the tap of the cask, away from the fire
 # metres from the eye where a simpler model is enough, and the smallest part it keeps: less than a pixel
 SIMPLER = ((90., .05), (220., .12))
@@ -95,7 +97,7 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
         if self.planned:
@@ -215,7 +217,7 @@ class Things:
                                 min(LIGHTS - 1, int(self.light(terrain, x, z) * LIGHTS)))
         return self.places[key]
 
-    def camp(self, ui, town, terrain):
+    def camp(self, ui, town, terrain, eye):
         filters = town.drinking.media > 0
         state = dict(town.depot.held), town.barrows_left, filters, terrain.version, self.brush
         if self.held != state:
@@ -236,9 +238,11 @@ class Things:
                                        + [("log", x, z, 1.) for x, z, *_ in SEATS])
         found = list(self.stands)
         if town.fire:
-            size = 1 + .10 * math.sin(self.time * 9) + .06 * math.sin(self.time * 23)
-            found.append(({"mesh": self.mesh(ui, "flame", models_camp.flame), "at": (FIRE[0], terrain.height(*FIRE), FIRE[1]), "scale": size,
-                           "turn": self.time * .1, "color": THING, "params": (1, 2, 0, 0), "pick": False}, None))
+            foot = FIRE[0], terrain.height(*FIRE), FIRE[1]
+            x, y, z = away = [a - b for a, b in zip(eye, foot)]
+            turn = product(yaw(math.atan2(x, z)), pitch(-math.atan2(y - MIDDLE, math.hypot(x, z))))
+            found.append(({"mesh": self.mesh(ui, "flame", models_camp.flame), "transforms": array("f", (foot[0], foot[1] + MIDDLE, foot[2], 1., *turn)),
+                           "color": FLAME, "params": (*away, 1), "blend": True, "pick": False, "shadow": False}, None))
         return found
 
     @staticmethod

@@ -9,6 +9,7 @@ from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
 from .pond import POND, WIDE
 from .shader import CELLS, GUARD, SHADER, TEXELS
+from .shader_fire import fire
 from .shader_nature import nature
 from .shader_wind import WIND
 from .shadows import SHADOW
@@ -167,7 +168,7 @@ class Renderer:
         in cells. `mirror` holds what the pond reflects, when it is seen. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9)) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9) + fire()) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()))
         if terrain.cast != bool(level.shadow):
             terrain.cast = bool(level.shadow)

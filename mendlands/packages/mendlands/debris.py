@@ -14,6 +14,7 @@ LOOKS = {**{kind: values[3] for kind, values in KINDS.items()}, **dict.fromkeys(
 SPOTS = ((92., 122., 15., .14), (124., 205., 16., .05), (432., 112., 20., .06), (392., 326., 17., .05),
          (205., 340., 42., .30), (198., 270., 32., .15), (345., 225., 34., .15), (390., 200., 30., .10))
 FLAT = .4           # steepest cell where waste stays
+AT_HAND = 40        # kg at least of wood and of metal on the access road, whatever the relief: enough for the first areas
 CLEAR = 24.         # metres around the fire of the camp, already clean
 
 
@@ -59,13 +60,15 @@ def scatter_debris(terrain, paths, seed):
     rng = Random(seed + 7)
     items = []
     for kind, (total, low, high, looks) in KINDS.items():
+        near = AT_HAND if kind != "mixed_waste" else 0
         for kg in masses(total, low, high, rng):
             while True:
-                x0, z0, radius, _ = rng.choices(SPOTS, [spot[3] for spot in SPOTS])[0]
+                x0, z0, radius, _ = SPOTS[0] if near > 0 else rng.choices(SPOTS, [spot[3] for spot in SPOTS])[0]
                 away, turn = radius * rng.random() ** .7, rng.uniform(0, 2 * math.pi)
                 x, z = x0 + away * math.sin(turn), z0 + away * math.cos(turn)
                 if (math.dist((x, z), FIRE) > CLEAR and terrain.slope(terrain.cell(x, z)) < FLAT
                         and paths.far((x, z)) < math.inf):
                     break
+            near -= kg
             items.append(Item(len(items), kind, rng.randrange(looks), x, z, rng.uniform(0, 2 * math.pi), kg))
     return items

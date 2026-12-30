@@ -1,18 +1,37 @@
-"""Drawing of the pipes and of their pumps."""
+"""Drawing of the pipes, of their pumps and of the gutters of the sheets."""
 from array import array
 import math
 
-from . import models_yard
+from . import models_water, models_yard
+from .basins import Basin
 from .place_view import TINT
+from .rainwater import LIP
 from .shapes import THING
 from .turns import pitch, product, yaw
 
 HIGH = .06                  # metres of the middle of a pipe above the ground
+INSIDE = 2.7                # metres from the middle of a hollow to the end of a gutter
 
 
 def along(terrain, line):
     """The 8 numbers of each metre of a line."""
-    points = [(x, terrain.height(x, z) + HIGH, z) for x, z in line.steps()]
+    return metres((x, terrain.height(x, z) + HIGH, z) for x, z in line.steps())
+
+
+def fall(town, sheet):
+    """The same for the gutter from a sheet to its water."""
+    water = town.receiver(sheet.x, sheet.z, sheet.turn)
+    if not water:
+        return
+    start, away = (*sheet.edge, sheet.floor(town.terrain) + LIP - .06), math.dist(sheet.edge, (water.x, water.z))
+    part = 1 - (INSIDE if isinstance(water, Basin) else 0) / away
+    end = start[0] + (water.x - start[0]) * part, start[1] + (water.z - start[1]) * part, town.pipes.top(water) + .02
+    count = max(1, math.ceil(away * part))
+    yield from metres(tuple(a + (b - a) * n / count for a, b in ((start[k], end[k]) for k in (0, 2, 1))) for n in range(count + 1))
+
+
+def metres(points):
+    points = list(points)
     for a, b in zip(points, points[1:]):
         size = math.dist(a, b)
         if size > 1e-3:
@@ -34,7 +53,8 @@ class PipeView:
     def draws(self, things, ui, town, points):
         """All the lines, what is not laid yet being tinted, and the one which goes through the clicked `points`."""
         pipes, terrain = town.pipes, town.terrain
-        state = pipes.changes, terrain.version
+        sheets = town.yard.sheets
+        state = pipes.changes, terrain.version, len(sheets)
         if self.shown != state:
             self.shown, self.kept = state, []
             laid, planned = [], []
@@ -43,9 +63,10 @@ class PipeView:
                 done = len(metres) * line.done // line.pieces
                 laid += metres[:done]
                 planned += metres[done:]
-            for metres, tint in ((laid, 0), (planned, TINT)):
-                if metres:
-                    self.kept.append(element(models_yard.pipe, [v for metre in metres for v in metre], tint))
+            gutters = [metre for sheet in sheets for metre in fall(town, sheet)]
+            for make, places, tint in ((models_yard.pipe, laid, 0), (models_yard.pipe, planned, TINT), (models_water.gutter, gutters, 0)):
+                if places:
+                    self.kept.append(element(make, [v for place in places for v in place], tint))
         found = list(self.kept)
         if len(points) > 1 and math.dist(*points[-2:]) > .1:
             found.append(element(models_yard.pipe, [v for metre in along(terrain, pipes.drawn(points)) for v in metre], TINT))

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "title",
+  "title": "Image du titre",
+  "presentation": "..",
+  "probe": "title.py",
+  "script": "title.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [],
+  "artifacts": [
+    "v0.png"
+  ],
+  "visual_review": true
+}

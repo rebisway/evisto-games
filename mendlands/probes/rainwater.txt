@@ -1,0 +1,42 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 300
+channels "{out}/values.txt" start
+key o
+wait 40
+shot {out}/bar.png
+move 1092 106
+wait 30
+shot {out}/hover.png
+click 1092 106
+wait 30
+move 958 556
+wait 40
+shot {out}/ghost.png
+click 958 556
+wait 40
+channels "{out}/values.txt" ordered
+key j
+wait 260
+channels "{out}/values.txt" sheet
+shot {out}/sheet.png
+key k
+wait 260
+channels "{out}/values.txt" hollow
+shot {out}/hollow.png
+key l
+wait 260
+channels "{out}/values.txt" tower
+shot {out}/tower.png
+key m
+wait 260
+channels "{out}/values.txt" pumped
+shot {out}/pumped.png
+key i
+wait 60
+shot {out}/store.png

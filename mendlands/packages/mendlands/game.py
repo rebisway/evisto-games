@@ -24,7 +24,6 @@ from .toolbar import GOOD, PALE, TEXT, Toolbar
 from .town_panel import BASIN, PIPE, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
-from .workshop import new_place
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
         "c", "x", "v", "b", "p", "n", "o", "h", "i", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
@@ -38,7 +37,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets")
 
 
 def terrain_water(world):
@@ -127,7 +126,7 @@ class Game:
             return None
         if self.placing == PIPE:
             return None
-        place = new_place(self.placing, *self.aim, self.turn)
+        place = self.world.settlement.placed(self.placing, *self.aim, self.turn)
         self.refused = self.world.settlement.refuses(place)
         return place, not self.refused
 
@@ -324,7 +323,7 @@ class Game:
         elif self.placing == PIPE:
             self.draw_pipe_help(ui, tr, town.pipes)
         elif self.placing:
-            ui.text(tr("to_build", tr(self.placing), amounts(tr, PLANS[self.placing].cost), tr(self.refused or "place_help")),
+            ui.text(tr("to_build", tr(self.placing), amounts(tr, PLANS[self.placing].cost), tr(self.refused or ("sheet_help" if self.placing == "rain_sheet" else "place_help"))),
                     color="#E8A33D" if self.refused else None)
         elif self.chosen:
             ui.text(describe(tr, town, self.chosen))
@@ -371,6 +370,7 @@ class Game:
                   len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain),
                   ("", "store", "craft_shop").index(self.windows[self.opened.kind].title if self.opened else ""),
                   sum(line.done for line in town.pipes.lines), 1000 * town.watering.barrels.volume,
-                  1000 * town.drinking.cask, 1000 * town.drinking.media)
+                  1000 * town.drinking.cask, 1000 * town.drinking.media,
+                  1000 * sum(tank.volume for tank in town.yard.tanks), len(town.yard.sheets))
         for name, value in zip(CHANNELS, values):
             ui.shared["mendlands_" + name] = value

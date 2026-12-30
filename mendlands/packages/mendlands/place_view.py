@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_waste, models_yard
+from . import models_waste, models_water, models_yard
 from .places import PLANS, SORTED
 from .shapes import THING
 from .turns import yaw
@@ -17,13 +17,7 @@ PILES = {"mixed_waste": (models_waste.sack, .34, .5), "scrap_wood": (models_wast
          "board": (models_yard.board, .11, .34), "sand": (models_yard.sand, .22, .46), "charcoal": (models_yard.charcoal, .22, .46)}
 LONG = "scrap_wood", "scrap_metal", "board"     # laid side by side, by two
 BAY = 12                # pieces of one kind in a bay of a storage area
-MAKERS = {kind: getattr(models_yard, kind) for kind in PLANS if hasattr(models_yard, kind)}
-STAKES = {kind: getattr(models_yard, "stakes_" + kind) for kind in MAKERS}
-
-
-def ground(terrain, place):
-    """Height of the floor: that of the highest corner, so that no ground comes through."""
-    return max(terrain.height(*point) for point in place.corners) - .04
+MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
 
 
 def storage_pieces(held):
@@ -91,11 +85,11 @@ class PlaceView:
         return self.kept
 
     def add(self, terrain, place, number):
-        floor, what = ground(terrain, place), ("place", [number])
+        floor, what = place.floor(terrain), ("place", [number])
         for name, make, share in looks(place):
             self.kept.append((element(name, make, share, place, floor), what))
         groups = {}
-        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces}[place.kind] if place.built else site_pieces
+        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
         for kind, x, y, z, turn, scale in pieces(place.held):
             groups.setdefault(PILES[kind][0], array("f")).extend((*spot(place, x, floor + y, z), scale, *yaw(place.turn + turn)))
         for make, spots in groups.items():
@@ -105,7 +99,7 @@ class PlaceView:
     def planned(terrain, place, allowed):
         """The building where the pointer is, tinted when it can stand there, else only its stakes."""
         make = (MAKERS if allowed else STAKES)[place.kind]
-        return {**element(make.__name__, make, 1., place, ground(terrain, place)), "params": (1, TINT if allowed else 0, 0, 0), "pick": False}, None
+        return {**element(make.__name__, make, 1., place, place.floor(terrain)), "params": (1, TINT if allowed else 0, 0, 0), "pick": False}, None
 
 
 def spot(place, x, y, z):

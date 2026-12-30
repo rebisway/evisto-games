@@ -24,7 +24,9 @@ class Plan:
 PLANS = {"depot": Plan({}, 0, 250, (), 0, (3.2, 1.7)),
          "storage": Plan({"scrap_wood": 15, "gravel": 12}, 50, 2000, tuple((x, z, 1.3) for x in (-1, 1) for z in (-1, 1)), 3.6, (2.1, 2.1)),
          "sorting": Plan({"scrap_wood": 40, "scrap_metal": 20}, 200, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.)),
-         "craft_shop": Plan({"scrap_wood": 60, "scrap_metal": 20}, 300, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.))}
+         "craft_shop": Plan({"scrap_wood": 60, "scrap_metal": 20}, 300, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.)),
+         "rain_sheet": Plan({"scrap_metal": 12, "scrap_wood": 8}, 50, 0, ((-.6, 0, 1.2), (.6, 0, 1.2)), 2.1, (1.4, 1.1)),
+         "water_tower": Plan({"scrap_wood": 50, "scrap_metal": 30}, 260, 0, ((0, 0, 1.4),), 2.6, (1.1, 1.1))}
 TO_BUILD = tuple(kind for kind, plan in PLANS.items() if plan.cost)
 
 
@@ -53,6 +55,10 @@ class Place(Stock):
     def corners(self):
         wide, deep = self.plan.half
         return tuple(self.at(x * wide, z * deep) for x in (-1, 0, 1) for z in (-1, 0, 1))
+
+    def floor(self, terrain):
+        """Altitude of the floor: that of the highest corner, so that no ground comes through."""
+        return max(terrain.height(*point) for point in self.corners) - .04
 
     @property
     def built(self):

@@ -194,9 +194,18 @@ def roads(cells, cell_m):
     return near
 
 
-def plateau(x):
-    """Mean altitude of the ground around: the country goes down to the east."""
-    return HIGH - (HIGH - LOW) * smooth(200, 470, x)
+def plateau(x, z):
+    """Mean altitude of the ground around: the country goes down to the east, and a hill rises across the quarry from the camp."""
+    return HIGH - (HIGH - LOW) * smooth(200, 470, x) + hill(x, z)
+
+
+def hill(x, z):
+    """Height of the hill the quarry cuts into, whose foot leaves the workshop and the roads alone."""
+    x, z = x - PLATFORMS[0][0], z - PLATFORMS[0][1]
+    away, aside = .6 * x + .8 * z, .8 * x - .6 * z          # from the camp
+    foot = 15 * math.sin(aside / 47) + 8 * math.sin(aside / 19 + 2)
+    crest = 84 + 12 * math.sin(aside / 75 + 1) + 5 * math.sin(aside / 27 + away / 40)
+    return crest * smooth(335, 630, away + foot) * (1 - smooth(780, 1300, away)) * (1 - smooth(190, 560, abs(aside - 60)))
 
 
 def country(size_m, seed):
@@ -205,7 +214,7 @@ def country(size_m, seed):
 
     def height(x, z):
         away = math.hypot(max(0., -x, x - size_m), max(0., -z, z - size_m))
-        y = plateau(x) + 3 * rough(x / 80, z / 80 + 7) + 1.4 * rough(x / 28, z / 28 + 7)
+        y = plateau(x, z) + 3 * rough(x / 80, z / 80 + 7) + 1.4 * rough(x / 28, z / 28 + 7)
         if away > 60:
             hills = 42 * (rough(x / 610 + 5, z / 610) + .45) + 17 * rough(x / 240, z / 240 + 21)
             y += smooth(60, 1100, away) * hills + 150 * smooth(1200, 3800, away) * (.55 + rough(x / 900, z / 900 + 3))
@@ -214,7 +223,7 @@ def country(size_m, seed):
 
 
 def quarry(cells, cell_m, seed):
-    """Abandoned quarry: benches, steep in the west, wide and fallen down in the east, platforms and roads, and a dry hollow."""
+    """Abandoned quarry: benches, steep in the west, wide and fallen down in the east, a hill behind, platforms and roads, and a dry hollow."""
     from .pond import shape
     rough = noise(seed + 1)
     wild = country(cells * cell_m, seed)
@@ -227,7 +236,7 @@ def quarry(cells, cell_m, seed):
             y, dug, deep = wild(x, z), 0., depth(i, j)
             if deep > -32:
                 deep += 11 * rough(x / 70, z / 70) + 4.5 * rough(x / 21, z / 21) + 2 * rough(x / 6, z / 6 + 30)
-                level = plateau(x)
+                level = plateau(x, z)
                 y += (level - y) * smooth(-30, 0, deep)
                 dug = smooth(-3, 1.5, deep)
                 east = smooth(270, 330, x)

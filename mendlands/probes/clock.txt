@@ -3,6 +3,8 @@ connections deny
 scripts allow
 goto {slide}
 edit
+wait 60
+key space
 wait 100
 channels "{out}/values.txt" running
 key space
