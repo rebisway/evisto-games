@@ -6,6 +6,7 @@ import random
 from .depths import Depths
 from .drowned import DECK, MEADOW, TOWER
 from .islands import SkyIslands
+from .lighthouse import BEAM, LAKE, TURF
 from .mechanical import BALLAST, MOSS, TIMBER
 from .observatory import Observatory
 from .realms import EARTH, FIRE, LAND, LIGHT, METAL, SITES, realm
@@ -17,7 +18,8 @@ from .world import GRASS, PLANK, WATER
 FOLDER = "assets/sounds/"
 MUSIC = "assets/music/"
 TRACKS = {"wildlands2_builders_world": "valley", "wildlands2_orma_world": "planet", "wildlands2_realms_world": "realms",
-          "wildlands2_drowned_world": "sea", "wildlands2_mechanical_world": "works"}     # by save; "home" elsewhere
+          "wildlands2_drowned_world": "sea", "wildlands2_mechanical_world": "works",
+          "wildlands2_lighthouse_world": "lighthouse"}     # by save; "home" elsewhere
 SCORE = .8                   # loudness of the music at its full volume
 SWELL = 3.                   # seconds for a piece to come or go
 HUSH = 6.                    # seconds without music after a note of a puzzle, which must be heard
@@ -48,8 +50,8 @@ def surface(session):
         return "sand" if site in (EARTH, LIGHT) else "stone" if site in STONY else "grass"
     if TOWER <= (block or 0) <= MEADOW:
         return "grass" if block == MEADOW else "wood" if block == DECK else "stone"
-    if block in (MOSS, TIMBER):
-        return "grass" if block == MOSS else "wood"
+    if block in (MOSS, TIMBER, TURF, BEAM):
+        return "grass" if block in (MOSS, TURF) else "wood"
     if block in (SOIL, HUMUS, ROAD, BALLAST):
         return "sand"
     return "grass" if block in (None, GRASS, LEAVES) else "wood" if block == PLANK else "stone"
@@ -63,7 +65,7 @@ def shore(session):
         return max(0., 1-abs(session.position[1]-session.campaign.sea)/26)
     x, y, z = (math.floor(value) for value in session.position)
     near = [math.hypot(a, c) for a in range(-8, 9, 2) for c in range(-8, 9, 2) for b in (-1, 0, 2)
-            if session.campaign.block(x+a, y+b, z+c) in (WATER, FLUID)]
+            if session.campaign.block(x+a, y+b, z+c) in (WATER, FLUID, LAKE)]
     return max(0., 1-min(near)/10) if near else 0.
 
 
@@ -309,7 +311,11 @@ class Sounds:
                 near = max(0., min(1., (50-away)/20))
                 for name, volume in REALMS[site].items():
                     wanted[name] = max(wanted.get(name, 0.), volume*near)
-            if climate < .4 and session.plot.desert > .5:
+            if session.save_key == "wildlands2_lighthouse_world" and climate < .4:
+                deep = session.plot.clouds(world, session.position) > 3
+                wanted.update({"cave": .5, "wind": 0.} if deep else {"night": .5, "wind": .12})
+                callers = DROPS if deep else OWL
+            elif climate < .4 and session.plot.desert > .5:
                 callers = ()
             elif session.plot.clouds(world, session.position) > 3:
                 wanted["night"], callers = .5, OWL     # the dusk of the realm of shadow

@@ -92,6 +92,21 @@ MECHANICAL = (
            ((340, 61, 362), (342, 61, 366)), ((337, 61, 363), (341, 61, 369))),
 )
 
+LIGHTHOUSE = (
+    Secret("F01", (81, 73, 106), "west", "Star of tin", "Someone hung it over a bed, so as not to forget."),
+    Secret("F02", (245, 64, 216), "southeast", "Baker's candle", "It burned for one hour each year, for no given reason."),
+    Secret("F03", (106, 61, 310), "northwest", "Canary's bell", "The bird never left. It only sang at certain hours."),
+    Secret("F04", (396, 61, 132), "east", "Keeper's logbook", "Nothing to report, nothing to report, nothing to report."),
+    Secret("F05", (452, 68, 256), "southwest", "Shadow puppet", "A paper rooster. No one remembers what it called."),
+    Secret("F06", (614, 78, 348), "northeast", "Smoked glass", "For looking at something too bright to be looked at."),
+    Secret("F07", (505, 68, 498), "east", "Glass sunflower", "Its maker had never seen the flower follow anything."),
+    Secret("F08", (465, 107, 556), "northeast", "Cloud pilot's glove", "The other one fell. It may be falling still."),
+    Secret("F09", (235, 133, 527), "northwest", "Stopped watch", "It has been right twice a day, whatever a day is."),
+    Secret("F10", (331, 61, 344), "west", "Child's drawing", "A house, a tree, and in the corner a yellow circle with rays."),
+    Secret("F09", (240, 61, 532), "northwest", "Founders' wager", "One day it will turn again. They all signed.",
+           ((236, 61, 528), (244, 61, 527)), ((238, 61, 535), (242, 61, 535))),
+)
+
 
 def shrine(valley):
     """A gem on its base, as (centre, extent, material) boxes around the middle of the cell."""
