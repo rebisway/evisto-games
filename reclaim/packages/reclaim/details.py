@@ -71,7 +71,7 @@ def scatter(terrain, cx, cz, part):
         i, j = terrain.cell(x, z)
         y, steep = terrain.height(x, z), terrain.slope((i, j))
         if terrain.soil(i, j) < .4:
-            if steep > .5:
+            if steep > .5 or terrain.soil(i, j) < -.4 * big:       # living grass is drawn by nature_view.py
                 continue
             kind, scale = (TUFT, .35 + .5 * big) if pick < .93 else (STONE, .1 + .3 * big ** 3)
         elif steep < .45 and pick < .55:

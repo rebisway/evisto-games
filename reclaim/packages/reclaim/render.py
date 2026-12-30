@@ -6,7 +6,9 @@ import time
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
+from .refuge import LEVEL, POND, WIDE
 from .shader import CELLS, GUARD, SHADER, TEXELS
+from .shader_nature import nature
 from .shadows import SHADOW
 from .shapes import PAINTS
 from .terrain import CHUNK, SUN
@@ -159,7 +161,7 @@ class Renderer:
         in cells. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9, LEVEL)) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()))
         eye = camera.eye
         self.update_ground(ui, terrain, level, eye)

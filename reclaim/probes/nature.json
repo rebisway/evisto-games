@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "name": "nature",
+  "title": "Coin de nature",
+  "presentation": "..",
+  "probe": "nature.py",
+  "script": "nature.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "hill",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "shore",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "water",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "flowers",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "grove",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "camp",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "west",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "above",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "hill.png",
+    "shore.png",
+    "water.png",
+    "flowers.png",
+    "grove.png",
+    "camp.png",
+    "west.png",
+    "above.png"
+  ],
+  "visual_review": true
+}

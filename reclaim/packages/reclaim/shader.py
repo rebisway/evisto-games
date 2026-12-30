@@ -174,6 +174,7 @@ vec4 thing(vec3 position, vec3 n, vec2 uv, float deep)
     shown += vec3(1.0, 0.94, 0.82) * gloss * 0.45 * param[3].x * pow(max(dot(n, normalize(SUN - ahead)), 0.0), sharp);
     return hazy(screen(shown), deep);
 }
+// NATURE
 vec4 shade(vec3 position, vec3 normal, vec2 uv)
 {
     vec3 n = normalize(normal);
@@ -185,13 +186,13 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     {
         // the sky, seen from the middle of its dome: haze at the horizon, thin clouds
         vec3 way = normalize(position);
-        float up = max(way.y, 0.0);
-        vec3 blue = mix(SKY, vec3(0.36, 0.55, 0.75), 1.0 - exp(-5.0 * up));
-        vec2 cloud = way.xz / (up + 0.12) * 1.6;
-        float cover = smoothstep(0.48, 0.80, layers(cloud * vec2(1.0, 1.7) + 3.0, length(fwidth(cloud))));
-        blue = mix(blue, vec3(0.90, 0.92, 0.93), 0.75 * cover * smoothstep(0.02, 0.22, up));
+        vec3 blue = heaven(way, length(fwidth(way.xz / (max(way.y, 0.0) + 0.12) * 1.6)));
         return vec4(blue + 0.10 * pow(max(dot(way, SUN), 0.0), 12.0), 1.0);
     }
+    if (kind > 0.6 && kind < 0.7)
+        return plant(position, n, uv, deep);
+    if (kind > 0.4 && kind < 0.47)
+        return water(position, uv, deep);
     float broad = layers(place * 0.07 + 5.0, 0.05);
     if (kind > 0.6)
     {
@@ -208,14 +209,15 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
         return thing(position, n, uv, deep);
     // the shadow of a thing is a piece of ground, its light and its grass being in the colour
     vec2 light = uv;
-    float bare = length(normal) - 1.0;
+    float ground_ = length(normal) - 2.0;
     if (kind > 0.0)
     {
         float under = 1.0 - smoothstep(0.35, 1.0, length(uv)), both = floor(param[1].z * 255.0 + 0.5);
         light = vec2(floor(both / 16.0) / 15.0 * (1.0 - 0.80 * under), mod(both, 16.0) / 15.0 * (1.0 - 0.30 * under));
-        bare = clamp((kind * 255.0 - 8.0) / 24.0, 0.0, 1.0);
+        ground_ = clamp((kind * 255.0 - 20.0) / 12.0, -1.0, 1.0);
     }
 
+    float bare = max(ground_, 0.0), alive = max(-ground_, 0.0);
     float pixel = max(length(fwidth(position)), 1e-4);
     float fine = layers(place * 0.9, pixel * 0.9);
     float grit = layers(place * 5.0, pixel * 5.0);
@@ -230,7 +232,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float steep = 1.0 - smoothstep(0.66, 0.86, n.y + 0.30 * (fine - 0.5));
     float top = 1.0 - smoothstep(0.25, 0.75, bare + 0.5 * (fine - 0.5));
     // pebbles only where they can be told apart and are not covered
-    float strewn = CLOSE && pixel < 0.14 ? smoothstep(0.35, 0.60, fine) * (1.0 - 0.75 * top) * (1.0 - steep) : 0.0;
+    float strewn = CLOSE && pixel < 0.14 ? smoothstep(0.35, 0.60, fine) * (1.0 - 0.75 * top) * (1.0 - steep) * (1.0 - smoothstep(0.1, 0.4, alive)) : 0.0;
     vec2 stones = strewn > 0.0 ? pebbles(place * 3.2, pixel * 3.2) : vec2(0.0, 0.5);
     stones.x *= strewn;
 
@@ -256,8 +258,23 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     vec3 green = mix(vec3(0.33, 0.36, 0.24), vec3(0.46, 0.47, 0.33), grit);
     vec3 grass = mix(green, straw, smoothstep(0.25, 0.75, mottled));
     grass = mix(grass, dust * 0.94, 0.75 * smoothstep(0.60, 0.72, mottled));
+    // living meadow, then the mud of the shore
+    float lush = smoothstep(0.15, 0.60, alive + 0.5 * (fine - 0.5));
+    vec3 meadow = mix(vec3(0.25, 0.33, 0.14), vec3(0.47, 0.52, 0.25), smoothstep(0.2, 0.8, 0.4 * grit + 0.3 * fine + 0.3 * broad));
+    meadow *= mix(0.66, 1.0, smoothstep(0.010, 0.05, pixel));       // the blades are drawn near the eye
+    grass = mix(grass, meadow, lush);
     dust *= mix(vec3(1.0), strata, 0.55);
     vec3 ground = mix(clay, dust, smoothstep(0.4, 3.2, position.y + 1.8 * (fine - 0.5)));
+    float wet = 1.0 - smoothstep(5.0, 12.0, length((place - POND.xy) / vec2(1.4, 1.0)) - POND.z + 9.0);
+    if (wet > 0.0)
+    {
+        wet *= 1.0 - smoothstep(-0.02, 0.22, position.y - LEVEL + 0.20 * (fine - 0.5));
+        ground = mix(ground, mix(vec3(0.42, 0.38, 0.29), vec3(0.70, 0.66, 0.54), grit), wet);
+        ground *= 1.0 - 0.35 * wet;
+        grass = mix(grass, ground, 0.85 * wet);
+    }
+    // the leaves let spots of sun through
+    light.x = mix(light.x, light.x * smoothstep(0.25, 0.75, 0.55 * light.x + layers(place * 1.6 + 30.0, pixel * 1.6)) * 1.25, lush * (1.0 - smoothstep(0.7, 0.98, light.x)));
     // woods on the hills around, only as a colour
     float beyond = length(max(max(-place, place - SIZE), 0.0));
     if (beyond > 30.0)

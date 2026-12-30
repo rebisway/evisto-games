@@ -162,6 +162,15 @@ class QualityTest(unittest.TestCase):
                 quality.watch(seconds)
             self.assertEqual(quality.level.name, name)
 
+    def test_automatic_tries_better_levels(self):
+        """Up to what the computer can do, without coming back to what was too slow."""
+        quality, seen = Quality(), []
+        for _ in range(80 * WINDOW):
+            quality.watch(1 / 60 if quality.level.name != "extreme" else 1 / 30)
+            if not seen or seen[-1] != quality.level.name:
+                seen.append(quality.level.name)
+        self.assertEqual(seen, ["high", "ultra", "extreme", "ultra"])
+
     def test_choice_is_kept(self):
         quality = Quality()
         quality.choose("ultra")

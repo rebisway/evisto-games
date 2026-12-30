@@ -37,12 +37,13 @@ class Terrain:
         self.size_m = cells * cell_m
         self.side = cells + 1
         self.heights = array("f", heights)
-        self.bare = bare or array("f", bytes(4 * len(self.heights)))     # by corner: 0 grass, 1 dug ground
+        self.bare = bare or array("f", bytes(4 * len(self.heights)))     # by corner: -1 living ground, 0 dry grass, 1 dug ground
         self.wild = wild or (lambda x, z: self.height(x, z))             # height of the ground around the map
         self.lowest, self.highest = min(self.heights), max(self.heights)
         self.light = {}         # by corner, filled by light.py and emptied here
         self.dirty = set(self.chunks())
         self.moved = set()      # corners which are not where they were at first
+        self.canopy = None      # what shades the ground, see plants.py
         self.version = 0        # grows with every change of the heights
 
     def chunks(self):
@@ -92,8 +93,16 @@ class Terrain:
         return self.height(x, z) if self.cell(x, z) else self.wild(x, z)
 
     def soil(self, i, j):
-        """How much a corner is bare of grass, between 0 and 1."""
+        """Ground of a corner: from -1, alive, to 0, dry grass, and 1, bare."""
         return self.bare[min(self.cells, max(0, j)) * self.side + min(self.cells, max(0, i))]
+
+    def alive(self, x, z):
+        """How much the ground lives at a point in metres, from 0 to 1."""
+        u, v = x / self.cell_m, z / self.cell_m
+        i, j = int(u), int(v)
+        u, v = u - i, v - j
+        return max(0., -((self.soil(i, j) * (1 - u) + self.soil(i + 1, j) * u) * (1 - v)
+                         + (self.soil(i, j + 1) * (1 - u) + self.soil(i + 1, j + 1) * u) * v))
 
     def slope(self, cell):
         """Mean slope of a cell, in metres per metre."""
@@ -202,7 +211,8 @@ def country(size_m, seed):
 
 
 def quarry(cells, cell_m, seed):
-    """Abandoned quarry: benches, steep in the west, wide and fallen down in the east, platforms and roads."""
+    """Abandoned quarry: benches, steep in the west, wide and fallen down in the east, platforms and roads, and a living pond."""
+    from .refuge import shape
     rough = noise(seed + 1)
     wild = country(cells * cell_m, seed)
     near, depth = roads(cells, cell_m), inside(cells, cell_m)
@@ -235,6 +245,7 @@ def quarry(cells, cell_m, seed):
                 distance, level = near[i, j]
                 y += (level - y) * (1 - smooth(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + VERGE, distance))
                 dug = max(dug, 1 - smooth(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 2.5, distance))
+            y, dug = shape(x, z, y, dug, rough)
             heights.append(y)
             bare.append(dug)
     return Terrain(cells, cell_m, heights, bare, wild)

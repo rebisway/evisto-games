@@ -7,6 +7,7 @@ from .camp import BEDS, HOME, SEATS, closed_cells
 from .clock import MINUTES_PER_TICK
 from .debris import scatter_debris
 from .navigation import Paths
+from .plants import Canopy, grow
 from .ruins import RUINS
 from .salvage import pieces
 from .stock import Stock
@@ -25,6 +26,8 @@ class Settlement:
     def __init__(self, terrain, seed):
         self.terrain = terrain
         self.paths = Paths(terrain, HOME, closed_cells(terrain))
+        self.plants = grow(terrain, seed)
+        self.canopy = terrain.canopy = Canopy(terrain, self.plants)
         self.items = scatter_debris(terrain, self.paths, seed)
         self.items += pieces(terrain, self.paths, seed, len(self.items))
         self.holding = [0] * len(RUINS)         # kg which still hold to each ruin

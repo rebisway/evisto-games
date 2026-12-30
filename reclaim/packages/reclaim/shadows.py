@@ -36,7 +36,7 @@ def ground_color(terrain, x, z, brush=0):
     i, j = int(x / size), int(z / size)
     u, v = x / size - i, z / size - j
     soil = sum(terrain.soil(i + a, j + b) * (u if a else 1 - u) * (v if b else 1 - v) for a in (0, 1) for b in (0, 1))
-    return f"#{8 + round(24 * soil):02X}{round(10 * brush):02X}{16 * round(15 * sun) + round(15 * sky):02X}"
+    return f"#{20 + round(12 * soil):02X}{round(10 * brush):02X}{16 * round(15 * sun) + round(15 * sky):02X}"
 
 
 def lean(terrain, x, z):

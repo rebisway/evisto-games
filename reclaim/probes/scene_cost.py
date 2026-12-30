@@ -8,11 +8,12 @@ from reclaim.quality import LEVELS
 from reclaim.visit import WalkCamera
 
 COPIES = 5
-FRAMES = 30         # timed, once the relief and its objects are there
+FRAMES = 18         # timed, once the relief and its objects are there
 VIEWS = {"whole": (262, 262, 35, 45, 560), "start": (262, 262, 35, 38, 300), "low": (200, 330, 200, 18, 130),
          "horizon": (262, 262, 250, 7, 170), "near": (425, 150, 60, 22, 34),
          "camp": (58, 97, 200, 14, 10), "giant": (194, 312, 115, 14, 62),
-         "plant": (412, 200, -20, None, 0), "grass": (92, 112, 40, None, 0)}      # the last ones on foot
+         "plant": (412, 200, -20, None, 0), "grass": (92, 112, 40, None, 0),
+         "pond": (142, 70, 118, None, 0), "grove": (190, 72, -55, None, 0)}      # the last ones on foot
 CASES = [(level, view) for level in LEVELS for view in VIEWS]
 
 register(ui)
@@ -48,7 +49,10 @@ def draw(ui):
     name = f"cost_{level.name}_{view}_"
     if not times:
         ui.shared[name + "load"] = now - since
-    things = game.things.draws(ui, game.world, camera, None, 0)
+    things = game.things.draws(ui, game.world, camera, None, 0) + game.nature.draws(ui, game.world.settlement, camera, level, 0)
+    if game.nature.missing or game.nature.wanted or game.nature.making:       # some plants are still to be made
+        renderer.draw(ui, terrain, camera, level, None, None, 604, things)
+        return
     for _ in range(COPIES):
         renderer.draw(ui, terrain, camera, level, None, None, 604, things)
     times.append(now)

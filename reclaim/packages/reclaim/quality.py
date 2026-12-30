@@ -11,24 +11,31 @@ class Level:
     close: bool         # pebbles and bumps of the ground
     reach: float        # metres from the eye where the relief is finer and has objects
     samples: int        # per pixel, for the edges
+    plants: float       # how far the plants are fine
 
 
-LEVELS = (Level("low", 1, 1, 2, False, 150, 1), Level("medium", 2, 4, 4, False, 220, 2),
-          Level("high", 3, 10, 5, True, 260, 4), Level("ultra", 4, 25, 6, True, 420, 8))
+LEVELS = (Level("low", 1, 1, 2, False, 150, 1, .3), Level("medium", 2, 4, 4, False, 220, 2, .5),
+          Level("high", 3, 10, 5, True, 260, 4, .7), Level("ultra", 4, 25, 6, True, 420, 8, 1.5),
+          Level("extreme", 6, 50, 6, True, 700, 8, 3.5))
 CHOICES = ("auto", *(level.name for level in LEVELS))
 SAVE_KEY = "reclaim_quality_choice"    # in ui.data, kept with the presentation; a channel of this name would overwrite it
-START = 2                       # level of the automatic choice, before it goes down
+START = 2                       # first level of the automatic choice
 SLOW = 1 / 40                   # seconds of a frame
 WINDOW = 60                     # frames watched
+EASY = 10                       # windows in a row without a slow frame before a better level is tried
 
 
 class Quality:
-    """The choice of the player. "auto" goes down one level when nearly all the frames of a while are slow."""
+    """The choice of the player. "auto" goes down one level when nearly all the frames of a while are slow,
+    and tries a better one when none is for long; a level which was too slow is not tried again."""
 
     def __init__(self):
         self.choice = "auto"
-        self.automatic = START
-        self.slow = self.seen = 0
+        self.restart()
+
+    def restart(self):
+        self.automatic, self.best = START, len(LEVELS) - 1
+        self.slow = self.seen = self.easy = 0
 
     @property
     def level(self):
@@ -38,17 +45,24 @@ class Quality:
         """Take a saved or clicked choice; an unknown one means "auto"."""
         choice = choice if choice in CHOICES else "auto"
         if choice != self.choice:
-            self.choice, self.automatic = choice, START
-            self.slow = self.seen = 0
+            self.choice = choice
+            self.restart()
 
     def following(self):
         return CHOICES[(CHOICES.index(self.choice) + 1) % len(CHOICES)]
 
     def watch(self, dt):
-        if self.choice != "auto" or not self.automatic:
+        if self.choice != "auto":
             return
         self.seen += 1
         self.slow += dt > SLOW
         if self.seen == WINDOW:
-            self.automatic -= self.slow > .85 * WINDOW
+            # a level which was only tried has to be smooth
+            if self.automatic and self.slow > (.15 if self.automatic > START else .85) * WINDOW:
+                self.automatic -= 1
+                self.best, self.easy = self.automatic, 0
+            else:
+                self.easy = 0 if self.slow else self.easy + 1
+                if self.easy == EASY and self.automatic < self.best:
+                    self.automatic, self.easy = self.automatic + 1, 0
             self.slow = self.seen = 0

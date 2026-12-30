@@ -2,6 +2,8 @@
 from dataclasses import dataclass, field
 import math
 
+from .refuge import FLOODED, depth
+
 WALK, RUN = 3.2, 8.         # metres in a second, whatever the speed of the game
 CLIMB = .9                  # metres per metre: nobody goes up nor down a steeper ground
 AHEAD = .4                  # metres over which the slope is looked at
@@ -50,7 +52,8 @@ class Walker:
 
     def easy(self, terrain, dx, dz):
         rise = terrain.height(self.x + dx * AHEAD, self.z + dz * AHEAD) - terrain.height(self.x, self.z)
-        return abs(rise) < CLIMB * AHEAD
+        ahead = depth(terrain, self.x + dx * AHEAD, self.z + dz * AHEAD)
+        return abs(rise) < CLIMB * AHEAD and (ahead < 1.5 * FLOODED or ahead < depth(terrain, self.x, self.z))
 
 
 def around(solids, start, end):

@@ -4,6 +4,7 @@ import math
 from .camera import Camera
 from .camp import solids
 from .people import eyes_of
+from .plants import trunks
 from .walker import RUN, WALK, Walker
 
 VIEWS = None, "eyes", "behind"      # None: the camera above the ground
@@ -84,6 +85,7 @@ class Visit:
             return any(map(ui.key_down, more)) - any(map(ui.key_down, less))
 
         camera, terrain = self.camera, town.terrain
+        circles = (*solids(town.gone_ruins), *trunks(town.plants))
         side, ahead = way(("d",), ("a", "q")), way(("up", "w", "z"), ("down", "s"))
         camera.look(TURN * dt * way(("r", "right"), ("e", "left")), TILT * dt * way(("pageup",), ("pagedown",)))
         camera.distance = min(FAR, max(CLOSE, camera.distance * .87 ** ui.wheel()))
@@ -91,7 +93,7 @@ class Visit:
             self.follow(town, None)
         if self.followed is None:
             walker = self.walker
-            walker.move(terrain, solids(town.gone_ruins), side, ahead, camera.yaw, (RUN if ui.key_down("shift") else WALK) * dt)
+            walker.move(terrain, circles, side, ahead, camera.yaw, (RUN if ui.key_down("shift") else WALK) * dt)
             if self.view == "eyes":
                 walker.heading = camera.yaw
             elif walker.moving:
@@ -106,7 +108,7 @@ class Visit:
         if self.view == "eyes":
             place = eyes_of(town, self.person(town), at, heading, part, clock)
         else:
-            place = self.behind(terrain, solids(town.gone_ruins), (x, at[1] + SHOULDERS, z))
+            place = self.behind(terrain, circles, (x, at[1] + SHOULDERS, z))
         camera.x, camera.z = x, z
         camera.place = place[0], max(place[1], terrain.ground(place[0], place[2]) + ABOVE), place[2]
 

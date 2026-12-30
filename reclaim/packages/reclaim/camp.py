@@ -1,6 +1,7 @@
 """The first camp of the quarry: what stands there, in metres, turned by an angle (0 looks towards +z)."""
 import math
 
+from .refuge import flooded_cells
 from .ruins import solid_circles
 
 DEPOT = (73., 82.)
@@ -22,9 +23,9 @@ def solids(gone=()):
 
 
 def closed_cells(terrain, gone=()):
-    """Cells under the camp and under the ruins, except those which are `gone`."""
+    """Cells under the camp, the deep water and the ruins, except those which are `gone`."""
     size = terrain.cell_m
-    found = set()
+    found = flooded_cells(terrain)
     for x, z, radius in solids(gone):
         for j in range(int((z - radius) / size), int((z + radius) / size) + 1):
             for i in range(int((x - radius) / size), int((x + radius) / size) + 1):

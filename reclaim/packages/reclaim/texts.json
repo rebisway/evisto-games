@@ -74,7 +74,8 @@
     "who": "Who: {0} (N)",
     "me": "me",
     "on_foot": "Click in the picture to look around with the mouse, Escape to have it back.",
-    "foot_keys": "WASD: walk   Shift: run   Arrows, E, R: turn   Page Up, Page Down: look up, down   Wheel: distance   P: view   N: who"
+    "foot_keys": "WASD: walk   Shift: run   Arrows, E, R: turn   Page Up, Page Down: look up, down   Wheel: distance   P: view   N: who",
+    "extreme": "extreme"
   },
   "fr": {
     "paused": "Pause",
@@ -151,6 +152,7 @@
     "who": "Qui : {0} (N)",
     "me": "moi",
     "on_foot": "Cliquez dans l’image pour regarder à la souris, Échap pour la reprendre.",
-    "foot_keys": "ZQSD : marcher   Maj : courir   Flèches, E, R : tourner   Page préc., Page suiv. : lever, baisser les yeux   Molette : recul   P : vue   N : qui"
+    "foot_keys": "ZQSD : marcher   Maj : courir   Flèches, E, R : tourner   Page préc., Page suiv. : lever, baisser les yeux   Molette : recul   P : vue   N : qui",
+    "extreme": "extrême"
   }
 }

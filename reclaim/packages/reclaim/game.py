@@ -5,6 +5,7 @@ import time
 from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
 from .model import World
+from .nature_view import NatureView
 from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
@@ -41,6 +42,7 @@ class Game:
         self.quality = Quality()
         self.rate = FrameRate()
         self.things = Things()
+        self.nature = NatureView()
         self.saving = Saving()
         self.begun = False          # the saved game has been looked for
         self.asked = 0.             # seconds left to confirm a new game
@@ -68,6 +70,7 @@ class Game:
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
         things = self.things.draws(ui, self.world, camera, self.chosen, dt, brush, self.visit)
+        things += self.nature.draws(ui, self.world.settlement, camera, self.quality.level, dt)
         self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
                                           hovered, self.selected, SCENE_HEIGHT, things, brush))
         self.visit.look(ui, not self.collecting)
