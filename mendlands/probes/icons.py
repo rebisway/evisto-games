@@ -2,6 +2,7 @@
 import math
 
 from mendlands import models_camp, models_nature, models_people, models_waste, models_water, models_yard
+from mendlands.agents import MOST
 from mendlands.game import Game, register
 from mendlands.nature_view import PLANT
 from mendlands.people import LOOKS, NECK
@@ -9,11 +10,12 @@ from mendlands.render import NOISE
 from mendlands.shader_wind import WIND
 from mendlands.shapes import THING, Shape
 from mendlands.toolbar import COLUMNS, ICONS
+from mendlands.walker import VISITOR
 
 register(ui)
 game = Game()
 game.quality.watch = lambda dt: None
-WIDE = .0870
+WIDE = .0739
 seen, white, meshes = 0, False, {}
 
 
@@ -117,7 +119,7 @@ def person(number):
 
 def back():
     """Somebody seen from behind."""
-    return join((person(3), (0, 0, 0), 1, lambda p: (-p[0], p[1], -p[2])))
+    return join((person(VISITOR), (0, 0, 0), 1, lambda p: (-p[0], p[1], -p[2])))
 
 
 def bird():
@@ -227,20 +229,48 @@ def boards():
     return shape
 
 
+def flag():
+    """A flag on its pole, planted in a little mound."""
+    shape = Shape()
+    shape.bar((.42, -.55, 0), (.42, .68, 0), .045, "wood", 12, 1.2)
+    shape.turned((.42, -.62, 0), ((.34, 0), (.27, .08), (.12, .16), (.01, .18)), "olive", sides=20, tone=1.2)
+    shape.sheet(lambda u, v: (.40 - 1.02 * u, .64 - .56 * v - .05 * math.sin(5 * u), .10 * math.sin(6 * u)), 24, 8, "can", 1.3)
+    return shape
+
+
+def book():
+    """An open book."""
+    shape = Shape()
+    shape.box((0, -.05, -.05), (1.36, .98, .05), "leather", tone=1.35)
+    for side in (-1, 1):
+        shape.sheet(lambda u, v, side=side: (side * (.02 + .60 * (u if side > 0 else 1 - u)), -.47 + .86 * v, .03 + .13 * math.sin(math.pi * min(1., .12 + .88 * (u if side > 0 else 1 - u)))), 14, 2, "shirt", 1.35)
+        for n in range(5):
+            shape.box((side * .32, .26 - .13 * n, .172), (.38 - .10 * (n == 4), .028, .01), "soot")
+    return shape.box((.44, -.36, .13), (.09, .46, .02), "can", tone=1.2)
+
+
+def raised():
+    """An arrow upwards over a course of bricks."""
+    shape = slab(((-.17, -.22), (.17, -.22), (.17, .18), (.42, .18), (0, .66), (-.42, .18), (-.17, .18)), .22, "olive", 1.35)
+    for x in (-.34, .34):
+        shape.box((x, -.40, 0), (.62, .20, .24), "wood", tone=1.15)
+    return shape
+
+
 PAINT = {"pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
-         "who": lambda: person(3), "new_game": lambda: arrow_round("yellow_paint"), "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
+         "who": lambda: person(VISITOR), "new_game": lambda: arrow_round("yellow_paint"), "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,
          "scrap_wood": models_waste.planks, "scrap_metal": models_waste.iron, "scrap_rubber": models_yard.tyres, "mixed_waste": models_waste.sack,
          "organic_waste": models_yard.organic, "scrap_glass": models_yard.glass_crate, "scrap_plastic": models_yard.plastic, "inert_residue": models_yard.residue,
          "tongs": lambda: hung(models_people.tongs()), "rake": rake, "hammer": lambda: join((mallet(), (0, 0, 0), 1, rolled(-.6))),
-         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow, "sand": models_yard.sand, "charcoal": models_yard.charcoal, "filter": models_camp.filter_drum, "rain_sheet": models_water.rain_sheet, "water_tower": models_water.water_tower,
+         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow, "sand": models_yard.sand, "charcoal": models_yard.charcoal, "filter": models_camp.filter_drum, "rain_sheet": models_water.rain_sheet, "water_tower": models_water.water_tower, "missions": flag, "shelter": models_yard.shelter, "knowledge": book, "improve": raised,
          "pump": lambda: join((models_yard.pump(), (0, 0, 0), 1, straight), (models_yard.pump_handle(), (0, models_yard.PIVOT, 0), 1, straight)), "gravel": models_yard.gravel,
-         "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(3)}}
+         "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(MOST)}}
 TREES = "birch", "bush", "pine", "spruce", "oak"
 # where the eye is, from the front: turn and height in degrees
-VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "new_game", "turn_place", "give_up", "build", "take_apart"), (-14, 10)),
-         **dict.fromkeys(("view_behind", "who", "person0", "person1", "person2", "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)),
+VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "new_game", "turn_place", "give_up", "build", "take_apart", "knowledge", "improve"), (-14, 10)),
+         **dict.fromkeys(("view_behind", "who", *(f"person{n}" for n in range(MOST)), "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)),
          "pump": (-62, 14), "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
 
 
@@ -277,7 +307,7 @@ def draw(ui):
         turn, tilt = (math.radians(a) for a in VIEWS.get(name, (-32, 24)))
         away = 1.2 * radius / math.tan(math.radians(9))
         eye = [middle[0] + away * math.sin(turn) * math.cos(tilt), middle[1] + away * math.sin(tilt), middle[2] + away * math.cos(turn) * math.cos(tilt)]
-        ui.scene3d([{"mesh": handle, "color": color, "params": (1, 0, 0, 0)}], eye=eye, target=middle, fov=18, near=.1, far=400, width=WIDE / (1 - n % COLUMNS * (WIDE + .006)), height=106,
+        ui.scene3d([{"mesh": handle, "color": color, "params": (1, 0, 0, 0)}], eye=eye, target=middle, fov=18, near=.1, far=400, width=WIDE / (1 - n % COLUMNS * (WIDE + .006)), height=90,
                    background=background, shader=game.renderer.shader, images=(NOISE, NOISE), vertex=WIND, samples=8)
         if n % COLUMNS < COLUMNS - 1:
             ui.same_line()

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "name": "improve",
+  "title": "Bâtiments améliorés",
+  "presentation": "..",
+  "probe": "improve.py",
+  "script": "improve.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "known", "channel": "mendlands_window", "op": "eq", "value": 5},
+    {"snapshot": "known", "channel": "mendlands_known", "op": "eq", "value": 2},
+    {"snapshot": "known", "channel": "mendlands_improved", "op": "eq", "value": 5}
+  ],
+  "artifacts": ["values.txt", "front.png", "back.png", "window.png", "ordered.png"],
+  "visual_review": true
+}

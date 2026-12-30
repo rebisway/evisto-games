@@ -1,0 +1,123 @@
+"""Newcomers: every two days a few people come along the edge of the map, when there is a bed, water and work for them."""
+from random import Random
+
+from .agents import MOST, NAMES, Agent
+from .camp import BEDS, SEATS
+from .drinking import NEED
+from .places import SLEEPERS
+
+EVERY = 2 * 1440        # minutes between two arrivals
+HOUR = 9 * 60           # minute of the day when they come
+GROUP = 3               # people at most at once
+AHEAD = 3               # days of water there must be, newcomers included
+ROAD = 4., 90.          # where they enter the map, west of the camp
+APART = 1.2             # metres between two of them
+
+
+class Arrivals:
+    def __init__(self, town):
+        self.town = town
+        self.welcome = True     # the player lets people come
+        self.news = ()          # names of those who have just come
+
+    # --- where they sleep
+
+    @property
+    def shelters(self):
+        return [place for place in self.town.yard.places if place.built and place.kind == "shelter"]
+
+    @property
+    def beds(self):
+        return len(BEDS) + sum(map(self.sleepers, self.shelters))
+
+    @staticmethod
+    def sleepers(shelter):
+        return SLEEPERS * (1 + shelter.improved)
+
+    def bed(self, number):
+        """(x, z, turn) where somebody spends the night: a tent, or the door of a shelter which hides them."""
+        if number < len(BEDS):
+            return BEDS[number]
+        number -= len(BEDS)
+        for shelter in self.shelters:
+            if number < self.sleepers(shelter):
+                break
+            number -= self.sleepers(shelter)
+        return *shelter.front, shelter.turn
+
+    def indoors(self, agent):
+        """Whether somebody sleeps in a shelter, out of sight."""
+        return agent.id >= len(BEDS) and agent.state == "rest" and self.town.sleeping and agent.goal == self.bed(agent.id)
+
+    # --- who can come
+
+    @property
+    def water(self):
+        """m³ the camp can drink: the barrels count only with a filter."""
+        drinking = self.town.drinking
+        filtered = drinking.media > 0 or self.town.yard.count("filter")
+        return drinking.cask + drinking.clear + (self.town.watering.barrels.volume if filtered else 0.)
+
+    @property
+    def needed(self):
+        """m³ of water for one more person to come."""
+        return (len(self.town.agents) + 1) * NEED * AHEAD
+
+    @property
+    def work(self):
+        """Whether something is left to do."""
+        town = self.town
+        return (any(item.marked for item in town.items) or bool(town.spots or town.yard.sites) or any(not basin.dug for basin in town.terrain.basins)
+                or any(shop.orders for shop in town.yard.workshops) or any(place.held.get("mixed_waste") for place in town.yard.places))
+
+    @property
+    def conditions(self):
+        """{name in the texts: whether it is met}"""
+        return {"free_bed": self.beds > len(self.town.agents), "enough_water": self.water >= self.needed, "enough_work": self.work}
+
+    @property
+    def full(self):
+        return len(self.town.agents) >= MOST
+
+    @property
+    def room(self):
+        """How many people can come now."""
+        if self.full or not self.welcome or not all(self.conditions.values()):
+            return 0
+        here = len(self.town.agents)
+        return min(GROUP, MOST - here, self.beds - here, int(self.water / (NEED * AHEAD) + 1e-9) - here)
+
+    @property
+    def wait(self):
+        """Minutes until the next arrival. None comes in the first two days."""
+        return EVERY - (self.town.minutes - HOUR) % EVERY if self.town.minutes >= HOUR else EVERY + HOUR - self.town.minutes
+
+    # --- time
+
+    def step(self, minutes):
+        """One tick, which ends at this minute of the game."""
+        if minutes > HOUR and (minutes - HOUR) % EVERY == 0 and self.room:
+            count = Random(self.town.nature.seed * 31 + minutes).randint(1, self.room)
+            self.news = tuple(self.enter(n) for n in range(count))
+
+    def enter(self, line):
+        """Somebody comes on the map and walks to the fire. Gives their name."""
+        town, agent = self.town, self.add()
+        agent.x, agent.z = ROAD[0], ROAD[1] + APART * line
+        town.go(agent, "home", SEATS[agent.id])
+        return agent.name
+
+    def add(self):
+        number = len(self.town.agents)
+        self.town.agents.append(Agent(number, NAMES[number], *SEATS[number]))
+        return self.town.agents[-1]
+
+    # --- saved games
+
+    def restore(self, count, welcome):
+        """The people of a saved game, before what they do is read."""
+        if not len(BEDS) <= count <= min(MOST, self.beds):
+            raise ValueError("Unknown people")
+        while len(self.town.agents) < count:
+            self.add()
+        self.welcome = welcome

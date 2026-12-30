@@ -4,6 +4,7 @@ import math
 
 from . import models_waste, models_water, models_yard
 from .places import PLANS, SORTED
+from .improvements import IMPROVEMENTS, Works
 from .shapes import THING
 from .turns import yaw
 
@@ -18,6 +19,7 @@ PILES = {"mixed_waste": (models_waste.sack, .34, .5), "scrap_wood": (models_wast
 LONG = "scrap_wood", "scrap_metal", "board"     # laid side by side, by two
 BAY = 12                # pieces of one kind in a bay of a storage area
 MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
+BETTER = {kind: getattr(models, "better_" + kind) for models in (models_yard, models_water) for kind in IMPROVEMENTS if hasattr(models, "better_" + kind)}
 
 
 def storage_pieces(held):
@@ -78,8 +80,8 @@ class PlaceView:
             self.shown, self.kept = state, []
             casters = []
             for number, place in enumerate(places[1:], 1):
-                self.add(terrain, place, number)
-                if place.built:
+                self.add(terrain, place, places.index(place.target) if isinstance(place, Works) else number)
+                if place.built and place.kind != "works":
                     casters.append((place.kind, place.x, place.z, 1.))
             self.kept += things.shadows(ui, terrain, casters)
         return self.kept
@@ -91,7 +93,7 @@ class PlaceView:
         groups = {}
         pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
         for kind, x, y, z, turn, scale in pieces(place.held):
-            groups.setdefault(PILES[kind][0], array("f")).extend((*spot(place, x, floor + y, z), scale, *yaw(place.turn + turn)))
+            groups.setdefault(PILES[kind][0], array("f")).extend((*spot(place, x, floor + y, z + (place.plan.front if isinstance(place, Works) else 0)), scale, *yaw(place.turn + turn)))
         for make, spots in groups.items():
             self.kept.append(({"model": make, "transforms": spots, "color": THING, "params": (1, 0, 0, 0)}, ("place", [number] * (len(spots) // 8))))
 
@@ -108,7 +110,10 @@ def spot(place, x, y, z):
 
 
 def looks(place):
-    """(name, model, share of its parts) of what stands there."""
+    """(name, model, share of its parts) of what stands there. An improvement rises on its building, which is drawn by itself."""
+    if isinstance(place, Works):
+        kind, stage = place.target.kind, STAGES * place.done // place.plan.effort
+        return [(f"better_{kind}#{stage}", BETTER[kind], stage / STAGES)] if stage else []
     if place.built:
         return [(place.kind, MAKERS[place.kind], 1.)]
     stage = STAGES * place.done // place.plan.effort

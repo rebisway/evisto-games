@@ -1,16 +1,20 @@
 """The inhabitants and their work: they collect the waste the player marked, carry it to the depot,
 take ruins apart, build, sort and plant."""
 import math
+from collections import Counter
 from itertools import chain
 from random import Random
 
 from . import basins
 from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
+from .arrivals import Arrivals
 from .camp import BEDS, CASK, FILTER, HOME, SEATS, closed_cells, solids
-from .chores import Chore, Dig, Drink, Haul, Water, facing
+from .chores import Chore, Craft, Dig, Drink, Haul, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
 from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
+from .improvements import IMPROVEMENTS, Works, ease
+from .knowledge import Learned
 from .nature import Nature
 from .navigation import Paths
 from .pipes import SPRAY, Pipes
@@ -39,6 +43,7 @@ class Settlement:
         self.nature = Nature(terrain, seed)
         self.spots = []         # where seeds are to be planted
         self.items = scatter_debris(terrain, self.paths, seed)
+        self.scattered = len(self.items)        # the first ones, which hold to no ruin
         self.items += pieces(terrain, self.paths, seed, len(self.items))
         self.holding = [0] * len(RUINS)         # kg which still hold to each ruin
         self.count_ruins()
@@ -48,7 +53,10 @@ class Settlement:
         self.pipes = Pipes(terrain, self.paths, self.watering, self.yard)
         self.drinking = Drinking(self.watering, self.yard, self.pipes.beside)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
-        self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES)]
+        self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES[:len(BEDS)])]
+        self.arrivals = Arrivals(self)
+        self.learned = Learned(self)
+        self.records = Counter()        # kg sorted, and kg or number of each thing made, since the beginning
         self.minutes = 0
         self.reason = None      # why marked waste waits
         self.changes = 0        # grows when the waste on the ground changes
@@ -143,6 +151,21 @@ class Settlement:
             return refusal
         self.yard.add(place)
         self.open_ground()
+        self.reason = self.why()
+        return None
+
+    def works_on(self, place):
+        """The improvement of a place which is under way, or None."""
+        return next((site for site in self.yard.sites if isinstance(site, Works) and site.target is place), None)
+
+    def improve(self, place):
+        """Open the works on a building, and have the boards they lack made. Why they cannot begin, or None."""
+        if place.kind not in IMPROVEMENTS or not place.built or place.improved or self.works_on(place):
+            return "not_improvable"
+        if IMPROVEMENTS[place.kind].knowledge not in self.learned.known:
+            return "not_known"
+        self.yard.add(Works(place))
+        self.yard.order_boards()
         self.reason = self.why()
         return None
 
@@ -328,6 +351,8 @@ class Settlement:
         for agent in self.agents:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
+        self.arrivals.step(minutes)
+        self.learned.step()
         self.reason = self.why()
 
     def act(self, agent):
@@ -343,6 +368,8 @@ class Settlement:
                 self.arrive(agent)
         elif agent.state == "work":
             speed = (TOOLS[agent.tool][0] if agent.tool else HANDS) * (SLOWED if agent.thirst >= PARCHED else 1)
+            if isinstance(agent.item, (Sort, Craft)) and not agent.item.by_fire:
+                speed *= ease(agent.item.site)
             agent.done += speed * MINUTES_PER_TICK / 60
             if agent.done >= agent.item.kg:
                 self.pick_up(agent)
@@ -389,6 +416,7 @@ class Settlement:
             return
         if isinstance(item, Chore):
             item.finish()
+            self.record(item)
             if isinstance(item, Dig) and item.site.stage:
                 self.nature.dig(item.site)
             self.choose(agent)
@@ -404,6 +432,12 @@ class Settlement:
         agent.load[item.kind] = agent.load.get(item.kind, 0) + item.kg
         self.changes += 1
         self.choose(agent)
+
+    def record(self, chore):
+        if isinstance(chore, Sort):
+            self.records["sorted"] += chore.kg
+        elif isinstance(chore, Craft):
+            self.records.update(RECIPES[chore.name].outputs or {chore.name: 1})
 
     def release(self, agent):
         """Give up the piece of waste in charge, which stays on the ground."""
@@ -460,7 +494,7 @@ class Settlement:
         if agent.tool or agent.load:
             self.go(agent, "deliver", agent.stock.front if agent.load else HOME)
             return
-        place = (BEDS if self.sleeping else SEATS)[agent.id]
+        place = self.arrivals.bed(agent.id) if self.sleeping else SEATS[agent.id]
         if agent.goal != place or agent.state != "rest":
             if math.dist((agent.x, agent.z), place[:2]) < .1:
                 agent.goal, agent.state, agent.route, agent.heading = place, "rest", None, place[2]

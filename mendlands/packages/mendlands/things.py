@@ -4,7 +4,7 @@ import math
 
 from . import models_camp, models_waste, models_yard
 from .basins import RADIUS
-from .camp import BARROWS, CASK, DEPOT, FILTER, FIRE, HUT, RACK, SEATS, TENTS, WATER
+from .camp import BARROWS, CASK, DEPOT, FILTER, FIRE, HUT, LOGS, RACK, TENTS, WATER
 from .light import corner_light
 from .people import draw_person
 from .pipe_view import PipeView
@@ -104,7 +104,7 @@ class Things:
             found += self.by_distance(ui, self.places_built.planned(terrain, *self.planned), eye)
         found += self.ruins.visible(self, ui, town, camera, sees)
         part = min(1., world.clock.pending_ticks)
-        people = [(agent, *agent.place(part)) for agent in town.agents]
+        people = [(agent, *agent.place(part)) for agent in town.agents if not town.arrivals.indoors(agent)]
         somebody = visit.person(town) if visit and visit.view else None
         if somebody and visit.followed is None:
             people.append((somebody, somebody.x, somebody.z, somebody.heading))
@@ -235,7 +235,7 @@ class Things:
                              "params": (1, 0, 0, 0), "pick": make in stored},
                             ("place", [0] * (len(places) // 8)) if make in stored else None) for make, places in groups.items()]
             self.stands += self.shadows(ui, terrain, [(make.__name__, x, z, 1.) for make, x, z, _ in stands]
-                                       + [("log", x, z, 1.) for x, z, *_ in SEATS])
+                                       + [("log", x, z, 1.) for x, z, *_ in LOGS])
         found = list(self.stands)
         if town.fire:
             foot = FIRE[0], terrain.height(*FIRE), FIRE[1]

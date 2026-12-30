@@ -1,0 +1,23 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 400
+shot {out}/shelter.png
+key j
+wait 60
+channels "{out}/values.txt" opened
+shot {out}/window.png
+key k
+wait 200
+channels "{out}/values.txt" arrived
+shot {out}/arrived.png
+key l
+wait 200
+shot {out}/fire.png
+key j
+wait 60
+shot {out}/full.png

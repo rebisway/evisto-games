@@ -5,9 +5,12 @@ from .agents import TOOLS
 from .basins import RADIUS
 from .chores import Boil, Build, Craft, Dig, Drink, Haul, Lay, Pump, Sort, Water
 from .drinking import PARCHED
+from .improvements import IMPROVEMENTS, Works
+from .knowledge import KNOWLEDGE
+from .missions import PLAYABLE
 from .places import PLANS, TO_BUILD
 from .planting import Spot
-from .rainwater import CAUGHT, HOLDS, RainSheet, Tower
+from .rainwater import CAUGHT, RainSheet, Tower
 from .ruins import RUINS
 from .salvage import KEPT
 from .watering import THIRSTY
@@ -64,10 +67,18 @@ def draw_town(game, bar, tr):
         if bar.add("give_up", tr("give_up"), "X"):
             town.give_up(town.yard.places[game.chosen[1]])
             game.chosen = None
+    elif game.chosen and game.chosen[0] == "place":
+        draw_improve(bar, tr, town, town.yard.places[game.chosen[1]])
     bar.gap()
+    bar.make_room(len(town.agents), 2)
     for agent in town.agents:
         if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id)):
             game.follow(agent)
+    missions = game.world.missions
+    if bar.add("missions", tr("missions"), "M", on=game.opened is missions, badge=f"{missions.done}/{len(PLAYABLE)}"):
+        game.open_page("missions")
+    if bar.add("knowledge", tr("knowledge"), "K", on=game.opened is town.learned, badge=f"{len(town.learned.known)}/{len(KNOWLEDGE)}"):
+        game.open_page("knowledge")
 
 
 def draw_windows(game, bar, tr, town):
@@ -80,6 +91,8 @@ def draw_windows(game, bar, tr, town):
         orders = sum(len(shop.orders) for shop in yard.workshops)
         if bar.add("craft_shop", tr("craft_shop"), "H", on=kind == "craft_shop", badge=str(orders or "")):
             game.open(None if kind == "craft_shop" else yard.workshops[0])
+    if town.arrivals.shelters and bar.ui.key("j"):      # else with a click on a shelter: the bar has no room left
+        game.open(None if kind == "inhabitants" else town.arrivals.shelters[0])
 
 
 def amounts(tr, kilograms):
@@ -152,6 +165,8 @@ def growing(tr, town, x, z):
 def describe(tr, town, chosen):
     """What is chosen, in a line."""
     kind, number = chosen
+    if kind in ("missions", "knowledge"):
+        return tr(kind + "_help")
     if kind == "agent":
         agent = town.agents[number]
         tool = tr("with_tool", tr(agent.tool)) if agent.ready else ""
@@ -167,18 +182,40 @@ def describe(tr, town, chosen):
     return tr("item", tr(item.kind), item.kg, tools_for(tr, item.kind), tr("wanted") if item.marked else tr("not_wanted"))
 
 
+def bettered(tr, town, place):
+    """The improvement of a building, in a few words, or nothing."""
+    if place.improved:
+        return tr("is_improved")
+    if works := town.works_on(place):
+        return tr("works_wait", amounts(tr, works.missing)) if works.missing else tr("works_rise", 100 * works.done / works.plan.effort)
+    return ""
+
+
+def draw_improve(bar, tr, town, place):
+    """The button which has a building improved, or not any more, or tells what must be learned first."""
+    if place.kind not in IMPROVEMENTS or place.improved:
+        return
+    works, better = town.works_on(place), IMPROVEMENTS[place.kind]
+    known = better.knowledge in town.learned.known
+    label = tr("stop_works") if works else f"{tr('better_' + place.kind)} ({amounts(tr, better.cost)})" if known else tr("learn_first", tr("know_" + better.knowledge))
+    if bar.add("improve", label, "U", on=bool(works), dim=not known):
+        town.give_up(works) if works else town.improve(place)
+
+
 def describe_place(tr, town, place):
     if place.built and isinstance(place, Tower):
-        return tr("tower_holds", place.tank.volume, HOLDS)
+        return tr("tower_holds", place.tank.volume, place.tank.holds) + bettered(tr, town, place)
+    if place.built and place.kind == "shelter":
+        return tr("shelter_holds", town.arrivals.sleepers(place), len(town.agents), town.arrivals.beds) + bettered(tr, town, place)
     if place.built and isinstance(place, RainSheet):
         water = town.receiver(place.x, place.z, place.turn)
         return tr("sheet_fills", tr("the_barrels" if water is town.watering.barrels else "the_hollow"), 1000 * CAUGHT)
     if place.built and isinstance(place, Workshop):
         orders = ", ".join(tr("ordered", tr(name), place.orders.count(name)) for name in dict.fromkeys(place.orders)) or tr("no_order")
         lacking = tr("lacking", amounts(tr, {kind: place.lacking(kind) for kind in place.wanted})) if place.wanted else ""
-        return tr("shop", tr(place.kind), orders, lacking, amounts(tr, place.held) or tr("nothing"))
+        return tr("shop", tr(place.kind), orders, lacking, amounts(tr, place.held) or tr("nothing")) + bettered(tr, town, place)
     if place.built:
-        return tr("holds", tr(place.kind if place.kind != "depot" else "first_depot"), place.total, place.capacity, amounts(tr, place.held) or tr("nothing"))
+        return tr("holds", tr(place.kind if place.kind != "depot" else "first_depot"), place.total, place.capacity, amounts(tr, place.held) or tr("nothing")) + bettered(tr, town, place)
     if place.missing:
         return tr("site_waits", tr(place.kind), amounts(tr, place.missing))
     return tr("site_rises", tr(place.kind), 100 * place.done / place.plan.effort)

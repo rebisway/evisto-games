@@ -1,0 +1,154 @@
+"""The missions for the player: their window, the goal shown on the bar, and the hints which come when nothing goes on."""
+import textwrap
+
+from .camp import HOME, WATER
+from .missions import MISSIONS, PLAYABLE
+from .pond import POND
+from .toolbar import EDGE, GOOD, PALE, SHORT, TEXT
+from .town_panel import BASIN, PIPE
+from .window import MARGIN, WIDE, Window
+
+STUCK = 120.            # seconds without any progress before a hint
+NEWS = 12.              # seconds during which a mission is said to be done
+LINE = 74               # letters in a line of hint
+
+
+def amount(tr, goal, value):
+    """Rounded down, so that a goal never looks reached before it is."""
+    return tr("of_" + goal.unit, int(10 * value) / 10 if goal.unit == "m3" else int(value), goal.target)
+
+
+class Guide:
+    """What the player is told, in real time."""
+
+    def __init__(self):
+        self.seen, self.still, self.told = None, 0., 0.
+        self.news = None        # what has just happened: its text, then the name of another text or those of people
+        self.asked = False      # the player wants the hint at once
+
+    def watch(self, missions, town, dt):
+        goal = missions.goal
+        seen = goal and (goal.name, missions.progress(goal))
+        if seen != self.seen:
+            if not (seen and self.seen and seen[0] == self.seen[0]):
+                self.asked = False
+            self.seen, self.still = seen, 0.
+        self.still += dt
+        self.told = max(0., self.told - dt)
+        if missions.news:
+            self.news, missions.news, self.told = ("mission_done", "mission_" + missions.news.name), None, NEWS
+        elif town.arrivals.news:
+            self.news, town.arrivals.news, self.told = ("arrived", town.arrivals.news), (), NEWS
+        elif town.learned.news:
+            self.news, town.learned.news, self.told = ("now_known", "know_" + town.learned.news), None, NEWS
+
+    @property
+    def hinting(self):
+        return self.asked or self.still > STUCK
+
+    def line(self, tr, missions):
+        """(text, colour) of the goal on the bar."""
+        if self.told:
+            key, what = self.news
+            return tr(key, tr(what) if isinstance(what, str) else ", ".join(what)), GOOD
+        goal = missions.goal
+        if not goal:
+            return tr("all_done"), GOOD
+        return tr("goal_now", MISSIONS.index(missions.current) + 1, tr("goal_" + goal.name), amount(tr, goal, missions.progress(goal))), EDGE
+
+
+class MissionsWindow(Window):
+    title, key = "missions", "M"
+
+    def __init__(self):
+        super().__init__()
+        self.chosen = None      # the mission the player looks at, else the current one
+
+    def fill(self, tr, game, missions):
+        current = missions.current
+        shown = self.chosen or current or MISSIONS[-1]
+        y = self.heading(f"{MISSIONS.index(shown) + 1}. {tr('mission_' + shown.name)}", 58, "" if missions.is_done(shown) or not shown.goals else tr("any_order"))
+        for goal in shown.goals:
+            y = self.goal(tr, missions, goal, y)
+        for name in shown.later:
+            self.text(tr("not_yet", tr("later_" + name)), MARGIN, y + 10, PALE, .8)
+            y += 22
+        if shown is current:
+            y = self.hint(tr, game, missions.goal, y + 6)
+        y = self.heading(tr("all_missions"), y + 8, tr("missions_done", missions.done, len(PLAYABLE)))
+        for number, mission in enumerate(MISSIONS, 1):
+            self.row(tr, missions, number, mission, y, mission is shown)
+            y += 27
+
+    def goal(self, tr, missions, goal, y):
+        """A goal with a bar which fills."""
+        value, reached = missions.progress(goal), goal.name in missions.reached
+        color, wide = GOOD if reached else TEXT, WIDE - 2 * MARGIN
+        self.text(tr("goal_" + goal.name), MARGIN, y + 10, color, .9)
+        self.text(amount(tr, goal, value), WIDE - MARGIN, y + 10, color, .85, "left")
+        self.box(MARGIN, y + 22, wide, 6, "#11171A")
+        if value:
+            self.box(MARGIN, y + 22, wide * value / goal.target, 6, GOOD if reached else EDGE)
+        return y + 38
+
+    def hint(self, tr, game, goal, y):
+        """The hint once it is due or asked, and the button which shows where to begin."""
+        if not game.guide.hinting:
+            if self.words(tr("ask_hint"), MARGIN, y):
+                game.guide.asked = True
+            return y + 34
+        for line in textwrap.wrap(tr("hint_" + goal.name), LINE):
+            self.text(line, MARGIN, y + 10, SHORT, .82)
+            y += 20
+        if self.words(tr("show_me"), MARGIN, y + 4):
+            show(game, goal.name)
+        return y + 38
+
+    def row(self, tr, missions, number, mission, y, shown):
+        finished = missions.is_done(mission)
+        over = self.over(MARGIN - 6, y, WIDE - 2 * MARGIN + 12, 25)
+        if over or shown:
+            self.box(MARGIN - 6, y, WIDE - 2 * MARGIN + 12, 25, "#3D4B53" if over else "#2C363C")
+        color = GOOD if finished else TEXT if mission.goals else PALE
+        self.text(f"{number}. {tr('mission_' + mission.name)}", MARGIN, y + 12, color, .88)
+        count = sum(goal.name in missions.reached for goal in mission.goals)
+        state = tr("done_so_far" if mission.later else "done") if finished else f"{count} / {len(mission.goals)}" if mission.goals else tr("to_come")
+        self.text(state, WIDE - MARGIN, y + 12, color, .8, "left")
+        if over and self.clicked:
+            self.chosen = None if mission is missions.current else mission
+
+
+def show(game, name):
+    """Bring the player where a goal begins, with what it takes in the hand."""
+    town = game.world.settlement
+    game.clear()
+    shops, areas = town.yard.workshops, [place for place in town.yard.places if place.built and place.kind == "sorting"]
+    if name in ("cleared", "waste"):
+        waste = min((item for item in town.items if item.loose and not item.marked), key=lambda item: town.paths.far((item.x, item.z)), default=None)
+        if waste:
+            game.collecting = True
+            game.look_at(waste.x, waste.z)
+    elif name in ("boards", "wheelbarrow", "pump") and shops:
+        game.look_at(shops[0].x, shops[0].z)
+        game.open(shops[0])
+    elif name == "sorted" and areas:
+        game.look_at(areas[0].x, areas[0].z)
+        game.open(areas[0])
+    elif name in ("beds", "newcomers"):
+        shelters = town.arrivals.shelters if name == "newcomers" else ()
+        if shelters:
+            game.look_at(shelters[0].x, shelters[0].z)
+            game.open(shelters[0])
+        else:
+            game.placing = "shelter"
+            game.look_at(*HOME)
+    elif name in ("hollow", "brought"):
+        game.placing = BASIN if name == "hollow" else PIPE
+        game.look_at(*WATER[:2])
+    elif name in ("meadow", "wood"):
+        seeds = town.nature.seeds
+        game.planting = next((kind for kind in seeds if seeds[kind]), None)
+        game.look_at(*POND)
+    else:
+        game.placing = "sorting" if name in ("sorting", "sorted") else "craft_shop"
+        game.look_at(*HOME)

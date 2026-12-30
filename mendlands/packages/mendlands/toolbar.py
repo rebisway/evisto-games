@@ -1,19 +1,21 @@
 """Painted buttons, on the bar above the scene and in the windows. Their name and their key show under the pointer."""
 
 SHEET = "assets/icons.png"
-COLUMNS, ROWS = 10, 6
+COLUMNS, ROWS = 10, 7
 # places in the picture, row by row, made by probes/icons.py then tools/make_icons.py
 ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", "view_behind", "view_fly", "who",
          "new_game", "collect", "plant", "build", "craft_shop", "take_apart", "give_up", "turn_place", "birch", "bush",
          "pine", "spruce", "oak", "storage", "sorting", "basin", "board", "wheelbarrow", "bucket", "person0",
          "person1", "person2", "scrap_wood", "scrap_metal", "scrap_rubber", "gravel", "mixed_waste", "organic_waste", "scrap_glass", "scrap_plastic",
          "inert_residue", "tongs", "rake", "hammer", "saw", "spade", "store", "pipe", "pump", "sand",
-         "charcoal", "filter", "rain_sheet", "water_tower")
+         "charcoal", "filter", "rain_sheet", "water_tower", "missions", "shelter", *(f"person{n}" for n in range(3, 9)), "knowledge", "improve")
 PLATE, OVER, CHOSEN, EDGE = "#2C363C", "#3D4B53", "#5E4A26", "#FFC84A"
 TEXT, PALE, GOOD, SHORT = "#F0F0EC", "#9BB0B4", "#9BC48A", "#E8A33D"
+FREE = 1400.                # units of the bar before its figures
 LETTER = 9.6                # mean width of a letter of size 1, in the units of a panel 1682 wide
 WIDE, HIGH = 1682., 82.     # units of the bar
 SIDE, STEP = 56., 61.       # of a button, and from one to the next
+NAMED, LEAST = 176., 165.   # from a portrait with its name to the next, and the least it needs
 
 
 class Panel:
@@ -77,7 +79,7 @@ class Toolbar(Panel):
 
     def begin(self, ui):
         super().begin(ui, WIDE, HIGH)
-        self.x = 0.
+        self.x, self.apart = 0., STEP
 
     def add(self, name, label, key=None, **look):
         """The next button. True when it is clicked, or when its key is pressed."""
@@ -85,17 +87,23 @@ class Toolbar(Panel):
         self.x += STEP
         return bool(clicked or key and len(key) == 1 and self.ui.key(key.lower()))
 
+    def make_room(self, count, after):
+        """Share what is free between `count` portraits and the buttons `after` them, for these not to run into the figures."""
+        room = (FREE - after * STEP - self.x) / count
+        self.apart = min(NAMED, room) if room > LEAST else min(STEP, room)
+
     def gap(self):
         self.x += 16
 
     def person(self, number, name, doing, on):
-        """A portrait, with what the person is doing. True when it is clicked."""
+        """A portrait, with what the person is doing when there is room to tell it. True when it is clicked."""
         clicked = self.button(f"person{number}", f"{name} : {doing}", self.x, 1, SIDE, on=on)
-        self.text(name, self.x + SIDE, 19, TEXT, .85)
-        self.text(doing, self.x + SIDE, 39, PALE, .70)
-        self.x += 194
+        if self.apart > STEP:
+            self.text(name, self.x + SIDE, 19, TEXT, .85)
+            self.text(doing, self.x + SIDE, 39, PALE, .70)
+        self.x += self.apart
         return clicked
 
     def figures(self, *lines):
         for n, (text, color) in enumerate(lines):
-            self.text(text, WIDE, 11 + 21 * n, color, .85, "left")
+            self.text(text, WIDE, 9 + 19 * n, color, .85, "left")

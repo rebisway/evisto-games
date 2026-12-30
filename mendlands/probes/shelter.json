@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "name": "shelter",
+  "title": "Abri et arrivées",
+  "presentation": "..",
+  "probe": "shelter.py",
+  "script": "shelter.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "opened", "channel": "mendlands_window", "op": "eq", "value": 4},
+    {"snapshot": "opened", "channel": "mendlands_beds", "op": "eq", "value": 6},
+    {"snapshot": "arrived", "channel": "mendlands_people", "op": "gt", "value": 3}
+  ],
+  "artifacts": ["values.txt", "shelter.png", "window.png", "arrived.png", "fire.png", "full.png"],
+  "visual_review": true
+}

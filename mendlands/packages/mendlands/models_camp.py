@@ -105,7 +105,7 @@ def fireplace():
     for n in range(5):
         a = n * 1.257 + .3
         shape.bar((.44 * math.sin(a), .06, .44 * math.cos(a)), (-.10 * math.sin(a), .36, -.10 * math.cos(a)), .05, "soot" if n % 2 else "bark", 9, end=.04)
-    for a in (.4, 2.2, 4.4):    # logs to sit on, see SEATS
+    for a in (.4, 2.2, 4.4):    # logs to sit on, see LOGS in camp.py
         x, z = 2.35 * math.sin(a), 2.35 * math.cos(a)
         dx, dz = .75 * math.cos(a), -.75 * math.sin(a)
         shape.bar((x - dx, .2, z - dz), (x + dx, .2, z + dz), .21, "bark", 16, 1.15, end=.19)

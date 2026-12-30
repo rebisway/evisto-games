@@ -1,6 +1,5 @@
 """The window of the store: what the whole camp has, wherever it is kept. A tool shows who uses it, a seed is taken to be planted."""
 from .place_view import PILES
-from .rainwater import HOLDS
 from .toolbar import SHORT, TEXT
 from .window import MARGIN, WIDE, Window
 
@@ -21,7 +20,7 @@ class StoreWindow(Window):
         self.text(tr("barrels", 1000 * town.watering.barrels.volume), 10, y + 12, size=.95)
         self.text(tr("to_drink_left", 1000 * drinking.cask), WIDE / 2, y + 12, SHORT if drinking.low else TEXT, .95)
         if tanks := town.yard.tanks:
-            self.text(tr("in_towers", sum(tank.volume for tank in tanks), HOLDS * len(tanks)), 10, y + 36, size=.95)
+            self.text(tr("in_towers", sum(tank.volume for tank in tanks), sum(tank.holds for tank in tanks)), 10, y + 36, size=.95)
 
     def stocks(self, tr, yard, y):
         for n, kind in enumerate(PILES):

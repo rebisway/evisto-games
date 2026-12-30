@@ -15,7 +15,9 @@ WATER = (50., 79., .4)
 CASK = FIRE[0] + 3.1, FIRE[1] + .9      # of drinking water
 FILTER = 52.2, 79.9           # beside the barrels
 COOK = FIRE[0] - .24, FIRE[1] - 1.48     # where one works at the fire
-SEATS = tuple((FIRE[0] + 2.3 * math.sin(a), FIRE[1] + 2.3 * math.cos(a), a + math.pi) for a in (.4, 2.2, 4.4))
+LOGS = tuple((FIRE[0] + 2.3 * math.sin(a), FIRE[1] + 2.3 * math.cos(a), a + math.pi) for a in (.4, 2.2, 4.4))
+# the middle of each log, then both sides of it
+SEATS = tuple((x - side * math.cos(turn), z + side * math.sin(turn), turn) for side in (0., -.55, .55) for x, z, turn in LOGS)
 BEDS = tuple((x + 1.2 * math.sin(turn), z + 1.2 * math.cos(turn), turn) for x, z, turn in TENTS)
 # x, z and radius of what nobody walks through
 SOLID = ((*HUT[:2], 3.2), (*DEPOT, 3.6), (*FIRE, .9), (*RACK[:2], .9), (*WATER[:2], 1.2), (*CASK, .5), (*FILTER, .6))

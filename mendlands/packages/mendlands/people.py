@@ -12,6 +12,9 @@ LANE = .55          # metres between two people on the same way
 # jacket, trousers, skin, hair, its style, hat of each inhabitant, then of the visitor
 LOOKS = (("ochre", "denim", "skin2", "brown_hair", "tail", None), ("sky", "khaki", "skin1", "fair_hair", "beard", "straw"),
          ("olive", "grey", "skin3", "black_hair", "bun", "yellow"),
+         ("blanket", "grey", "skin3", "black_hair", "beard", None), ("awning", "khaki", "skin1", "black_hair", "tail", "straw"),
+         ("khaki", "denim", "skin2", "fair_hair", "short", None), ("burlap", "denim", "skin3", "black_hair", "bun", None),
+         ("denim", "khaki", "skin2", "brown_hair", "beard", "yellow"), ("grey", "olive", "skin2", "fair_hair", "bun", "straw"),
          ("shirt", "denim", "skin2", "black_hair", "short", None))
 # metres: height of the hips, from the hips to the neck and to the shoulders, half width of the hips and of the shoulders, bones
 HIP, NECK, SHOULDER = .92, .60, .445
@@ -108,7 +111,7 @@ def stance(town, agent, at, heading, part, time):
     pose = pose_of(town, agent, part, time)
     whole = yaw(heading)
     if agent.route:         # side by side on the way, back in line at both ends
-        apart = (agent.id - 1) * LANE * min(1., agent.along / 3, (agent.route.length - agent.along) / 3)
+        apart = (agent.id % 3 - 1) * LANE * min(1., agent.along / 3, (agent.route.length - agent.along) / 3)
         at = (at[0] + apart * math.cos(heading), at[1], at[2] - apart * math.sin(heading))
     hips = at[0], at[1] + HIP - pose.low, at[2]
     if pose is LYING:       # the head at the back of the tent
@@ -197,5 +200,5 @@ def draw_person(things, ui, town, agent, at, heading, part, away, chosen, inside
         found.append((things.mark(ui, at, .8), None))
     if away > FAR:
         found.append(({"mesh": things.mesh(ui, "pointer", pointer), "at": (at[0], at[1] + 2.2, at[2]), "scale": away * .008,
-                       "color": THING, "params": (1, 3 + agent.id, 0, 0)}, ("agent", [agent.id])))
+                       "color": THING, "params": (1, 3 + agent.id % 3, 0, 0)}, ("agent", [agent.id])))
     return found

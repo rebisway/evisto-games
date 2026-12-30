@@ -103,6 +103,15 @@ class Yard:
         lacking = [kind for kind, kg in RECIPES[name].inputs.items() if kind in RECIPES and spare(kind) < kg]
         return len(shop.orders) + len(lacking) < LONGEST and all([shop.order(kind) for kind in (*lacking, name)])
 
+    def order_boards(self):
+        """Have the boards made which the sites lack, as far as a workshop takes the orders."""
+        if self.workshops:
+            shop, made = self.workshops[0], RECIPES["board"].outputs["board"]
+            coming = sum(place.available("board") for place in self.places) + made * sum(shop.orders.count("board") for shop in self.workshops)
+            short = sum(site.missing.get("board", 0) - site.awaited.get("board", 0) for site in self.sites) - coming
+            while short > 0 and self.order(shop, "board"):
+                short -= made
+
     def enough(self, name):
         """Whether the camp has what a recipe takes, or can make it."""
         return all(sum(place.held.get(kind, 0) for place in self.places) >= kg or kind in RECIPES and self.enough(kind)
