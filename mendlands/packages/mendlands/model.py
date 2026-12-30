@@ -4,6 +4,7 @@ from importlib.resources import files
 import json
 
 from .clock import MINUTES_PER_TICK, Clock
+from .missions import Missions
 from .settlement import Settlement
 from .terrain import Terrain, quarry
 
@@ -33,14 +34,17 @@ class World:
     clock: Clock = field(default_factory=lambda: Clock(tick=FIRST_MINUTE // MINUTES_PER_TICK))
     terrain: Terrain = field(init=False)
     settlement: Settlement = field(init=False)
+    missions: Missions = field(init=False)
 
     def __post_init__(self):
         self.terrain = quarry(self.scene.cells_per_side, self.scene.cell_m, self.scene.seed)
         self.settlement = Settlement(self.terrain, self.scene.seed)
         self.settlement.minutes = self.clock.minutes
+        self.missions = Missions(self.settlement)
 
     def advance(self, seconds):
         """Let real time pass, tick by tick whatever the speed of the pictures."""
         first = self.clock.tick + 1
         for n in range(self.clock.advance(seconds)):
             self.settlement.step((first + n) * MINUTES_PER_TICK)
+            self.missions.step()

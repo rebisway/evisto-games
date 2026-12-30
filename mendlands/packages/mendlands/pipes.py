@@ -63,6 +63,7 @@ class Pipes:
         self.terrain, self.paths, self.watering, self.yard = terrain, paths, watering, yard
         self.lines = []
         self.changes = 0            # grows when what is drawn changes
+        self.brought = 0.           # m³ since the beginning
         self.moved = False          # a pump has changed the level of a basin since the last tick
 
     # --- what the player has
@@ -233,8 +234,10 @@ class Pipes:
             return False
         if line.end is None:
             self.watering.soak(line.points[-1], SPRAY)
+            self.brought += SPRINKLED
             return bool(line.source.pour(-SPRINKLED))
         volume = min(volume, line.source.volume, line.end.room)
+        self.brought += volume
         return any([line.source.pour(-volume), line.end.pour(volume)])
 
     def pump(self, line):

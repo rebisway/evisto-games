@@ -1,4 +1,5 @@
 """A game as numbers, texts, lists and dictionaries, and back. Nothing of the picture is kept: it is made again."""
+from collections import Counter
 import math
 
 from . import basins, chores
@@ -41,7 +42,8 @@ def pack(world, camera):
             "items": [[getattr(item, name) for name in ITEM] for item in town.items], "agents": agents,
             "plants": [[getattr(plant, name) for name in PLANT] for plant in town.plants if plant.kind != "rock"], "seeds": dict(town.nature.seeds),
             "basins": [basins.pack(basin) for basin in terrain.basins], "pipes": town.pipes.pack(), "drinking": town.drinking.pack(), "barrels": town.watering.barrels.volume,
-            "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots]}
+            "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
+            "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack()}
 
 
 def pack_place(place):
@@ -136,5 +138,9 @@ def restore(world, saved):
             agent.item = chores.unpack(kept["chore"], town)
             agent.item.agent = agent.id
             agent.item.begin()
+    # a game from before the missions counts at least what is still there
+    town.records.update(saved["records"] if "records" in saved else sum((Counter(shop.made) for shop in town.yard.workshops), Counter(board=sum(place.held.get("board", 0) for place in places))))
+    town.pipes.brought = saved.get("brought", 0.)
+    world.missions.restore(saved.get("missions", ()))
     town.free_waste()
     town.reason = town.why()

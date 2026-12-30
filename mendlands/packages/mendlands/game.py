@@ -7,6 +7,7 @@ from .basins import RADIUS
 from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
 from .flight import DoubleClick
+from .missions_window import STUCK, Guide, MissionsWindow
 from .model import World
 from .nature_view import NatureView
 from .pipes import SAME
@@ -26,7 +27,7 @@ from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "v", "b", "p", "n", "o", "h", "i", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "mendlands_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 556
 SCENE_SHAPE = .4544         # the same, against the width of the widget
@@ -37,7 +38,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets", "missions", "goals")
 
 
 def terrain_water(world):
@@ -62,7 +63,8 @@ class Game:
         self.nature = NatureView()
         self.saving = Saving()
         self.bar, store = Toolbar(), StoreWindow()
-        self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow()}      # by kind of place
+        self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow(), "missions": MissionsWindow()}      # by kind of place
+        self.guide = Guide()
         self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
         self.asked = 0.             # seconds left to confirm a new game
@@ -72,7 +74,7 @@ class Game:
         self.points = []            # of the pipe which is being drawn, the first one in some water
         self.turn = math.pi         # of this place
         self.refused = None         # why the last one could not be planted, or the place cannot stand there
-        self.chosen = None          # ("agent", "item", "ruin" or "place", number)
+        self.chosen = None          # ("agent", "item", "ruin", "place" or "missions", number)
         self.hovered = self.selected = None
         self.aim = None
         self.left_down = False
@@ -88,6 +90,7 @@ class Game:
         self.rate.frame(time.perf_counter())
         self.draw_header(ui, translator(ui.lang))
         self.world.advance(dt)
+        self.guide.watch(self.world.missions, 0. if self.world.clock.paused else dt)
         self.move_camera(ui, dt)
         camera = self.seen_by
         self.quality.watch(dt)
@@ -144,8 +147,10 @@ class Game:
 
     @property
     def opened(self):
-        """The chosen place whose window is open, or None."""
+        """The chosen place whose window is open, or the missions, or None."""
         kind, number = self.chosen or (None, 0)
+        if kind == "missions":
+            return self.world.missions
         place = self.world.settlement.yard.places[number] if kind == "place" else None
         if place is None or not place.built:
             self.rising = place
@@ -157,6 +162,20 @@ class Game:
         self.clear()
         if place:
             self.rising, self.chosen = None, ("place", self.world.settlement.yard.places.index(place))
+
+    def open_missions(self):
+        """Open the window of the missions, or close it."""
+        opened = self.opened is self.world.missions
+        self.clear()
+        self.windows["missions"].chosen = None
+        self.chosen = None if opened else ("missions", 0)
+
+    def look_at(self, x, z):
+        """Bring the eye to a place, from above or in flight."""
+        if self.visit.view == "fly":
+            self.visit.fly_to(self.world.terrain, x, z)
+        else:
+            self.camera.fly_to(x, z)
 
     def follow(self, agent):
         """Choose somebody and look at them."""
@@ -179,7 +198,7 @@ class Game:
 
     def restart(self):
         """A new game. The former one stays among the saved versions."""
-        self.world, self.camera, self.visit = World(), Camera(*CAMP), Visit()
+        self.world, self.camera, self.visit, self.guide = World(), Camera(*CAMP), Visit(), Guide()
         self.things.forget()
         self.clear()
         self.saving.begin(self.world.clock.tick)
@@ -215,7 +234,7 @@ class Game:
             ui.data[RATE_KEY] = not ui.data.get(RATE_KEY)
         last = ((tr("rate", self.rate.fps, self.rate.worst), PALE) if ui.data.get(RATE_KEY)
                 else (tr("trees", town.nature.trees, 100 * town.nature.living), GOOD))
-        bar.figures((self.when(tr), TEXT), (tr("depot", town.yard.total, town.yard.capacity, town.left), TEXT), last)
+        bar.figures((self.when(tr), TEXT), (tr("depot", town.yard.total, town.yard.capacity, town.left), TEXT), last, self.guide.line(tr, self.world.missions))
         bar.end()
 
     def clear(self):
@@ -332,10 +351,17 @@ class Game:
                     + growing(tr, town, *((v + .5) * terrain.cell_m for v in cell)))
         else:
             ui.text(tr("on_foot" if self.visit.view else "no_cell"))
+        self.draw_notice(ui, tr, town)
+
+    def draw_notice(self, ui, tr, town):
+        """What goes wrong, else a hint, else the keys."""
+        goal = self.world.missions.goal
         if town.reason:
             ui.text(tr(town.reason), color="#E8A33D")
         elif self.saving.failed:
             ui.text(tr("not_saved"), color="#E8A33D")
+        elif goal and self.guide.still > STUCK:
+            ui.text(tr("hint_" + goal.name), color="#E8A33D")
         else:
             ui.text(tr({None: "keys", "fly": "fly_keys"}.get(self.visit.view, "foot_keys")), color="#9BB0B4")
 
@@ -368,9 +394,10 @@ class Game:
                   len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
                   sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places),
                   len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain),
-                  ("", "store", "craft_shop").index(self.windows[self.opened.kind].title if self.opened else ""),
+                  ("", "store", "craft_shop", "missions").index(self.windows[self.opened.kind].title if self.opened else ""),
                   sum(line.done for line in town.pipes.lines), 1000 * town.watering.barrels.volume,
                   1000 * town.drinking.cask, 1000 * town.drinking.media,
-                  1000 * sum(tank.volume for tank in town.yard.tanks), len(town.yard.sheets))
+                  1000 * sum(tank.volume for tank in town.yard.tanks), len(town.yard.sheets),
+                  self.world.missions.done, len(self.world.missions.reached))
         for name, value in zip(CHANNELS, values):
             ui.shared["mendlands_" + name] = value

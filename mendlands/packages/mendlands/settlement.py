@@ -1,13 +1,14 @@
 """The inhabitants and their work: they collect the waste the player marked, carry it to the depot,
 take ruins apart, build, sort and plant."""
 import math
+from collections import Counter
 from itertools import chain
 from random import Random
 
 from . import basins
 from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
 from .camp import BEDS, CASK, FILTER, HOME, SEATS, closed_cells, solids
-from .chores import Chore, Dig, Drink, Haul, Water, facing
+from .chores import Chore, Craft, Dig, Drink, Haul, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
 from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
@@ -39,6 +40,7 @@ class Settlement:
         self.nature = Nature(terrain, seed)
         self.spots = []         # where seeds are to be planted
         self.items = scatter_debris(terrain, self.paths, seed)
+        self.scattered = len(self.items)        # the first ones, which hold to no ruin
         self.items += pieces(terrain, self.paths, seed, len(self.items))
         self.holding = [0] * len(RUINS)         # kg which still hold to each ruin
         self.count_ruins()
@@ -49,6 +51,7 @@ class Settlement:
         self.drinking = Drinking(self.watering, self.yard, self.pipes.beside)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES)]
+        self.records = Counter()        # kg sorted, and kg or number of each thing made, since the beginning
         self.minutes = 0
         self.reason = None      # why marked waste waits
         self.changes = 0        # grows when the waste on the ground changes
@@ -389,6 +392,7 @@ class Settlement:
             return
         if isinstance(item, Chore):
             item.finish()
+            self.record(item)
             if isinstance(item, Dig) and item.site.stage:
                 self.nature.dig(item.site)
             self.choose(agent)
@@ -404,6 +408,12 @@ class Settlement:
         agent.load[item.kind] = agent.load.get(item.kind, 0) + item.kg
         self.changes += 1
         self.choose(agent)
+
+    def record(self, chore):
+        if isinstance(chore, Sort):
+            self.records["sorted"] += chore.kg
+        elif isinstance(chore, Craft):
+            self.records.update(RECIPES[chore.name].outputs or {chore.name: 1})
 
     def release(self, agent):
         """Give up the piece of waste in charge, which stays on the ground."""

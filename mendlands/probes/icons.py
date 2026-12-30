@@ -227,6 +227,15 @@ def boards():
     return shape
 
 
+def flag():
+    """A flag on its pole, planted in a little mound."""
+    shape = Shape()
+    shape.bar((.42, -.55, 0), (.42, .68, 0), .045, "wood", 12, 1.2)
+    shape.turned((.42, -.62, 0), ((.34, 0), (.27, .08), (.12, .16), (.01, .18)), "olive", sides=20, tone=1.2)
+    shape.sheet(lambda u, v: (.40 - 1.02 * u, .64 - .56 * v - .05 * math.sin(5 * u), .10 * math.sin(6 * u)), 24, 8, "can", 1.3)
+    return shape
+
+
 PAINT = {"pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(3), "new_game": lambda: arrow_round("yellow_paint"), "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
@@ -234,7 +243,7 @@ PAINT = {"pause": pause, "play": play, "speed": speed, "day": day, "quality": qu
          "scrap_wood": models_waste.planks, "scrap_metal": models_waste.iron, "scrap_rubber": models_yard.tyres, "mixed_waste": models_waste.sack,
          "organic_waste": models_yard.organic, "scrap_glass": models_yard.glass_crate, "scrap_plastic": models_yard.plastic, "inert_residue": models_yard.residue,
          "tongs": lambda: hung(models_people.tongs()), "rake": rake, "hammer": lambda: join((mallet(), (0, 0, 0), 1, rolled(-.6))),
-         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow, "sand": models_yard.sand, "charcoal": models_yard.charcoal, "filter": models_camp.filter_drum, "rain_sheet": models_water.rain_sheet, "water_tower": models_water.water_tower,
+         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow, "sand": models_yard.sand, "charcoal": models_yard.charcoal, "filter": models_camp.filter_drum, "rain_sheet": models_water.rain_sheet, "water_tower": models_water.water_tower, "missions": flag,
          "pump": lambda: join((models_yard.pump(), (0, 0, 0), 1, straight), (models_yard.pump_handle(), (0, models_yard.PIVOT, 0), 1, straight)), "gravel": models_yard.gravel,
          "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(3)}}
 TREES = "birch", "bush", "pine", "spruce", "oak"

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "missions",
+  "title": "Missions",
+  "presentation": "..",
+  "probe": "missions.py",
+  "script": "missions.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [{"snapshot": "opened", "channel": "mendlands_window", "op": "eq", "value": 3}, {"snapshot": "shown", "channel": "mendlands_window", "op": "eq", "value": 0}, {"snapshot": "shown", "channel": "mendlands_missions", "op": "eq", "value": 1}],
+  "artifacts": ["values.txt", "goal.png", "window.png", "hint.png", "shown.png", "second.png"],
+  "visual_review": true
+}

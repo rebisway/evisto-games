@@ -35,6 +35,7 @@ class Nature:
         self.tiles = {}         # living squares of the meadow, with the number of their last change
         self.changes = 0        # of the meadow
         self.version = 0        # grows when the plants change
+        self.green = None, 0., 0.       # version, then m² of meadow and of wood, see missions.py
         self.reached = {}       # what each plant has already done to the ground, by place
         size = terrain.cell_m
         self.springs = [j * terrain.side + i for j in range(int((POND[1] - AROUND) / size), int((POND[1] + AROUND) / size))

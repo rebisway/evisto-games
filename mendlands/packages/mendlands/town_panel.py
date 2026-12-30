@@ -5,6 +5,7 @@ from .agents import TOOLS
 from .basins import RADIUS
 from .chores import Boil, Build, Craft, Dig, Drink, Haul, Lay, Pump, Sort, Water
 from .drinking import PARCHED
+from .missions import PLAYABLE
 from .places import PLANS, TO_BUILD
 from .planting import Spot
 from .rainwater import CAUGHT, HOLDS, RainSheet, Tower
@@ -68,6 +69,9 @@ def draw_town(game, bar, tr):
     for agent in town.agents:
         if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id)):
             game.follow(agent)
+    missions = game.world.missions
+    if bar.add("missions", tr("missions"), "M", on=game.opened is missions, badge=f"{missions.done}/{len(PLAYABLE)}"):
+        game.open_missions()
 
 
 def draw_windows(game, bar, tr, town):
@@ -152,6 +156,8 @@ def growing(tr, town, x, z):
 def describe(tr, town, chosen):
     """What is chosen, in a line."""
     kind, number = chosen
+    if kind == "missions":
+        return tr("missions_help")
     if kind == "agent":
         agent = town.agents[number]
         tool = tr("with_tool", tr(agent.tool)) if agent.ready else ""

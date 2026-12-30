@@ -13,7 +13,7 @@ class Window(Panel):
         """The window of a place, its height being `ratio` times its width. False when the player closes it."""
         self.begin(ui, WIDE, WIDE * ratio, "#1B2226")
         self.text(tr(self.title), 10, 26, TEXT, 1.3)
-        closed = self.button("give_up", f"{tr('close')} ({self.key})", WIDE - 50, 6, 42)
+        closed = self.button("give_up", f"{tr('close_window')} ({self.key})", WIDE - 50, 6, 42)
         self.fill(tr, game, place)
         self.end()
         return not closed
