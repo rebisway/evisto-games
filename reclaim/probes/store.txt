@@ -30,10 +30,10 @@ key i
 wait 30
 key i
 wait 30
-move 1360 700
+move 1360 780
 wait 30
 shot {out}/seeds.png
-click 1360 700
+click 1360 780
 wait 40
 channels "{out}/values.txt" planting
 shot {out}/planting.png

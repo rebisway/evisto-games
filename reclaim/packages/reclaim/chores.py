@@ -1,4 +1,4 @@
-"""Work which is not on the ground: carrying from a place to another, building, digging, sorting, making, watering.
+"""Work which is not on the ground: carrying from a place to another, building, digging, sorting, making, watering, laying pipes, pumping.
 Each stands for a piece of waste in what the inhabitants do: the same names tell the same things."""
 import math
 
@@ -88,6 +88,43 @@ class Water(Chore):
         self.watering.soak(self.place)
 
 
+class Lay(Chore):
+    """A piece of pipe to lay."""
+    kg = 15             # of what hands sort in the same time
+
+    def __init__(self, pipes, line, x, z):
+        self.pipes, self.line, self.x, self.z = pipes, line, x, z
+
+    def begin(self):
+        self.line.under_way += 1
+
+    def give_up(self):
+        self.line.under_way -= 1
+
+    def finish(self):
+        self.give_up()
+        self.line.done += 1
+        self.pipes.changes += 1
+
+
+class Pump(Chore):
+    """Some water to bring with a pump."""
+    kg = 20             # the same
+
+    def __init__(self, pipes, line, x, z):
+        self.pipes, self.line, self.x, self.z = pipes, line, x, z
+
+    def begin(self):
+        self.line.busy = True
+
+    def give_up(self):
+        self.line.busy = False
+
+    def finish(self):
+        self.give_up()
+        self.pipes.pump(self.line)
+
+
 class Sort(Chore):
     """A lot of mixed waste to sort by hand."""
 
@@ -135,6 +172,8 @@ def pack(chore, town):
     places = town.yard.places
     if isinstance(chore, Water):
         return ["water", town.watering.sources.index(chore.source), chore.shore, chore.place, chore.full]
+    if isinstance(chore, (Lay, Pump)):
+        return ["lay" if isinstance(chore, Lay) else "pump", town.pipes.lines.index(chore.line), chore.x, chore.z]
     if isinstance(chore, Dig):
         return ["dig", town.terrain.basins.index(chore.site), chore.x, chore.z, chore.kg]
     if isinstance(chore, Haul):
@@ -151,6 +190,8 @@ def unpack(saved, town):
     name, *values = saved
     if name == "water":
         return Water(town.watering, town.watering.sources[values[0]], *values[1:])
+    if name in ("lay", "pump"):
+        return (Lay if name == "lay" else Pump)(town.pipes, town.pipes.lines[values[0]], *values[1:])
     if name == "dig":
         return Dig(town.terrain.basins[values[0]], *values[1:])
     if name == "haul":
@@ -161,5 +202,8 @@ def unpack(saved, town):
 
 def facing(chore):
     """Heading of somebody at work on a place, None for the other works."""
+    if isinstance(chore, Pump):
+        x, z, _ = chore.line.pump
+        return math.atan2(x - chore.x, z - chore.z)
     site = getattr(chore, "site", None)
     return site and math.atan2(site.x - chore.x, site.z - chore.z)

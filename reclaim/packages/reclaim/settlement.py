@@ -12,6 +12,7 @@ from .clock import MINUTES_PER_TICK
 from .debris import Item, scatter_debris
 from .nature import Nature
 from .navigation import Paths
+from .pipes import SPRAY, Pipes
 from .planting import Spot
 from .ruins import RUINS
 from .salvage import pieces
@@ -42,6 +43,7 @@ class Settlement:
         self.whole = tuple(self.holding)        # the same when nothing is taken apart
         self.yard = Yard(terrain, self.paths, START_STOCK)
         self.watering = Watering(terrain, self.paths, self.nature, self.yard)
+        self.pipes = Pipes(terrain, self.paths, self.watering, self.yard)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES)]
         self.minutes = 0
@@ -112,7 +114,8 @@ class Settlement:
 
     def refuses(self, place):
         """Why this place cannot be built, or None."""
-        return self.yard.refusal(place, self.items, self.plants + self.spots, self.agents)
+        return (self.yard.refusal(place, self.items, self.plants + self.spots, self.agents)
+                or ("taken" if self.yard.covers(place, self.pipes.steps, .3) else None))
 
     def build(self, kind, x, z, turn):
         """Open a site. Why it cannot be, or None."""
@@ -145,12 +148,30 @@ class Settlement:
             if not basin.stage:
                 self.terrain.basins.remove(basin)
 
+    def lay(self, points, end=None):
+        """Ask for a pipe through these points. Why it cannot be laid, or None."""
+        line = self.pipes.drawn(points, end)
+        refusal = self.pipes.refusal(line, self.solids)
+        if not refusal:
+            self.pipes.add(line)
+        return refusal
+
+    def take_up(self, x, z):
+        """Take back the pipe which passes there, with its pump."""
+        line = self.pipes.near(x, z)
+        if line:
+            for agent in self.agents:
+                if getattr(agent.item, "line", None) is line:
+                    self.release(agent)
+                    agent.route, agent.state = None, "stuck"        # chooses again at the next tick
+            self.pipes.remove(line)
+
     @property
     def standing(self):
         """(metres to keep, points) of what no ground may move under."""
         fronts = HOME, *(place.front for place in self.yard.places), *(seat[:2] for seat in SEATS), *(bed[:2] for bed in BEDS)
         return ((basins.REACH, fronts), (basins.REACH, [(plant.x, plant.z) for plant in self.plants]), (basins.REACH, [spot.place for spot in self.spots]),
-                (2 * basins.REACH, [(basin.x, basin.z) for basin in self.terrain.basins]))
+                (basins.RADIUS, self.pipes.steps), (2 * basins.REACH, [(basin.x, basin.z) for basin in self.terrain.basins]))
 
     def give_up(self, site):
         """Take back the order to build. What had been brought is left there, to be collected."""
@@ -215,6 +236,7 @@ class Settlement:
             self.watering.rain(BARREL * MINUTES_PER_TICK / LONG)
         change = CAUGHT * MINUTES_PER_TICK / LONG if rain else -LOST * MINUTES_PER_TICK / 1440
         moved = [basin.pour(change) for basin in self.terrain.basins if basin.stage]
+        moved.append(self.pipes.flow(MINUTES_PER_TICK / 60))
         for basin in self.terrain.basins:
             if abs(basin.level - basin.seen) > .1:
                 basin.seen = basin.level
@@ -373,13 +395,15 @@ class Settlement:
         """Next thing to do for somebody free, wherever they stand."""
         if self.busy(agent):
             chore = None if agent.load else self.yard.urgent(self.tools_for(agent))
-            if not chore and not agent.load and not agent.tool and (walk := self.watering.next()):
+            if not chore and not agent.load and not agent.tool and (walk := self.watering.next(self.pipes.taps, SPRAY)):
                 chore = Water(self.watering, *walk)
+            if not chore and not agent.load:
+                chore = self.pipes.to_lay() or self.pipes.to_pump(plants=True)
             if chore and agent.tool and agent.tool not in self.able(chore):
                 self.go(agent, "deliver", HOME)         # give the tool back first
                 return
             found = (chore, self.able(chore)[0] if chore.tool_for else None) if chore else self.best(agent)
-            if not found and not agent.load and not agent.tool and (chore := self.yard.spare()):
+            if not found and not agent.load and not agent.tool and (chore := self.yard.spare() or self.pipes.to_pump(plants=False)):
                 found = chore, None
             if found:
                 agent.item, tool = found

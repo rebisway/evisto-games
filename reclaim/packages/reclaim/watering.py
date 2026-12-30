@@ -22,13 +22,17 @@ class Barrels:
         self.volume = volume
         self.x, self.z = WATER[:2]
 
+    @property
+    def room(self):
+        return BARRELS - self.volume
+
     def pour(self, volume):
         self.volume = min(BARRELS, max(0., self.volume + volume))
 
 
 class Pond:
     """The pond never runs dry."""
-    volume, (x, z) = math.inf, POND
+    volume, room, (x, z) = math.inf, 0., POND
 
     def pour(self, volume):
         pass
@@ -61,11 +65,11 @@ class Watering:
         return (plant.kind in DAYS and 0 <= plant.wet < THIRSTY and not plant.ripe
                 and moisture(self.terrain, plant.x, plant.z) < DAMP)
 
-    def next(self):
-        """(source, where to fill the bucket, place to water) of the next walk, or None."""
+    def next(self, taps=(), reach=0.):
+        """(source, where to fill the bucket, place to water) of the next walk, or None. The plants closer than `reach` to a tap need none."""
         if len(self.targets) >= self.yard.count("bucket"):
             return None
-        plants = [(plant.x, plant.z) for plant in self.nature.plants if self.thirsty(plant)]
+        plants = [(plant.x, plant.z) for plant in self.nature.plants if self.thirsty(plant) and all(math.dist((plant.x, plant.z), tap) >= reach for tap in taps)]
         plants = [place for place in plants if all(math.dist(place, other) > AROUND for other in self.targets) and self.paths.far(place) < math.inf]
         if not plants:
             return None
@@ -81,8 +85,8 @@ class Watering:
             if plant.wet >= 0:
                 plant.wet = max(plant.wet, SHOWER)
 
-    def soak(self, place):
-        """The bucket is poured there."""
+    def soak(self, place, around=AROUND):
+        """Water is poured there."""
         for plant in self.nature.plants:
-            if plant.wet >= 0 and math.dist((plant.x, plant.z), place) < AROUND:
+            if plant.wet >= 0 and math.dist((plant.x, plant.z), place) < around:
                 plant.wet = KEEPS

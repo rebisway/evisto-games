@@ -3,7 +3,7 @@ import math
 
 from .agents import TOOLS
 from .basins import RADIUS
-from .chores import Build, Craft, Dig, Haul, Sort, Water
+from .chores import Build, Craft, Dig, Haul, Lay, Pump, Sort, Water
 from .places import PLANS, TO_BUILD
 from .planting import Spot
 from .ruins import RUINS
@@ -12,6 +12,7 @@ from .watering import THIRSTY
 from .workshop import Workshop
 
 BASIN = "basin"             # what is in the hand when a hollow is to be dug
+PIPE = "pipe"               # the same when a pipe is to be laid
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
@@ -22,6 +23,8 @@ def doing(tr, town, agent):
         return tr("planting")
     if agent.state == "work" and isinstance(agent.item, Craft):
         return tr("crafting")
+    if isinstance(agent.item, (Lay, Pump)):
+        return tr("laying" if isinstance(agent.item, Lay) else "pumping" if agent.state == "work" else "to_pump")
     if isinstance(agent.item, Water):
         return tr("watering" if agent.item.full else "to_water")
     if agent.state == "work" and isinstance(agent.item, Dig):
@@ -85,11 +88,11 @@ def draw_build(game, bar, tr):
         game.placing = kind
     if game.placing:
         bar.gap()
-        for kind in (*TO_BUILD, BASIN):
+        for kind in (*TO_BUILD, BASIN, PIPE):
             cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
             if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
-                game.placing = kind
-        if game.placing != BASIN and bar.add("turn_place", tr("turn_place"), "X"):
+                game.placing, game.points, game.refused = kind, [], None
+        if game.placing in PLANS and bar.add("turn_place", tr("turn_place"), "X"):
             game.turn = (game.turn + EIGHTH) % math.tau
         bar.gap()
 
@@ -125,7 +128,9 @@ def draw_order(bar, tr, town, ruin):
 
 
 def growing(tr, town, x, z):
-    """The water or the plant of a place, in a few words, or nothing."""
+    """The pipe, the water or the plant of a place, in a few words, or nothing."""
+    if line := town.pipes.near(x, z):
+        return tr("pipe_there", line.long, tr(town.pipes.state(line), 100 * line.done / line.pieces))
     for basin in town.terrain.basins:
         if math.dist((basin.x, basin.z), (x, z)) < RADIUS:
             return tr("basin_holds", basin.volume, basin.most) if basin.dug else tr("basin_rises", 100 * basin.done / basin.effort)
