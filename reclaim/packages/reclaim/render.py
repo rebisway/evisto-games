@@ -3,7 +3,6 @@ from array import array
 import math
 import time
 
-from .camera import FOV
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
@@ -198,7 +197,7 @@ class Renderer:
         if self.country is not None:
             draws.append({"mesh": self.country, "color": "#000000", "params": (*NOWHERE, *NOWHERE), "pick": False})
         draws.append({"mesh": self.sky, "at": eye, "scale": 1.2 * HORIZON, "color": "#FFFFFF", "pick": False})
-        hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=FOV, near=camera.nearest,
+        hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
                          far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE,), hover=True,
                          samples=level.samples)
         if not hit:

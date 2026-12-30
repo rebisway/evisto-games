@@ -12,9 +12,10 @@ from .saving import Saving
 from .texts import translator
 from .things import Things
 from .town_panel import describe, draw_town
+from .visit import VIEWS, Visit, draw_visit
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "ctrl", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "p", "n", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "reclaim_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 571
 CAMP = (66., 98.)            # first point looked at
@@ -23,7 +24,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed")
 
 
 def register(ui):
@@ -34,7 +35,8 @@ def register(ui):
 class Game:
     def __init__(self):
         self.world = World()
-        self.camera = Camera(*CAMP)
+        self.camera = Camera(*CAMP)     # the one above the ground
+        self.visit = Visit()
         self.renderer = Renderer()
         self.quality = Quality()
         self.rate = FrameRate()
@@ -59,19 +61,26 @@ class Game:
         self.draw_header(ui, translator(ui.lang))
         self.world.advance(dt)
         self.move_camera(ui, dt)
+        camera = self.seen_by
         self.quality.watch(dt)
         hovered = self.hovered
         brush = BRUSH if self.collecting and self.aim else 0
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
-        things = self.things.draws(ui, self.world, self.camera, self.chosen, dt, brush)
-        self.point(ui, self.renderer.draw(ui, self.world.terrain, self.camera, self.quality.level,
+        things = self.things.draws(ui, self.world, camera, self.chosen, dt, brush, self.visit)
+        self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
                                           hovered, self.selected, SCENE_HEIGHT, things, brush))
+        self.visit.look(ui, not self.collecting)
         if ui.key("escape"):
             self.clear()
         self.draw_footer(ui, translator(ui.lang))
         self.saving.watch(ui, self.world, self.camera, dt, self.when(translator(ui.lang)))
         self.publish(ui)
+
+    @property
+    def seen_by(self):
+        """The camera of the picture."""
+        return self.visit.camera if self.visit.view else self.camera
 
     def when(self, tr):
         day, minute = divmod(self.world.clock.minutes, 1440)
@@ -79,7 +88,7 @@ class Game:
 
     def restart(self):
         """A new game. The former one stays among the saved versions."""
-        self.world, self.camera = World(), Camera(*CAMP)
+        self.world, self.camera, self.visit = World(), Camera(*CAMP), Visit()
         self.things.forget()
         self.clear()
         self.saving.begin(self.world.clock.tick)
@@ -103,6 +112,8 @@ class Game:
         if ui.button(tr("quality", tr("auto", shown) if quality.choice == "auto" else shown)) or ui.key("g"):
             ui.data[SAVE_KEY] = quality.following()
         ui.same_line()
+        draw_visit(self, ui, tr)
+        ui.same_line()
         ui.text(f"{self.when(tr)} · {tr('paused') if clock.paused else f'×{clock.speed}'}")
         ui.same_line()
         if ui.button(tr("sure" if self.asked else "new_game")):
@@ -121,6 +132,10 @@ class Game:
         self.collecting = False
 
     def move_camera(self, ui, dt):
+        if self.visit.view:
+            self.visit.update(ui, self.world.settlement, min(1., self.world.clock.pending_ticks), self.things.time, dt)
+            return
+
         def way(more, less):
             return any(map(ui.key_down, more)) - any(map(ui.key_down, less))
 
@@ -143,9 +158,11 @@ class Game:
                                             wanted=not ui.key_down("ctrl"))
         elif left and not self.left_down:
             self.chosen = seen or self.nearest()
-            self.selected = None if self.chosen else self.hovered
+            self.selected = None if self.chosen or self.visit.view else self.hovered
         if right:
             self.clear()
+        if self.visit.view:         # no cell under the pointer on foot
+            self.hovered = None
         self.left_down = left
 
     def nearest(self):
@@ -169,20 +186,20 @@ class Game:
         elif cell:
             ui.text(tr("cell", *cell, self.altitude(cell), 100 * terrain.slope(cell)))
         else:
-            ui.text(tr("no_cell"))
+            ui.text(tr("on_foot" if self.visit.view else "no_cell"))
         if town.reason:
             ui.text(tr(town.reason), color="#E8A33D")
         elif self.saving.failed:
             ui.text(tr("not_saved"), color="#E8A33D")
         else:
-            ui.text(tr("keys"), color="#9BB0B4")
+            ui.text(tr("foot_keys" if self.visit.view else "keys"), color="#9BB0B4")
 
     def altitude(self, cell):
         terrain = self.world.terrain
         return terrain.height(*((v + .5) * terrain.cell_m for v in cell))
 
     def publish(self, ui):
-        clock, camera = self.world.clock, self.camera
+        clock, camera = self.world.clock, self.seen_by
         hovered, selected = self.hovered or (-1, -1), self.selected or (-1, -1)
         town, (kind, number) = self.world.settlement, self.chosen or (None, -1)
         values = (clock.tick, clock.minutes, int(clock.paused), clock.speed, clock.day_seconds, *hovered, *selected,
@@ -190,6 +207,7 @@ class Game:
                   LEVELS.index(self.quality.level), self.rate.fps, town.left,
                   sum(item.kg for item in town.items if item.marked and item.loose), town.carried, town.depot.total, int(self.collecting),
                   *(number if kind == wanted else -1 for wanted in ("agent", "item", "ruin")),
-                  sum(town.holding), sum(item.kg for item in town.items if item.marked and item.ruin is not None))
+                  sum(town.holding), sum(item.kg for item in town.items if item.marked and item.ruin is not None),
+                  VIEWS.index(self.visit.view), -1 if self.visit.followed is None else self.visit.followed)
         for name, value in zip(CHANNELS, values):
             ui.shared["reclaim_" + name] = value

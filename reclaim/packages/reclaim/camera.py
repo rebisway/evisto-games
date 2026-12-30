@@ -4,13 +4,14 @@ import math
 from .horizon import Horizon
 
 NEAREST, FARTHEST = 6., 620.
-FOV = 36        # degrees, from bottom to top
 WIDEST = 2.4    # width of the picture for a height of 1, or a little more
 LOWEST, HIGHEST = math.radians(5), math.radians(80)
 MARGIN = 1.4    # metres kept between the eye and the ground
 
 
 class Camera:
+    fov = 36        # degrees, from bottom to top
+
     def __init__(self, x, z):
         self.x, self.z = x, z
         self.y = None
@@ -77,7 +78,7 @@ class Camera:
         flat = math.hypot(ax, az)
         rx, rz = az / flat, -ax / flat
         ux, uy, uz = -ay * ax / flat, flat, -ay * az / flat
-        high = math.tan(math.radians(FOV / 2))
+        high = math.tan(math.radians(self.fov / 2))
         wide = high * WIDEST
         # A ball touches the picture when it goes past none of the slanted sides
         beyond_high, beyond_wide = math.hypot(1, high), math.hypot(1, wide)

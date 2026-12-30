@@ -79,7 +79,7 @@ class Things:
             self.meshes[key] = ui.mesh_upload(lowest(simpler(make, size), share) or lowest(simpler(make, size / 2), share))
         return self.meshes[key]
 
-    def draws(self, ui, world, camera, chosen, dt, brush=0):
+    def draws(self, ui, world, camera, chosen, dt, brush=0, visit=None):
         """[(element of scene3d, what its copies are)]: ("item", numbers), ("agent", numbers) or None."""
         self.time += 0 if world.clock.paused else dt
         self.brush, self.busy = brush, False
@@ -91,10 +91,15 @@ class Things:
                 found += self.by_distance(ui, seen, eye)
         found += self.ruins.visible(self, ui, town, camera, sees)
         part = min(1., world.clock.pending_ticks)
-        for agent in town.agents:
-            x, z, heading = agent.place(part)
+        people = [(agent, *agent.place(part)) for agent in town.agents]
+        somebody = visit.person(town) if visit and visit.view else None
+        if somebody and visit.followed is None:
+            people.append((somebody, somebody.x, somebody.z, somebody.heading))
+        for person, x, z, heading in people:
             at = x, terrain.height(x, z), z
-            found += draw_person(self, ui, town, agent, at, heading, part, math.dist(at, eye), chosen == ("agent", agent.id))
+            followed = person is somebody
+            found += draw_person(self, ui, town, person, at, heading, part, math.dist(at, eye),
+                                 chosen == ("agent", person.id) and not followed, followed and visit.view == "eyes")
         if chosen and chosen[0] == "item" and not town.items[chosen[1]].gone:
             item = town.items[chosen[1]]
             found.append((self.mark(ui, (item.x, terrain.height(item.x, item.z), item.z), 1.1), None))

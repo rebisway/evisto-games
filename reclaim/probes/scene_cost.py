@@ -5,12 +5,14 @@ import time
 
 from reclaim.game import Game, register
 from reclaim.quality import LEVELS
+from reclaim.visit import WalkCamera
 
 COPIES = 5
 FRAMES = 30         # timed, once the relief and its objects are there
 VIEWS = {"whole": (262, 262, 35, 45, 560), "start": (262, 262, 35, 38, 300), "low": (200, 330, 200, 18, 130),
          "horizon": (262, 262, 250, 7, 170), "near": (425, 150, 60, 22, 34),
-         "camp": (58, 97, 200, 14, 10), "giant": (194, 312, 115, 14, 62)}
+         "camp": (58, 97, 200, 14, 10), "giant": (194, 312, 115, 14, 62),
+         "plant": (412, 200, -20, None, 0), "grass": (92, 112, 40, None, 0)}      # the last ones on foot
 CASES = [(level, view) for level in LEVELS for view in VIEWS]
 
 register(ui)
@@ -32,9 +34,12 @@ def draw(ui):
     level, view = CASES[case]
     x, z, yaw, pitch, distance = VIEWS[view]
     terrain, camera, renderer = game.world.terrain, game.camera, game.renderer
-    camera.x, camera.z, camera.yaw, camera.pitch = x, z, math.radians(yaw), math.radians(pitch)
+    camera.x, camera.z, camera.yaw, camera.pitch = x, z, math.radians(yaw), math.radians(pitch or 0)
     camera.distance = camera.wanted = distance
     camera.update(terrain, 1)
+    if pitch is None:
+        camera = WalkCamera()
+        camera.yaw, camera.place = math.radians(yaw), (x, terrain.height(x, z) + 1.65, z)
     now = time.perf_counter()
     since = since or now
     if renderer.waiting(terrain, level, camera.eye) or renderer.changed or renderer.level != level:

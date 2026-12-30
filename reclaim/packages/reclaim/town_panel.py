@@ -25,6 +25,8 @@ def draw_town(game, ui, tr):
         if ui.button(tr("person", agent.name, doing(tr, town, agent))):
             game.chosen, game.selected, game.collecting = ("agent", agent.id), None, False
             game.camera.x, game.camera.z = agent.x, agent.z
+            if game.visit.view:
+                game.visit.follow(town, agent.id)
     if game.chosen and game.chosen[0] == "ruin":
         draw_order(ui, tr, town, game.chosen[1])
 

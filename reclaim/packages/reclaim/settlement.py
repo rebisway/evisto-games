@@ -81,10 +81,13 @@ class Settlement:
         self.holding = holding
         return gone
 
+    @property
+    def gone_ruins(self):
+        return [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg]
+
     def open_ground(self):
         """Let people walk where ruins were."""
-        gone = [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg]
-        self.paths.closed = frozenset(closed_cells(self.terrain, gone))
+        self.paths.closed = frozenset(closed_cells(self.terrain, self.gone_ruins))
         self.paths.update()
 
     def free_waste(self):
