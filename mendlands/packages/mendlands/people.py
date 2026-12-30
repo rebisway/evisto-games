@@ -9,13 +9,13 @@ from .shapes import THING, pointer
 from .turns import moved, pitch, product, yaw
 
 LANE = .55          # metres between two people on the same way
-# jacket, trousers, skin, hair, its style, hat of each inhabitant, then of the visitor
+# jacket, trousers, skin, hair, its style, hat of each inhabitant, then of the visitor and of the trader
 LOOKS = (("ochre", "denim", "skin2", "brown_hair", "tail", None), ("sky", "khaki", "skin1", "fair_hair", "beard", "straw"),
          ("olive", "grey", "skin3", "black_hair", "bun", "yellow"),
          ("blanket", "grey", "skin3", "black_hair", "beard", None), ("awning", "khaki", "skin1", "black_hair", "tail", "straw"),
          ("khaki", "denim", "skin2", "fair_hair", "short", None), ("burlap", "denim", "skin3", "black_hair", "bun", None),
          ("denim", "khaki", "skin2", "brown_hair", "beard", "yellow"), ("grey", "olive", "skin2", "fair_hair", "bun", "straw"),
-         ("shirt", "denim", "skin2", "black_hair", "short", None))
+         ("shirt", "denim", "skin2", "black_hair", "short", None), ("sky", "ochre", "skin1", "brown_hair", "beard", "straw"))
 # metres: height of the hips, from the hips to the neck and to the shoulders, half width of the hips and of the shoulders, bones
 HIP, NECK, SHOULDER = .92, .60, .445
 HIPS, SHOULDERS = .088, .190

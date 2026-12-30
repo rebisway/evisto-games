@@ -52,7 +52,7 @@ class ArrivalsTest(unittest.TestCase):
         next(item for item in self.town.items if item.ruin is not None).marked = True
 
     def test_everybody_has_a_look(self):
-        self.assertEqual((MOST, MOST + 1, MOST), (VISITOR, len(LOOKS), len(SEATS)))
+        self.assertEqual((MOST, MOST + 2, MOST), (VISITOR, len(LOOKS), len(SEATS)))
         self.assertLessEqual({f"person{n}" for n in range(MOST)}, set(ICONS))
 
     def test_built(self):

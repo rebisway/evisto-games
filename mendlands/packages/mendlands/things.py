@@ -2,9 +2,11 @@
 from array import array
 import math
 
-from . import models_camp, models_garden, models_waste, models_yard
+from . import models_camp, models_garden, models_market, models_waste, models_yard
+from .animals_view import AnimalsView
 from .basins import RADIUS
 from .camp import BARROWS, CASK, DEPOT, FILTER, FIRE, HUT, LOGS, RACK, TENTS, WATER
+from .ground_view import GroundView
 from .light import corner_light
 from .people import draw_person
 from .pipe_view import PipeView
@@ -23,7 +25,8 @@ SIMPLER = ((90., .05), (220., .12))
 REACH = 6.          # metres around the place of a thing which hold all of it and its shadow
 WASTE = {"mixed_waste": (models_waste.sack, models_waste.cartons), "scrap_wood": (models_waste.planks, models_waste.pallet),
          "scrap_metal": (models_waste.sheets, models_waste.iron), "gravel": (models_yard.gravel,), "organic_waste": (models_yard.organic,),
-         "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,), "board": (models_yard.board,), "sand": (models_yard.sand,), "charcoal": (models_yard.charcoal,), "vegetables": (models_garden.vegetables,)}
+         "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,), "board": (models_yard.board,), "sand": (models_yard.sand,), "charcoal": (models_yard.charcoal,), "vegetables": (models_garden.vegetables,),
+         "soiled_earth": (models_market.soiled_earth,)}
 # height and width in metres of a piece of each kind in the depot
 PILES = {"mixed_waste": (.34, .62), "scrap_wood": (.17, .55), "scrap_metal": (.12, .55)}
 
@@ -58,6 +61,7 @@ class Things:
         self.stands, self.held = [], None   # the same for the camp
         self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
         self.ruins, self.places_built, self.pipes = RuinView(), PlaceView(), PipeView()
+        self.grounds, self.animals = GroundView(), AnimalsView()
         self.laying = []                    # points of the pipe in the hand
         self.planned = None                 # a place in the hand, and whether it can stand there
         self.busy = False                   # a simpler model was made for this frame
@@ -70,6 +74,8 @@ class Things:
         self.seen = self.held = self.laid = self.shaded = None
         self.ruins.forget()
         self.places_built.forget()
+        self.grounds.forget()
+        self.animals.forget()
 
     def mesh(self, ui, name, make, *values):
         if name not in self.meshes:
@@ -87,7 +93,7 @@ class Things:
                 return self.meshes[name]
             self.busy = True
             # a model made of small parts only keeps those it can
-            self.meshes[key] = ui.mesh_upload(lowest(simpler(make, size), share) or lowest(simpler(make, size / 2), share))
+            self.meshes[key] = ui.mesh_upload(lowest(simpler(make, size), share) or lowest(simpler(make, size / 2), share) or lowest(make(), share))
         return self.meshes[key]
 
     def draws(self, ui, world, camera, chosen, dt, brush=0, visit=None):
@@ -97,12 +103,13 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
         if self.planned:
             found += self.by_distance(ui, self.places_built.planned(terrain, *self.planned), eye)
         found += self.ruins.visible(self, ui, town, camera, sees)
+        found += self.animals.draws(self, ui, town, eye, sees)
         part = min(1., world.clock.pending_ticks)
         people = [(agent, *agent.place(part)) for agent in town.agents if not town.arrivals.indoors(agent)]
         somebody = visit.person(town) if visit and visit.view else None
@@ -113,6 +120,10 @@ class Things:
             followed = person is somebody
             found += draw_person(self, ui, town, person, at, heading, part, math.dist(at, eye),
                                  chosen == ("agent", person.id) and not followed, followed and visit.view == "eyes")
+        if town.trade.here and sees(town.trade.visitor.x, terrain.height(town.trade.visitor.x, town.trade.visitor.z), town.trade.visitor.z, 3):
+            x, z, heading = town.trade.visitor.place(part)
+            at, number = (x, terrain.height(x, z), z), town.yard.places.index(town.trade.market)
+            found += [(draw, what and ("place", [number])) for draw, what in draw_person(self, ui, town, town.trade.visitor, at, heading, part, math.dist(at, eye), False)]
         for spot in town.spots:
             at = spot.x, terrain.height(spot.x, spot.z), spot.z
             if sees(*at, 2):

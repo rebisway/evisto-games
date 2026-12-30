@@ -3,9 +3,11 @@ import textwrap
 
 from .camp import HOME, WATER
 from .missions import MISSIONS, PLAYABLE
+from .pollution import MIDDLE
 from .pond import POND
+from .road import PIECES, SOFT
 from .toolbar import EDGE, GOOD, PALE, SHORT, TEXT
-from .town_panel import BASIN, PIPE
+from .town_panel import BASIN, PIPE, ROAD, SOIL
 from .window import MARGIN, WIDE, Window
 
 STUCK = 120.            # seconds without any progress before a hint
@@ -39,6 +41,10 @@ class Guide:
             self.news, missions.news, self.told = ("mission_done", "mission_" + missions.news.name), None, NEWS
         elif town.arrivals.news:
             self.news, town.arrivals.news, self.told = ("arrived", town.arrivals.news), (), NEWS
+        elif town.animals.news:
+            self.news, town.animals.news, self.told = ("animals_came", town.animals.news), None, NEWS
+        elif town.trade.news is not None:
+            self.news, town.trade.news, self.told = ("traded", (str(town.trade.news),)), None, NEWS
         elif town.learned.news:
             self.news, town.learned.news, self.told = ("now_known", "know_" + town.learned.news), None, NEWS
 
@@ -153,7 +159,21 @@ def show(game, name):
     elif name in ("hollow", "brought"):
         game.placing = BASIN if name == "hollow" else PIPE
         game.look_at(*WATER[:2])
-    elif name in ("meadow", "wood"):
+    elif name in ("road_cleared", "road_firm"):
+        number = next((n for n in range(len(PIECES)) if n not in town.road.cleared), 0) if name == "road_cleared" else SOFT[0]
+        game.look_at(*PIECES[number][:2])
+        game.placing = ROAD
+    elif name in ("market", "exchange", "treated"):
+        if town.trade.market:
+            game.look_at(town.trade.market.x, town.trade.market.z)
+            game.open(town.trade.market)
+        else:
+            game.placing = "market"
+            game.look_at(*HOME)
+    elif name in ("surveyed", "removed", "healthy"):
+        game.placing = SOIL
+        game.look_at(*MIDDLE)
+    elif name in ("meadow", "wood", "animals"):
         seeds = town.nature.seeds
         game.planting = next((kind for kind in seeds if seeds[kind]), None)
         game.look_at(*POND)

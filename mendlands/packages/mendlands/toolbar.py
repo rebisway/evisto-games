@@ -1,14 +1,15 @@
 """Painted buttons, on the bar above the scene and in the windows. Their name and their key show under the pointer."""
 
 SHEET = "assets/icons.png"
-COLUMNS, ROWS = 10, 7
+COLUMNS, ROWS = 10, 8
 # places in the picture, row by row, made by probes/icons.py then tools/make_icons.py
 ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", "view_behind", "view_fly", "who",
          "new_game", "collect", "plant", "build", "craft_shop", "take_apart", "give_up", "turn_place", "birch", "bush",
          "pine", "spruce", "oak", "storage", "sorting", "basin", "board", "wheelbarrow", "bucket", "person0",
          "person1", "person2", "scrap_wood", "scrap_metal", "scrap_rubber", "gravel", "mixed_waste", "organic_waste", "scrap_glass", "scrap_plastic",
          "inert_residue", "tongs", "rake", "hammer", "saw", "spade", "store", "pipe", "pump", "sand",
-         "charcoal", "filter", "rain_sheet", "water_tower", "missions", "shelter", *(f"person{n}" for n in range(3, 9)), "knowledge", "improve", "garden", "vegetables")
+         "charcoal", "filter", "rain_sheet", "water_tower", "missions", "shelter", *(f"person{n}" for n in range(3, 9)), "knowledge", "improve", "garden", "vegetables",
+         "market", "road", "soil", "soiled_earth", "meals", "animals")
 PLATE, OVER, CHOSEN, EDGE = "#2C363C", "#3D4B53", "#5E4A26", "#FFC84A"
 TEXT, PALE, GOOD, SHORT = "#F0F0EC", "#9BB0B4", "#9BC48A", "#E8A33D"
 FREE = 1400.                # units of the bar before its figures

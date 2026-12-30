@@ -3,7 +3,7 @@
 # param[1].x: 0 relief, up to 0.125 shadow on the ground, see shadows.py, 0.2 fire, see shader_fire.py, 0.25 things of the game, 0.5 stones, 0.75 tufts, 1 sky
 # param[1].z of the relief: altitude of the pond, see render.py, 0 without water
 # param[1].y of the relief: radius of the brush, 25.5 m for 1; its centre then takes the place of the cell under the pointer
-# param[3] of the things: x light of the sun, y mark, from 0 to 1, 2 bright without light, 3 and more colour of an inhabitant
+# param[3] of the things: x light of the sun, y -1 for a layer on the ground, or mark, from 0 to 1, 2 bright without light, 3 and more colour of an inhabitant
 # param[3] of the stones and tufts: x light of the sun
 # The picture of the noise: cells along its side, texels along a cell, and texels repeated around it for the smaller sizes
 CELLS, TEXELS, GUARD = 30, 32, 32
@@ -120,12 +120,30 @@ vec3 bumped(vec3 position, vec3 n, float bump, float strength)
     vec3 slope = sign(det) * (dFdx(bump) * r1 + dFdy(bump) * r2);
     return normalize(max(abs(det), 1e-9) * n - slope * strength);
 }
+// A thin layer spread on the ground, see ground_view.py: `left` is what there is of it, `stones` the part of gravel
+vec4 layer(vec3 position, vec3 n, vec3 color, float left, float stones, float deep)
+{
+    vec2 place = position.xz;
+    float pixel = max(length(fwidth(place)), 1e-4), fine = layers(place * 0.9 + 13.0, pixel * 0.9), grit = layers(place * 5.0 + 7.0, pixel * 5.0);
+    float full = smoothstep(0.34, 0.66, left + 0.55 * (fine - 0.5) + 0.55 * (grit - 0.5)) * smoothstep(0.0, 0.15, left);
+    if (full < 0.01)
+        discard;
+    color *= 0.62 + 0.45 * grit + 0.30 * fine;
+    if (stones > 0.5 && CLOSE)
+    {
+        vec2 stone = pebbles(place * 7.0, pixel * 7.0);
+        color = mix(color, mix(vec3(0.50, 0.47, 0.43), vec3(0.80, 0.77, 0.71), stone.y), smoothstep(0.0, 0.3, stone.x));
+    }
+    return vec4(hazy(screen(lit(color, n, param[3].x * cast_(), 0.9)), deep).rgb, 0.94 * full);
+}
 // Things of the game: uv holds the paint, the tone and the place on the face, see shapes.py
 vec4 thing(vec3 position, vec3 n, vec2 uv, float deep)
 {
     if (param[3].y > 2.5)
         return vec4(param[3].y < 3.5 ? vec3(0.96, 0.62, 0.28) : param[3].y < 4.5 ? vec3(0.42, 0.72, 0.86) : vec3(0.70, 0.82, 0.42), 1.0);
     vec4 paint = PAINTS[clamp(int(uv.x), 0, PAINT_COUNT - 1)];
+    if (param[3].y < -0.5)
+        return layer(position, n, paint.rgb, (fract(uv.x) - 0.02) / 0.96, uv.y, deep);
     if (param[3].y > 1.5)
         return vec4(paint.rgb, 1.0);
     vec2 st = (fract(uv) - 0.02) / 0.96;

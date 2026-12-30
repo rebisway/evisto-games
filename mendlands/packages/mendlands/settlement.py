@@ -7,6 +7,7 @@ from random import Random
 
 from . import basins
 from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
+from .animals import Animals
 from .arrivals import Arrivals
 from .camp import BEDS, CASK, FILTER, HOME, SEATS, closed_cells, solids
 from .chores import Chore, Craft, Dig, Drink, Harvest, Haul, Sort, Water, facing
@@ -16,12 +17,15 @@ from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
 from .improvements import IMPROVEMENTS, Works, ease
 from .garden import YIELD
 from .knowledge import Learned
+from .market import Trade
 from .meals import HUNGRY, Meals
-from .nature import Nature
+from .nature import DAWN, Nature
 from .navigation import Paths
 from .pipes import SPRAY, Pipes
 from .planting import Spot
+from .pollution import Soil
 from .rainwater import CAUGHT as SHED, LIP, receiver
+from .road import Road, near
 from .ruins import RUINS
 from .salvage import pieces
 from .watering import Watering
@@ -56,6 +60,9 @@ class Settlement:
         self.drinking = Drinking(self.watering, self.yard, self.pipes.beside)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES[:len(BEDS)])]
+        self.road, self.soil = self.grounds = Road(lambda: self.items), Soil()
+        self.trade = Trade(self)
+        self.animals = Animals(self)
         self.meals = Meals(self)
         self.arrivals = Arrivals(self)
         self.learned = Learned(self)
@@ -103,8 +110,10 @@ class Settlement:
         cell = self.terrain.cell(x, z)
         if not self.nature.seeds.get(kind):
             return "no_seed"
-        if cell in self.paths.closed:
+        if cell in self.paths.closed or near(x, z):
             return "taken"
+        if self.soil.soiled(x, z):
+            return "soiled"
         refusal = self.nature.refusal(kind, x, z, [(spot.kind, *spot.place) for spot in self.spots])
         if refusal:
             return refusal
@@ -143,6 +152,11 @@ class Settlement:
                 return "sheet_far"
             if place.floor(self.terrain) + LIP < self.pipes.top(water) + .1:
                 return "sheet_low"
+        points = *place.corners, place.front
+        if any(near(*point) for point in place.corners):
+            return "on_road"
+        if any(self.soil.soiled(*point) for point in points):
+            return "soiled"
         return (self.yard.refusal(place, self.items, self.plants + self.spots, self.agents)
                 or ("taken" if self.yard.covers(place, self.pipes.steps, .3) else None))
 
@@ -174,7 +188,7 @@ class Settlement:
 
     def dig(self, x, z):
         """Ask for a basin. Why it cannot be dug, or None."""
-        refusal = basins.refusal(self, x, z)
+        refusal = "on_road" if near(x, z, basins.RADIUS) else "soiled" if self.soil.soiled(x, z) else basins.refusal(self, x, z)
         if not refusal:
             self.terrain.basins.append(basins.Basin(self.terrain, x, z))
             self.reason = self.why()
@@ -209,6 +223,23 @@ class Settlement:
                     self.release(agent)
                     agent.route, agent.state = None, "stuck"        # chooses again at the next tick
             self.pipes.remove(line)
+
+    def work_on(self, ground, wanted=True):
+        """Ask for the road or for the soiled terrace, or take the order back."""
+        if ground is self.road:
+            ground.order(self, wanted)
+        else:
+            ground.ordered = wanted
+        if not wanted:
+            for agent in self.agents:
+                if getattr(agent.item, "ground", None) is ground:
+                    self.release(agent)
+                    agent.route, agent.state = None, "stuck"        # chooses again at the next tick
+
+    @property
+    def barren(self):
+        """Cells where no wild seed comes up."""
+        return self.paths.closed | self.road.cells(self.terrain) | self.soil.cells(self.terrain)
 
     @property
     def standing(self):
@@ -345,7 +376,7 @@ class Settlement:
         if self.paths.version != self.terrain.version:
             self.follow_relief()
         self.soak()
-        if self.nature.step(minutes, self.paths.closed):
+        if self.nature.step(minutes, self.barren if minutes % 1440 == DAWN else ()):
             self.open_ground()
         if self.drinking.step(MINUTES_PER_TICK / 60):       # the drum is used again, not the rest
             inputs = RECIPES["filter"].inputs
@@ -354,6 +385,9 @@ class Settlement:
         for bed in self.yard.beds:
             bed.grow(self.terrain, MINUTES_PER_TICK / 1440)
         self.meals.step(minutes)
+        self.soil.step(MINUTES_PER_TICK / 1440)
+        self.trade.step(minutes)
+        self.animals.step(minutes)
         for agent in self.agents:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
@@ -469,7 +503,7 @@ class Settlement:
             self.go(agent, "walk", drink.place)
             return
         if self.busy(agent):
-            chore = None if agent.load else self.drinking.low and self.drinking.to_boil() or self.meals.low and self.meals.to_cook() or self.yard.urgent(self.tools_for(agent))
+            chore = None if agent.load else self.drinking.low and self.drinking.to_boil() or self.meals.low and self.meals.to_cook() or self.yard.urgent(self.tools_for(agent)) or self.on_grounds(agent)
             if not chore and not agent.load and not agent.tool:
                 chore = self.yard.to_tend()
             if not chore and not agent.load and not agent.tool and (walk := self.watering.next(self.pipes.taps, SPRAY)):
@@ -510,6 +544,11 @@ class Settlement:
                 agent.goal, agent.state, agent.route, agent.heading = place, "rest", None, place[2]
             else:
                 self.go(agent, "home", place)
+
+    def on_grounds(self, agent):
+        """Something to do on the road or on the terrace, or None."""
+        tools = self.tools_for(agent)
+        return next(filter(None, (ground.next(self, tools) for ground in self.grounds)), None)
 
     def tools_for(self, agent):
         """The tools somebody can use now, the fastest first, and what for."""

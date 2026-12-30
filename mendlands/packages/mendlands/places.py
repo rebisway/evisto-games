@@ -27,6 +27,7 @@ PLANS = {"depot": Plan({}, 0, 250, (), 0, (3.2, 1.7)),
          "craft_shop": Plan({"scrap_wood": 60, "scrap_metal": 20}, 300, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.)),
          "shelter": Plan({"scrap_wood": 40, "scrap_metal": 10}, 180, 0, tuple((x, z, 1.2) for x in (-.9, .9) for z in (-.9, .9)), 3., (2.1, 2.1)),
          "garden": Plan({"scrap_wood": 8, "organic_waste": 6}, 100, 20, tuple((x, 0, 2.3) for x in (-3.4, -1.2, 1.2, 3.4)), 3.6, (5., 2.5)),
+         "market": Plan({"scrap_wood": 60, "gravel": 40, "scrap_metal": 20}, 300, 600, ((-1.9, -.7, 1.8), (0, -.7, 1.8), (1.9, -.7, 1.8)), 3., (3.3, 2.6)),
          "rain_sheet": Plan({"scrap_metal": 12, "scrap_wood": 8}, 50, 0, ((-.6, 0, 1.2), (.6, 0, 1.2)), 2.1, (1.4, 1.1)),
          "water_tower": Plan({"scrap_wood": 50, "scrap_metal": 30}, 260, 0, ((0, 0, 1.4),), 2.6, (1.1, 1.1))}
 SLEEPERS = 3            # beds of a shelter, twice as many once it is improved

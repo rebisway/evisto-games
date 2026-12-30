@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_garden, models_waste, models_water, models_yard
+from . import models_garden, models_market, models_waste, models_water, models_yard
 from .garden import STAGES as GROWN, Garden
 from .places import PLANS, SORTED
 from .improvements import IMPROVEMENTS, Works
@@ -16,10 +16,11 @@ TINT = .55              # of what is pointed at, see things.py
 PILES = {"mixed_waste": (models_waste.sack, .34, .5), "scrap_wood": (models_waste.planks, .17, .3), "scrap_metal": (models_waste.sheets, .12, .3),
          "gravel": (models_yard.gravel, .22, .46), "organic_waste": (models_yard.organic, .22, .46), "scrap_glass": (models_yard.glass_crate, .28, .5),
          "scrap_plastic": (models_yard.plastic, .36, .5), "scrap_rubber": (models_yard.tyres, .5, .5), "inert_residue": (models_yard.residue, .26, .46),
-         "board": (models_yard.board, .11, .34), "sand": (models_yard.sand, .22, .46), "charcoal": (models_yard.charcoal, .22, .46), "vegetables": (models_garden.vegetables, .27, .5)}
+         "board": (models_yard.board, .11, .34), "sand": (models_yard.sand, .22, .46), "charcoal": (models_yard.charcoal, .22, .46), "vegetables": (models_garden.vegetables, .27, .5),
+         "soiled_earth": (models_market.soiled_earth, .45, .55)}
 LONG = "scrap_wood", "scrap_metal", "board"     # laid side by side, by two
 BAY = 12                # pieces of one kind in a bay of a storage area
-MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
+MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
 BETTER = {kind: getattr(models, "better_" + kind) for models in (models_yard, models_water) for kind in IMPROVEMENTS if hasattr(models, "better_" + kind)}
 
 
@@ -57,6 +58,14 @@ def shop_pieces(held):
         _, high, _ = PILES[kind]
         for n in range(min(8, math.ceil(held[kind] / 10))):
             yield kind, -2.2 + 1.15 * column, high * .8 * n, -1.0, math.pi / 2 + .06 * (n % 3) if kind in LONG else n * 1.3, .72
+
+
+def market_pieces(held):
+    """The goods between the shelves and the counter, those of a kind together."""
+    for column, kind in enumerate(held):
+        _, high, _ = PILES[kind]
+        for n in range(min(9, math.ceil(held[kind] / PIECE))):
+            yield kind, -2.4 + 1.2 * (column % 5), high * .8 * (n // 3), -1.35 + .62 * (n % 3), math.pi / 2 + .06 * (n % 3) if kind in LONG else n * 1.3, .72
 
 
 def garden_pieces(held):
@@ -110,7 +119,7 @@ class PlaceView:
         for name, make, share in looks(place):
             self.kept.append((element(name, make, share, place, floor), what))
         groups = {}
-        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces, "garden": garden_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
+        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces, "market": market_pieces, "garden": garden_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
         for kind, x, y, z, turn, scale in pieces(place.held):
             groups.setdefault(PILES[kind][0], array("f")).extend((*spot(place, x, floor + y, z + (place.plan.front if isinstance(place, Works) else 0)), scale, *yaw(place.turn + turn)))
         for make, x, y, z, turn, scale in crops(place) if place.built and isinstance(place, Garden) else ():

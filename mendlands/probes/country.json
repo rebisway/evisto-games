@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "country",
+  "title": "Route, marché, terrasse souillée et animaux",
+  "presentation": "..",
+  "probe": "country.py",
+  "script": "country.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "old", "channel": "mendlands_firm", "op": "eq", "value": 40},
+    {"snapshot": "old", "channel": "mendlands_species", "op": "ge", "value": 4}
+  ],
+  "artifacts": ["values.txt", "road.png", "market.png", "soil.png", "window.png", "wood.png", "deer.png", "rabbit.png", "bird.png", "frog.png"],
+  "visual_review": true
+}

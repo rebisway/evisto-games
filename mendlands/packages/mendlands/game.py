@@ -3,20 +3,24 @@ import math
 import time
 
 from . import basins
+from .animals import KINDS
 from .basins import RADIUS
 from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
 from .flight import DoubleClick
 from .knowledge_window import KnowledgeWindow
+from .market_window import MarketWindow
 from .missions_window import STUCK, Guide, MissionsWindow
 from .model import World
 from .nature_view import NatureView
 from .pipes import SAME
 from .places import PLANS
+from .pollution import ACRE, SPOTS
 from .pond import POND, depth
 from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
+from .road import PIECE, PIECES, SOFT
 from .saving import Saving
 from .shelter_window import ShelterWindow
 from .shop_window import ShopWindow
@@ -24,12 +28,12 @@ from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, PALE, SHORT, TEXT, Toolbar
-from .town_panel import BASIN, PIPE, amounts, describe, draw_town, growing
+from .town_panel import BASIN, PIPE, ROAD, SOIL, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "j", "k", "u", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "j", "k", "u", "y", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "mendlands_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 556
 SCENE_SHAPE = .4544         # the same, against the width of the widget
@@ -40,7 +44,8 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets", "missions", "goals", "people", "beds", "known", "improved", "gardens", "portions", "vegetables")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets", "missions", "goals", "people", "beds", "known", "improved", "gardens", "portions", "vegetables",
+            "road", "firm", "credits", "exchanges", "surveyed", "risk", "treated", "species", "animals")
 
 
 def terrain_water(world):
@@ -66,7 +71,7 @@ class Game:
         self.saving = Saving()
         self.bar, store = Toolbar(), StoreWindow()
         self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow(), "missions": MissionsWindow(), "shelter": ShelterWindow(),
-                        "knowledge": KnowledgeWindow()}      # by kind of place
+                        "knowledge": KnowledgeWindow(), "market": MarketWindow()}      # by kind of place
         self.guide = Guide()
         self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
@@ -130,7 +135,7 @@ class Game:
         if self.placing == BASIN:
             self.refused = basins.refusal(self.world.settlement, *self.aim)
             return None
-        if self.placing == PIPE:
+        if self.placing in (PIPE, ROAD, SOIL):
             return None
         place = self.world.settlement.placed(self.placing, *self.aim, self.turn)
         self.refused = self.world.settlement.refuses(place)
@@ -290,6 +295,8 @@ class Game:
                     self.world.settlement.take_up(*self.aim)
                 else:
                     self.draw_pipe(self.aim)
+        elif self.placing in (ROAD, SOIL):
+            pass                # ordered as a whole, with their button
         elif self.placing:
             if left and self.aim and not self.left_down:
                 town = self.world.settlement
@@ -344,6 +351,8 @@ class Game:
             ui.text(tr("to_dig", tr(self.refused or "dig_help"), 1000 * town.watering.barrels.volume), color="#E8A33D" if self.refused else None)
         elif self.placing == PIPE:
             self.draw_pipe_help(ui, tr, town.pipes)
+        elif self.placing in (ROAD, SOIL):
+            self.draw_ground_help(ui, tr, town)
         elif self.placing:
             ui.text(tr("to_build", tr(self.placing), amounts(tr, PLANS[self.placing].cost), tr(self.refused or ("sheet_help" if self.placing == "rain_sheet" else "place_help"))),
                     color="#E8A33D" if self.refused else None)
@@ -378,6 +387,15 @@ class Game:
         short = line.pieces > pipes.free or line.pumped and not pipes.free_pumps
         ui.text(tr("pipe_way", line.long, line.pieces, pipes.free, tr("pipe_climbs" if line.pumped else "pipe_falls"), pipes.free_pumps), color="#E8A33D" if short else None)
 
+    def draw_ground_help(self, ui, tr, town):
+        """How far the road or the terrace is, and what lies under the pointer."""
+        road, soil = town.road, town.soil
+        if self.placing == ROAD:
+            text = tr("road_state", road.metres, PIECE * len(PIECES), road.firm_metres, PIECE * len(SOFT))
+        else:
+            text = tr("soil_state", soil.area, ACRE * len(SPOTS), 100 - soil.removed) if soil.known else tr("soil_help")
+        ui.text(text + (growing(tr, town, *self.aim) if self.aim else ""))
+
     def altitude(self, cell):
         terrain = self.world.terrain
         return terrain.height(*((v + .5) * terrain.cell_m for v in cell))
@@ -397,12 +415,14 @@ class Game:
                   len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
                   sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places),
                   len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain),
-                  ("", "store", "craft_shop", "missions", "inhabitants", "knowledge").index(self.windows[self.opened.kind].title if self.opened else ""),
+                  ("", "store", "craft_shop", "missions", "inhabitants", "knowledge", "market").index(self.windows[self.opened.kind].title if self.opened else ""),
                   sum(line.done for line in town.pipes.lines), 1000 * town.watering.barrels.volume,
                   1000 * town.drinking.cask, 1000 * town.drinking.media,
                   1000 * sum(tank.volume for tank in town.yard.tanks), len(town.yard.sheets),
                   self.world.missions.done, len(self.world.missions.reached),
                   len(town.agents), town.arrivals.beds, len(town.learned.known), sum(place.improved for place in town.yard.places),
-                  len(town.yard.gardens), town.meals.portions, town.meals.raw)
+                  len(town.yard.gardens), town.meals.portions, town.meals.raw,
+                  town.road.metres, town.road.firm_metres, town.trade.credits, town.records["exchanges"],
+                  town.soil.area, 100 - town.soil.removed, town.records["treated"], len(town.animals.present), sum(map(town.animals.number, KINDS)))
         for name, value in zip(CHANNELS, values):
             ui.shared["mendlands_" + name] = value

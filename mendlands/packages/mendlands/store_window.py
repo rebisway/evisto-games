@@ -17,6 +17,9 @@ class StoreWindow(Window):
         y = self.seeds(tr, game, town.nature.seeds, self.heading(tr("seeds"), y + 28, tr("seeds_help")))
         drinking = town.drinking
         y = self.heading(tr("water_food"), y + 28, tr("filter_left", 1000 * drinking.media) if drinking.media else tr("no_filter"))
+        if market := town.trade.market:
+            if self.words(tr("to_market", town.trade.credits), WIDE / 2, y + 48):
+                game.open(market)
         self.text(tr("barrels", 1000 * town.watering.barrels.volume), 10, y + 12, size=.95)
         self.text(tr("to_drink_left", 1000 * drinking.cask), WIDE / 2, y + 12, SHORT if drinking.low else TEXT, .95)
         meals = town.meals

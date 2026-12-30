@@ -271,6 +271,8 @@ class Craft(Chore):
 
 def pack(chore, town):
     """A chore as a list of names and numbers."""
+    if hasattr(chore, "ground"):
+        return chore.pack()
     places = town.yard.places
     if isinstance(chore, Cook):
         return ["cook", places.index(chore.source), chore.load, chore.full]
@@ -298,6 +300,8 @@ def pack(chore, town):
 def unpack(saved, town):
     places = town.yard.places
     name, *values = saved
+    if name in ("ground", "spread"):
+        return next(ground for ground in town.grounds if ground.name == values[0]).unpack(town, name, *values[1:])
     if name == "cook":
         return Cook(town.meals, places[values[0]], *values[1:])
     if name == "boil":

@@ -20,7 +20,10 @@ PAINTS = {
     "olive": (.42, .48, .29, CLOTH), "shirt": (.76, .73, .65, CLOTH), "straw": (.74, .65, .44, CLOTH), "yellow": (.80, .60, .16, PLASTIC),
     "concrete": (.60, .58, .54, PLAIN), "gravel": (.63, .59, .52, PLAIN), "yellow_paint": (.74, .55, .17, METAL), "green_paint": (.33, .43, .37, METAL),
     "fire": (1., .60, .16, PLAIN), "ember": (1., .82, .38, PLAIN), "gold": (1., .72, .25, PLAIN), "white": (1., 1., 1., PLAIN),
-    "soil": (.25, .18, .12, PLAIN), "leaf": (.30, .47, .16, PLAIN), "cabbage": (.47, .60, .36, PLAIN), "carrot": (.86, .42, .11, PLAIN)}
+    "soil": (.25, .18, .12, PLAIN), "leaf": (.30, .47, .16, PLAIN), "cabbage": (.47, .60, .36, PLAIN), "carrot": (.86, .42, .11, PLAIN),
+    "fur": (.52, .43, .33, PLAIN), "white_fur": (.86, .84, .78, PLAIN), "pink": (.70, .50, .44, PLAIN), "deer": (.56, .37, .22, PLAIN),
+    "feather": (.34, .27, .21, PLAIN), "breast": (.74, .62, .46, PLAIN), "butter": (.90, .80, .34, PLAIN), "frog": (.36, .50, .20, PLAIN),
+    "oil": (.12, .10, .08, PLAIN), "mud": (.44, .37, .28, PLAIN), "red_cloth": (.66, .25, .19, CLOTH)}
 NUMBERS = {name: n for n, name in enumerate(PAINTS)}
 TONES = 16                  # tones of a paint, from 0.6 to 1.35 times its colour
 ROUND = 16                  # added to the tone of a surface without edges

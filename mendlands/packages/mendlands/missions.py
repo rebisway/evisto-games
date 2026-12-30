@@ -72,14 +72,17 @@ MISSIONS = (
     Mission("first_camp", (Goal("cleared", 100, cleared, "kg"),), ("analysis", "water_found")),
     Mission("recover", (Goal("sorting", 1, built("sorting")), Goal("craft_shop", 1, built("craft_shop")), Goal("sorted", 200, done("sorted"), "kg"),
                         Goal("boards", 30, done("board"), "kg"), Goal("wheelbarrow", 1, done("wheelbarrow")))),
-    Mission("road", later=("road_cleared", "market")),
+    Mission("road", (Goal("road_cleared", 100, lambda town: town.road.metres, "m"), Goal("road_firm", 40, lambda town: town.road.firm_metres, "m"),
+                     Goal("market", 1, built("market")), Goal("exchange", 1, done("exchanges")))),
     Mission("pump", (Goal("hollow", 1, hollows), Goal("pump", 1, done("pump")), Goal("brought", 5, lambda town: town.pipes.brought, "m3")), ("pump_repaired",)),
-    Mission("soiled", later=("soil_treated",)),
+    Mission("soiled", (Goal("surveyed", 570, lambda town: town.soil.area, "m2"), Goal("removed", 65, lambda town: town.soil.removed, "percent"),
+                       Goal("healthy", 85, lambda town: town.soil.healthy, "percent"), Goal("treated", 100, done("treated"), "kg"))),
     Mission("machines", later=("machine", "rubble")),
     Mission("lake", later=("shores", "water_clean")),
     Mission("feed", (Goal("beds", 4, lambda town: town.arrivals.beds - len(BEDS)), Goal("newcomers", 2, lambda town: len(town.agents) - len(BEDS)),
                      Goal("garden", 200, lambda town: AREA * len(town.yard.gardens), "m2"), Goal("harvest", 30, done("harvested"), "kg"))),
-    Mission("life", (Goal("meadow", 1000, lambda town: green(town)[0], "m2", True), Goal("wood", 600, lambda town: green(town)[1], "m2", True)), ("animals",)),
+    Mission("life", (Goal("meadow", 1000, lambda town: green(town)[0], "m2", True), Goal("wood", 600, lambda town: green(town)[1], "m2", True),
+                     Goal("animals", 3, lambda town: len(town.animals.present), "count", True)), ("rocks",)),
     Mission("free", (Goal("waste", 90, cleared_part, "percent"),), ("needs", "tidy")))
 PLAYABLE = tuple(mission for mission in MISSIONS if mission.goals)
 GOALS = {goal.name: goal for mission in MISSIONS for goal in mission.goals}

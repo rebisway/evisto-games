@@ -1,7 +1,7 @@
 """Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
 import math
 
-from mendlands import models_camp, models_garden, models_nature, models_people, models_waste, models_water, models_yard
+from mendlands import models_animals, models_market, models_camp, models_garden, models_nature, models_people, models_waste, models_water, models_yard
 from mendlands.agents import MOST
 from mendlands.game import Game, register
 from mendlands.nature_view import PLANT
@@ -15,7 +15,7 @@ from mendlands.walker import VISITOR
 register(ui)
 game = Game()
 game.quality.watch = lambda dt: None
-WIDE = .0739
+WIDE = .0640
 seen, white, meshes = 0, False, {}
 
 
@@ -268,7 +268,37 @@ def patch():
     return join((shape, (0, 0, 0), 1, straight), *((make(), (x, .16, z), scale, straight) for make, x, z, scale in plants))
 
 
-PAINT = {"garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+def road():
+    """A gravelled road between two white stakes, which goes away."""
+    shape = Shape().box((0, 0, 0), (1.5, .10, 1.5), "olive", tone=1.15)
+    shape.sheet(lambda u, v: ((.36 - .10 * v) * (2 * u - 1) + .22 * math.sin(3 * v) - .1, .062, .74 - 1.48 * v), 8, 16, "gravel", 1.2)
+    for x, z in ((-.52, .45), (.55, .35), (-.30, -.45), (.60, -.5)):
+        shape.box((x, .28, z), (.09, .50, .09), "shirt", tone=1.3)
+        shape.box((x, .44, z), (.095, .09, .095), "can", tone=1.2)
+    return shape
+
+
+def stained():
+    """A piece of ground with its stain of oil and its flag."""
+    shape = Shape().box((0, 0, 0), (1.4, .16, 1.2), "gravel", tone=.95)
+    shape.turned((.05, .078, .05), ((.44, 0), (.42, .02), (.01, .025)), "oil", sides=22, rough=.18)
+    return join((shape, (0, 0, 0), 1, straight), (models_market.flag_bad(), (-.35, .1, -.25), 1.1, straight))
+
+
+def meals():
+    """A pot of soup and its ladle."""
+    shape = Shape()
+    shape.turned((0, 0, 0), ((.30, 0), (.40, .06), (.42, .34), (.45, .36), (.41, .37), (.38, .30)), "steel", sides=32, tone=.95)
+    shape.turned((0, .30, 0), ((.385, 0), (.01, .012)), "carrot", sides=28, tone=1.1)
+    for n in range(8):
+        shape.loft((.22 * math.sin(n * 2.4) * (.5 + n % 2 * .7), .30, .22 * math.cos(n * 2.4) * (.5 + n % 2 * .7)), ((0, .05, .05), (.035, .03, .03)), "cabbage" if n % 2 else "butter", sides=9, tone=1.2)
+    for side in (-1, 1):
+        shape.bar((side * .42, .27, -.09), (side * .55, .27, 0), .022, "soot", 8)
+        shape.bar((side * .55, .27, 0), (side * .42, .27, .09), .022, "soot", 8)
+    return shape.bar((.12, .30, -.05), (.42, .74, -.22), .020, "wood", 9, 1.2)
+
+
+PAINT = {"market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "new_game": lambda: arrow_round("yellow_paint"), "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,
@@ -282,7 +312,7 @@ TREES = "birch", "bush", "pine", "spruce", "oak"
 # where the eye is, from the front: turn and height in degrees
 VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "new_game", "turn_place", "give_up", "build", "take_apart", "knowledge", "improve"), (-14, 10)),
          **dict.fromkeys(("view_behind", "who", *(f"person{n}" for n in range(MOST)), "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)),
-         "pump": (-62, 14), "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
+         "pump": (-62, 14), "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "road": (-14, 38), "soil": (-24, 40), "meals": (-20, 32), "animals": (-42, 16), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
 
 
 def model(ui, name):
@@ -318,7 +348,7 @@ def draw(ui):
         turn, tilt = (math.radians(a) for a in VIEWS.get(name, (-32, 24)))
         away = 1.2 * radius / math.tan(math.radians(9))
         eye = [middle[0] + away * math.sin(turn) * math.cos(tilt), middle[1] + away * math.sin(tilt), middle[2] + away * math.cos(turn) * math.cos(tilt)]
-        ui.scene3d([{"mesh": handle, "color": color, "params": (1, 0, 0, 0)}], eye=eye, target=middle, fov=18, near=.1, far=400, width=WIDE / (1 - n % COLUMNS * (WIDE + .006)), height=90,
+        ui.scene3d([{"mesh": handle, "color": color, "params": (1, 0, 0, 0)}], eye=eye, target=middle, fov=18, near=.1, far=400, width=WIDE / (1 - n % COLUMNS * (WIDE + .006)), height=78,
                    background=background, shader=game.renderer.shader, images=(NOISE, NOISE), vertex=WIND, samples=8)
         if n % COLUMNS < COLUMNS - 1:
             ui.same_line()

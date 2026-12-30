@@ -6,13 +6,17 @@ from .basins import RADIUS
 from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pump, Sort, Sow, Till, Water
 from .drinking import PARCHED
 from .garden import DAYS, Garden
+from .groundwork import Spread, Work
 from .improvements import IMPROVEMENTS, Works
 from .knowledge import KNOWLEDGE
+from .market import Market
 from .meals import HUNGRY
 from .missions import PLAYABLE
 from .places import PLANS, TO_BUILD
 from .planting import Spot
+from .pollution import CLEAN, SPOTS, WORST, inside
 from .rainwater import CAUGHT, RainSheet, Tower
+from .road import PIECES, SOFT, near as on_road
 from .ruins import RUINS
 from .salvage import KEPT
 from .watering import THIRSTY
@@ -20,6 +24,7 @@ from .workshop import Workshop
 
 BASIN = "basin"             # what is in the hand when a hollow is to be dug
 PIPE = "pipe"               # the same when a pipe is to be laid
+ROAD, SOIL = "road", "soil"  # the same to ask for the work on the road or on the soiled terrace
 WATER_WORKS = "rain_sheet", "water_tower"      # shown after the pipes
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
@@ -33,6 +38,10 @@ def doing(tr, town, agent):
         return tr("planting")
     if isinstance(agent.item, Drink):
         return tr("drinking" if agent.state == "work" else "to_drink")
+    if isinstance(agent.item, Spread):
+        return tr("spreading" if agent.item.full else "to_spread")
+    if agent.state == "work" and isinstance(agent.item, Work):
+        return tr("task_" + agent.item.task)
     if isinstance(agent.item, Cook):
         return tr("cooking" if agent.item.full else "to_cook")
     if agent.state == "work" and isinstance(agent.item, Sow):
@@ -61,12 +70,15 @@ def doing(tr, town, agent):
 def draw_town(game, bar, tr):
     """Collecting, planting, building, the workshop, then a portrait for each inhabitant."""
     town = game.world.settlement
+    if game.placing:            # their choices take the room of the rest
+        draw_build(game, bar, tr)
+        return
     if bar.add("collect", tr("collecting" if game.collecting else "collect"), "C", on=game.collecting):
         game.collecting, game.planting, game.placing = not game.collecting, None, None
         game.selected = game.chosen = None
     draw_seeds(game, bar, tr)
     draw_build(game, bar, tr)
-    if game.placing or game.planting:       # their choices take the room of the rest
+    if game.placing or game.planting:       # the same
         return
     draw_windows(game, bar, tr, town)
     if game.chosen and game.chosen[0] == "ruin":
@@ -99,6 +111,8 @@ def draw_windows(game, bar, tr, town):
         orders = sum(len(shop.orders) for shop in yard.workshops)
         if bar.add("craft_shop", tr("craft_shop"), "H", on=kind == "craft_shop", badge=str(orders or "")):
             game.open(None if kind == "craft_shop" else yard.workshops[0])
+    if town.trade.market and bar.ui.key("y"):           # else from the store, or with a click on it
+        game.open(None if kind == "market" else town.trade.market)
     if town.arrivals.shelters and bar.ui.key("j"):      # else with a click on a shelter: the bar has no room left
         game.open(None if kind == "inhabitants" else town.arrivals.shelters[0])
 
@@ -116,10 +130,13 @@ def draw_build(game, bar, tr):
         game.placing = kind
     if game.placing:
         bar.gap()
-        for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS):
+        for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS, ROAD, SOIL):
             cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
             if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
                 game.placing, game.points, game.refused = kind, [], None
+        if ground := {ROAD: game.world.settlement.road, SOIL: game.world.settlement.soil}.get(game.placing):
+            if bar.add("give_up" if ground.ordered else "rake", tr("stop_ground" if ground.ordered else "start_" + game.placing), "X", on=ground.ordered):
+                game.world.settlement.work_on(ground, not ground.ordered)
         if game.placing in PLANS and game.placing != "rain_sheet" and bar.add("turn_place", tr("turn_place"), "X"):
             game.turn = (game.turn + EIGHTH) % math.tau
         bar.gap()
@@ -159,6 +176,14 @@ def growing(tr, town, x, z):
     """The pipe, the water or the plant of a place, in a few words, or nothing."""
     if line := town.pipes.near(x, z):
         return tr("pipe_there", line.long, tr(town.pipes.state(line), 100 * line.done / line.pieces))
+    if on_road(x, z):
+        number = min(range(len(PIECES)), key=lambda n: math.dist(PIECES[n][:2], (x, z)))
+        return tr("road_firmed" if number in town.road.firm else "road_soft" if number in town.road.cleared and number in SOFT else "road_free" if number in town.road.cleared
+                  else "road_waste" if town.road.blocked(number) else "road_stones")
+    if inside(x, z):
+        number = min(range(len(SPOTS)), key=lambda n: math.dist(SPOTS[n], (x, z)))
+        risk = town.soil.risk[number]
+        return tr("soil_unknown") if number not in town.soil.known else tr("soil_risk", risk, tr("soil_bad" if risk > WORST else "soil_poor" if risk > CLEAN else "soil_good"))
     for basin in town.terrain.basins:
         if math.dist((basin.x, basin.z), (x, z)) < RADIUS:
             return tr("basin_holds", basin.volume, basin.most) if basin.dug else tr("basin_rises", 100 * basin.done / basin.effort)
@@ -173,6 +198,8 @@ def growing(tr, town, x, z):
 def describe(tr, town, chosen):
     """What is chosen, in a line."""
     kind, number = chosen
+    if kind == "animal":
+        return tr("animals_there", tr(number), town.animals.number(number), tr("lives_" + number))
     if kind in ("missions", "knowledge"):
         return tr(kind + "_help")
     if kind == "agent":
@@ -220,6 +247,8 @@ def describe_garden(tr, town, garden):
 def describe_place(tr, town, place):
     if place.built and isinstance(place, Garden):
         return describe_garden(tr, town, place)
+    if place.built and isinstance(place, Market):
+        return tr("market_holds", town.trade.credits, amounts(tr, place.held) or tr("nothing"))
     if place.built and isinstance(place, Tower):
         return tr("tower_holds", place.tank.volume, place.tank.holds) + bettered(tr, town, place)
     if place.built and place.kind == "shelter":

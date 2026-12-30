@@ -1,0 +1,34 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 500
+shot {out}/road.png
+key l
+wait 90
+shot {out}/market.png
+key b
+wait 90
+shot {out}/soil.png
+key n
+wait 60
+shot {out}/window.png
+key 5
+wait 900
+channels "{out}/values.txt" old
+shot {out}/wood.png
+key 6
+wait 60
+shot {out}/deer.png
+key 7
+wait 60
+shot {out}/rabbit.png
+key 8
+wait 60
+shot {out}/bird.png
+key 9
+wait 60
+shot {out}/frog.png

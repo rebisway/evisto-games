@@ -34,6 +34,7 @@ class Nature:
         self.seeds = dict(SEEDS)
         self.tiles = {}         # living squares of the meadow, with the number of their last change
         self.changes = 0        # of the meadow
+        self.carried = 0.       # part of the seeds the birds take further, see animals.py
         self.version = 0        # grows when the plants change
         self.green = None, 0., 0.       # version, then m² of meadow and of wood, see missions.py
         self.reached = {}       # what each plant has already done to the ground, by place
@@ -102,6 +103,8 @@ class Nature:
                 continue
             kind = parent.kind if rng.random() < .8 else rng.choice(("bush", "birch"))
             a, away = rng.uniform(0, math.tau), KINDS[parent.kind][1] * parent.size * rng.uniform(.8, 3.5)
+            if self.carried and rng.random() < self.carried:
+                away *= rng.uniform(3, 8)
             x, z = parent.x + away * math.cos(a), parent.z + away * math.sin(a)
             if len(self.plants) >= MOST:
                 return

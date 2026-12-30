@@ -163,6 +163,9 @@ class Yard:
     def urgent(self, tools):
         """What comes before the waste on the ground: feed the sites, build, make, sort. `tools` can be taken: name -> tasks."""
         built = [place for place in self.places if place.built]
+        for shop in self.workshops:
+            if "filter" in shop.orders and (work := self.serve(shop, built)):     # the sites would leave nothing for the water to drink
+                return work
         for site in self.sites:
             for kind in site.missing:
                 if haul := self.source(kind, site, built):
@@ -179,14 +182,15 @@ class Yard:
                     if point := self.beside(basin, (basin.done + basin.under_way) // STINT, DIGGING):
                         return Dig(basin, *point, min(STINT, basin.effort - basin.done - basin.under_way))
         for shop in self.workshops:
-            if shop.ready:
-                return Craft(shop, shop.ready)
-            for kind in shop.wanted:
-                if haul := self.source(kind, shop, built):
-                    return haul
+            if work := self.serve(shop, built):
+                return work
         for area in built:
             if area.kind in ("sorting", "craft_shop") and area.room < CROWDED and (haul := self.empty(area)):
                 return haul
+        if market := next((place for place in built if place.kind == "market"), None):
+            for kind in market.wanted:
+                if haul := self.source(kind, market, built):
+                    return haul
         areas = [place for place in built if place.kind == "sorting"]
         for area in areas:
             if not area.busy and area.free("mixed_waste") >= LOT:
@@ -194,6 +198,12 @@ class Yard:
             if not area.busy and not area.awaited.get("mixed_waste") and (haul := self.source("mixed_waste", area, self.stores)):
                 return haul
         return None
+
+    def serve(self, shop, built):
+        """What the orders of a workshop wait for: the hands or the materials."""
+        if shop.ready:
+            return Craft(shop, shop.ready)
+        return next(filter(None, (self.source(kind, shop, built) for kind in shop.wanted)), None)
 
     def to_tend(self):
         """A bed to harvest or to sow, or None."""
@@ -214,7 +224,7 @@ class Yard:
                     return haul
                 if not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
                     return Sort(area, area.free("mixed_waste"))
-            if area.built and area.kind in ("sorting", "craft_shop", "garden") and (haul := self.empty(area)):
+            if area.built and area.kind in ("sorting", "craft_shop", "garden", "market") and (haul := self.empty(area)):
                 return haul
         return None
 
