@@ -16,7 +16,7 @@ WET = DRY-.45                # surface of the sea before the finale
 # Closing scene of each mission: caption, site, level of its floor, and shots as (end, eyes, focuses, angle) from there.
 CLOSINGS = (
     ("One fire, and a harbour on the horizon", CAMP, DRY, (
-        (4., ((8, 2.4, 9), (6.4, 1.8, 7.5)), ((2, .8, 2), (2, .9, 2)), 56),
+        (4., ((-2.6, 2.4, 6.8), (-1.8, 2., 5.8)), ((4, 1., 3.4), (3.2, 1., 3)), 56),
         (9.5, ((-6, 3.4, -9), (-9, 6., -12)), ((3, 1.2, 3), (20, 2, 14)), 60))),
     ("The light burns, the boat is ready", PORT, DRY, (
         (4., ((14, 3., 26), (10, 2.4, 26)), ((4, 4.6, 20), (4, 5.6, 20)), 58),
@@ -32,16 +32,16 @@ CLOSINGS = (
         (9.5, ((26, 21, -32), (31, 28, -24)), ((-4, 18, 10), (-4, 14, 30)), 62))),
     ("Down there, something answers", YARD, DRY, (
         (4., ((29, 3., 17), (31, 2.2, 15)), ((16, 0, 7), (20, -.5, 7)), 58),
-        (9.5, ((64, -4, 22), (66, -8, 24)), ((57, -5, 9), (66, -10, 9)), 60))),
+        (9.5, ((58, -1.5, 25), (64, -4.5, 27)), ((55, -5, 8), (68, -9.5, 8)), 60))),
     ("The land is still there, under the sea", RIFT, RIFT_BED+1, (
-        (4., ((3.6, 2.2, -9), (2.6, 2., -10)), ((-1, 2, -15), (0, 2.4, -14)), 62),
+        (4., ((4.8, 2.6, -8.6), (4., 2.4, -9.2)), ((-.4, 1.8, -12.6), (0, 2., -12.6)), 62),
         (9.5, ((5, 3.6, -8.4), (-4.6, 3.8, -8.4)), ((0, 2.2, -13), (0, 2.2, -13)), 62))),
     ("Every quay hoists its flag", COLONY, DRY, (
         (4., ((16, 5, 19), (13, 4, 17)), ((-2, 1, 4), (-2, 1.4, 2)), 60),
         (9.5, ((-42, 15, 34), (-30, 19, 42)), ((0, 0, 4), (0, 0, 4)), 60))),
     ("The three wheels turn. The sea is listening", REGULATORS[2], DEPTH+1, (
         (4.5, ((9, 3.4, 15), (6, 3.6, 13)), ((0, 5, 2), (0, 5, 2)), 62),
-        (9.5, ((-.6, 4.4, -7.6), (.4, 3.8, -8.)), ((.6, 1.6, -12.4), (.6, 1.6, -12.4)), 62))),
+        (9.5, ((-4, 3.8, -8.8), (-2.8, 3.4, -9.2)), ((.6, 1.5, -11.8), (.6, 1.7, -11.6)), 62))),
 )
 SALUTE = 4.
 FINALE_CAPTIONS = (
@@ -261,7 +261,7 @@ def closing(session, brush, index, t, puff):
         for step in range(6):
             puff(f"mist{step}", "motes", at(CITY, RIVERBED, step*6-15, 3, 6-step*3), BUBBLE)
     elif index == 3:
-        explorer(brush, CITY, RIVERBED+1, ((-17, 0, 0), (-23, 0, -4)), t, 1.4, wave(t-3)*.4)
+        explorer(brush, CITY, RIVERBED+1, ((-20.5, 0, -1), (-24, 0, -4.5)), t, 1., wave(t-3)*.4)
         for step, (a, c) in enumerate(((-6, 6), (6, 6), (5, 26), (6, -6), (-6, -6), (5, -16), (-5, -16))):
             lit = ease((t-3.6-step*.5)/.4)
             if lit > 0:
@@ -284,10 +284,10 @@ def closing(session, brush, index, t, puff):
             bubbles(brush, place, sea-place[1], 14, 1.4)
         if t > 5:
             for step in range(3):
-                ripple(brush, place, 1+((t-5)*9+step*9) % 27, GLOW, 40)
+                ripple(brush, place, 1+((t-5)*4+step*3) % 9, GLOW, 40)
         explorer(brush, YARD, DRY, ((6, 0, 5), (6, 0, 9)), t, 1.2, wave(t-1.5), 1)
     elif index == 6:
-        explorer(brush, RIFT, RIFT_BED+1, ((3, 0, -10), (2, 0, -11.6)), t, 1., wave(t-6)*.5)
+        explorer(brush, RIFT, RIFT_BED+1, ((-3.4, 0, -9), (-2, 0, -10.8)), t, 1., wave(t-6)*.5)
         hologram(brush, at(RIFT, RIFT_BED+1, .5, 1.5, -12.6), ease((t-1)/3.5))
         puff("map", "motes", at(RIFT, RIFT_BED+1, .5, 1.2, -12.6), GLOW)
     elif index == 7:

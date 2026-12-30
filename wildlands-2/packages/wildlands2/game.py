@@ -12,7 +12,7 @@ from .depths import Depths
 from .finale import DURATION, FinaleMeshes, draw_finale
 from .expedition import Expedition
 from .forge import AncientForge
-from . import footing, glyphs, saves, settings
+from . import footing, glyphs, passages, saves, settings
 from .hints import Help, beam
 from .hotbar import SLOT_KEYS, TOOL_SHADER, Hotbar
 from .hud import draw_help, draw_strip
@@ -100,7 +100,7 @@ def draw_menu(ui):
     clicked = saves.SCREEN.click(pointer)
     ui.label("Wildlands 2",(800,805),"#f3d9a1",2.8)
     ui.sprite(BANNER,(800,660),width=1500)
-    ui.label("Choose a scenario",(800,539),"#9bbab6",1.1)
+    ui.label(tr("Six worlds, one Heart  |  Worlds awake: {0}/6",len(passages.awake(ui,PLOTS,SCENARIO_INFO))),(800,539),"#9bbab6",1.1)
     chosen = None
     for index,(title,scenario) in enumerate(MENU_ENTRIES):
         two = len(MENU_ENTRIES)>4
@@ -131,8 +131,32 @@ def draw_menu(ui):
     return open_scenario(ui,chosen) if chosen and ui.active() else None
 
 
+def cross(ui,session):
+    """Go through a ring of the builders, to another world."""
+    index,onward = session.leaving
+    ui.data[session.save_key] = session.snapshot()
+    if isinstance(session,Expedition):
+        session.release(ui)
+    else:
+        leave_valley(ui,session)
+    session = open_scenario(ui,passages.WORLDS[index][0])
+    passages.arrive(session,onward)
+    return session
+
+
+def leave_valley(ui,session):
+    for owner in (session.mesh,session.flags,session.fabrics,session.finale_meshes,session.hotbar):
+        owner.release(ui)
+
+
 def open_scenario(ui,scenario):
     """Open a scenario, resuming its checkpoint."""
+    session = resume(ui,scenario)
+    session.awake = passages.awake(ui,PLOTS,SCENARIO_INFO)
+    return session
+
+
+def resume(ui,scenario):
     if scenario in (TUTORIAL, FREE):
         return Sandbox(scenario, SCENARIO_INFO, ui.data.get(FREE_SAVE) if scenario == FREE else None)
     if scenario in PLOTS:
@@ -206,6 +230,7 @@ class Session:
         self.previous_y = False
         self.overlook = False
         self.walk_event = False
+        self.leaving = None      # (index of a world, ring) once the player has crossed the portal
         self.closure = None
         self.talking = None
         self.parchment_open = False
@@ -329,6 +354,9 @@ class Session:
                 elif not post.complete(index):
                     row = next(row for row in range(PROJECTS[index][6]) if row not in post.rows[index])
                     return post.build(position,index,row)
+            elif passages.portal(self):
+                self.leaving = 1,1
+                return True
             return False
         had_parchment = carried(self)
         self.world.harvest_action = None
@@ -532,15 +560,13 @@ def draw_localized(ui, session):
         return draw_menu(ui)
     if ui.active() and ui.key("v"):
         save_game(ui,session)
+    if getattr(session,"leaving",None):
+        session = cross(ui,session)
     if isinstance(session, (Sandbox, Expedition)):
         return session.draw(ui)
     if ui.active() and ui.key("m"):
         ui.data[session.save_key] = session.snapshot()
-        session.mesh.release(ui)
-        session.flags.release(ui)
-        session.fabrics.release(ui)
-        session.finale_meshes.release(ui)
-        session.hotbar.release(ui)
+        leave_valley(ui,session)
         return draw_menu(ui)
     world = session.world
     dt = max(0,min(.05,ui.dt()))
@@ -801,7 +827,7 @@ def draw_localized(ui, session):
         status = world.data.get("goal", "Reach the survey point")
     hint_line = ""
     if sanctuary and world.stage==10 and not session.overlook:
-        hint_line = "R  Replay the finale"
+        hint_line = tr("Press E / Y to cross the ring: {0}",OrmaPlot.title) if passages.portal(session) else "R  Replay the finale"
     elif islands and world.cable(session.local_position()) and not session.overlook:
         hint_line = translate("Press E / Y to take the cable")
     elif completed_closure(session) and not session.overlook:

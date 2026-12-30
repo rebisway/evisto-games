@@ -11,7 +11,7 @@ from .sky import DAY, sky_draw
 from .surroundings import surroundings, upload
 from .world import COPPER, FACES, LIT, PLANK, STONE, WATER
 
-DURATION = 60.
+ARRIVAL, DURATION = 60., 70.
 CLOAK, FACE, CLOTH = 16,17,18
 FLYOVER = (
     (VILLAGE,(15,0,17),(-21,32,-21),(17,26,-4)),
@@ -31,7 +31,9 @@ TITLES = {
 CAPTIONS = (
     (8,"The central key"),(33,"The sanctuary awakens"),(45,"The return passage"),
     (51,"The builders have returned"),
-    (DURATION,"You found the way without knowing the destination. Welcome among the builders."),
+    (ARRIVAL,"You found the way without knowing the destination. Welcome among the builders."),
+    (65,"One Heart beat for six worlds. The night it broke, they all fell"),
+    (DURATION,"The ring now leads to the next one: a planet which has lost its air"),
 )
 
 
@@ -71,6 +73,9 @@ def shot(campaign,t):
     if t<45:
         eye = offset(gate,mix((-10,7,-19),(6,4,-14),ease((t-33)/12)))
         return eye,offset(gate,(0,5,0)),gate,None,None,50
+    if t>=ARRIVAL:
+        share = ease((t-ARRIVAL)/(DURATION-ARRIVAL))
+        return offset(gate,mix((3.25,2.4,-9.6),(-4,4.6,-17),share)),offset(gate,mix((0,1.65,-6.8),(0,5.4,0),share)),gate,None,None,48
     eye = offset(gate,mix((6,3.8,-12),(3.25,2.4,-9.6),ease((t-45)/15)))
     return eye,offset(gate,(0,1.65,-6.8)),gate,None,None,48
 

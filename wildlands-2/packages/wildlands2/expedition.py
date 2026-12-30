@@ -7,7 +7,7 @@ from .atlas import Journey
 from .building import LABELS, Build
 from .controls import Controls
 from .dust import Dust
-from . import footing
+from . import footing, passages
 from .fabrics import Fabrics
 from .hoists import Hoists
 from .flags import Flags
@@ -247,6 +247,9 @@ class Expedition:
         self.help = Guide()
         self.show_help = self.overlook = self.journal = self.previous_y = False
         self.scene = None        # (mission, seconds) of a closing scene
+        self.ending = math.inf   # length of the finale, which the scene of the ring follows
+        self.awake = set()       # indices of the finished worlds, see passages.py
+        self.leaving = None      # (index of a world, ring) once the player has crossed a ring
         self.holding, self.gate = 0., None      # gate through which the player came
         self.journey = Journey(self, saved.get("journey"))
 
@@ -338,7 +341,7 @@ class Expedition:
             story.driving, story.message = True, ""
             self.position = self.campaign.settle(story.rover[:3])
             return True
-        return self.plot.touch(self)
+        return passages.use(self) or self.plot.touch(self)
 
     def use_item(self):
         """Right click: place a module, or the lamp in hand."""
@@ -395,6 +398,7 @@ class Expedition:
         if story.over:
             story.extension.draw(story, brush, self.position, False)
         self.plot.extras(brush, self)
+        passages.draw(self, brush)
         draws.extend(self.motion.draws(ui, self))
         self.hoists.close(ui)
         return draws
@@ -461,7 +465,7 @@ class Expedition:
             draw_help(ui, height*.00062, COMMAND_LIST)
         else:
             self.view(ui, dt, height, advice)
-        if draw_strip(ui, self, self.title(), self.status(), self.hint(), active and not self.overlook):
+        if draw_strip(ui, self, self.title(), self.status(), passages.hint(self) or self.hint(), active and not self.overlook):
             self.store(ui)
         if advice:
             ui.text(advice[0], "#f3d9a1")
@@ -626,7 +630,12 @@ class Expedition:
             self.scene = None
             self.climate = self.plot.climate(self.world)
             return
-        length = self.plot.play(ui, self, mission, elapsed)
+        last = mission == len(self.world.missions)-1
+        if last and elapsed >= self.ending:
+            passages.epilogue(ui, self, elapsed-self.ending)
+        else:
+            self.ending = self.plot.play(ui, self, mission, elapsed)
+        length = self.ending+passages.EPILOGUE*last
         elapsed += max(0., min(.25, ui.dt())) if active else 0.
         self.scene = (mission, elapsed) if elapsed < length else None
         if self.scene is None:
