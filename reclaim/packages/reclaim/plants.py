@@ -6,10 +6,13 @@ from random import Random
 from .refuge import POND, REACH, depth
 from .terrain import SUN, smooth
 
-LOOKS = 2                   # models of each kind
+LOOKS = 3                   # models of each kind
 # height of the middle of the crown, its radius, and the radius of the trunk, in metres for a size of 1
 KINDS = {"oak": (6.0, 4.0, .34), "birch": (7.0, 2.5, .17), "pine": (8.2, 2.7, .24), "spruce": (4.6, 2.2, .20), "bush": (.8, 1.25, 0.), "rock": (.3, 1.1, .85)}
-WANTED = 260                # of them around the pond
+TURN = .45                  # the shade inside a crown is made for a tree which is not turned
+WANTED = 380                # of them around the pond
+# what the water reflects of each kind: middle and half height of the crown, its radius, its shape, 1 for a cone
+MIRRORED = {"oak": (5.9, 3.2, 3.9, 0), "birch": (6.8, 4.2, 2.1, 0), "pine": (8.0, 2.8, 2.9, 0), "spruce": (5.3, 5.0, 2.4, 1), "bush": (.75, .75, 1.2, 0)}
 ROCKS = 16                  # the first ones, along the shore
 BUCKET = 8.                 # metres along the side of the squares which know the crowns above them
 
@@ -33,7 +36,7 @@ def grow(terrain, seed):
         x, z = POND[0] + away * math.cos(turn), POND[1] + away * math.sin(turn)
         if all(math.dist((x, z), (other.x, other.z)) > .9 * (size + other.size) for other in found):
             found.append(Plant("rock", rng.randrange(LOOKS), x, z, size, rng.uniform(0, math.tau)))
-    for _ in range(9000):
+    for _ in range(16000):
         if len(found) == WANTED:
             break
         x, z = POND[0] + rng.uniform(-REACH, REACH), POND[1] + rng.uniform(-REACH, REACH)
@@ -50,7 +53,19 @@ def grow(terrain, seed):
         reach = KINDS[kind][1] * size
         if any(math.dist((x, z), (other.x, other.z)) < .55 * (reach + KINDS[other.kind][1] * other.size) for other in found):
             continue
-        found.append(Plant(kind, rng.randrange(LOOKS), x, z, size, rng.uniform(0, math.tau)))
+        found.append(Plant(kind, rng.randrange(LOOKS), x, z, size, rng.uniform(0, math.tau) if kind == "rock" else rng.uniform(-TURN, TURN)))
+    return found
+
+
+def mirrored(terrain, plants):
+    """The plants around the pond as the water sees them, the nearest first: (x, middle, z, radius), (half height, kind, shape, trunk)."""
+    near = sorted((plant for plant in plants if plant.kind in MIRRORED), key=lambda plant: math.dist((plant.x, plant.z), POND) - 3 * plant.size)
+    found = []
+    for plant in near:
+        middle, half, radius, shape = MIRRORED[plant.kind]
+        size = plant.size
+        found.append(((plant.x, terrain.height(plant.x, plant.z) + middle * size, plant.z, radius * size),
+                      (half * size, list(MIRRORED).index(plant.kind), shape, KINDS[plant.kind][2] * size)))
     return found
 
 
@@ -63,7 +78,7 @@ class Canopy:
     """The crowns between the sun and the ground."""
 
     def __init__(self, terrain, plants):
-        self.squares = {}
+        self.squares, self.mirrored = {}, mirrored(terrain, plants)
         for plant in plants:
             if plant.kind == "rock":
                 continue

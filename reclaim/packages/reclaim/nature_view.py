@@ -16,7 +16,7 @@ COVERS = {"grass": models.grass, "purple": models.purple, "pink": models.pink, "
 NEARER = 22., 60., 140.     # metres from the eye where a tree gets simpler, times Level.plants
 CLOSE, FAR = 15., 62.       # metres from the eye of the fine and of the simple clumps, times Level.plants
 TILE = 8.                   # metres along the side of the squares of the meadow
-DENSE = 100                 # clumps tried in each
+DENSE = 150                 # clumps tried in each
 LIGHTS = 4                  # shades of a clump
 WORK = .004                 # seconds given to a frame
 FINE_WATER = .8             # metres of a square of the water
@@ -67,7 +67,7 @@ class NatureView:
             if sees(plant.x, y + high * plant.size, plant.z, 1.7 * max(high, radius) * plant.size):
                 away = math.dist((plant.x, y + high * plant.size, plant.z), eye) / (level.plants * plant.size)
                 if plant.kind in ("bush", "rock"):
-                    away *= 2.2
+                    away *= 1.7
                 fine = sum(away > start for start in NEARER)
                 groups.setdefault((fine, plant.kind, plant.look), array("f")).extend((plant.x, y, plant.z, plant.size, *yaw(plant.turn)))
         found = []

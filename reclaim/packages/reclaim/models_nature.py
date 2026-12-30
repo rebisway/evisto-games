@@ -1,14 +1,18 @@
 """Models of the plants: leaves, blades and petals of a few triangles each.
-uv.x holds the matter and its variation, uv.y how open to the light the place is; see shader_nature.py.
+uv.x holds the matter and its variation, uv.y how open to the light the place is; for the leaves of the trees, the part of
+the sky, in fifteenths, then the part of the sun after the point. See shader_nature.py.
 The makers are generators, for the work to be shared between frames: they yield None, then the vertices and the indices."""
 from array import array
 import math
 from random import Random
 
-(OAK, BIRCH, PINE, BUSH, GRASS, REED, PURPLE, WHITE, YELLOW, PINK, BARK, WHITE_BARK, RED_BARK, PAD, HEAD, STONE) = range(16)
-PAUSE = 60                  # leaves made between two yields
+from .terrain import SUN
+
+(OAK, BIRCH, PINE, BUSH, GRASS, REED, PURPLE, WHITE, YELLOW, PINK, BARK, WHITE_BARK, RED_BARK, PAD, HEAD, STONE, STRAW) = range(17)
+PAUSE = 64                  # leaves made between two yields
 # for each fineness, from the nearest: leaves of a tree, against the 1st, and their size
-LEAVES = (1., 1.), (.33, 1.68), (.10, 2.9), (.028, 5.0)
+LEAVES = (1., 1.), (.21, 2.05), (.085, 3.05), (.016, 6.4)
+TWIG = 8, 4, 2, 1            # leaves of a twig
 
 
 def unit(v):
@@ -36,12 +40,12 @@ class Foliage:
         self.vertices, self.indices = array("f"), array("I")
 
     def point(self, at, normal, matter, vary, light):
-        self.vertices.extend((*at, *normal, matter + min(.98, max(.01, vary)), min(1., max(0., light))))
+        self.vertices.extend((*at, *normal, matter + min(.98, max(.01, vary)), min(15.98, max(0., light))))
         return len(self.vertices) // 8 - 1
 
-    def leaf(self, at, along, wide, normal, matter, vary, light, fold=.0):
+    def leaf(self, at, along, wide, normal, matter, vary, light, fold=.0, base=.85):
         """Four corners: base, sides and tip."""
-        a = self.point(plus(at, along, -1), normal, matter, vary, light * .85)
+        a = self.point(plus(at, along, -1), normal, matter, vary, light * base)
         b = self.point(plus(plus(at, wide), normal, fold), normal, matter, vary, light)
         c = self.point(plus(at, along), normal, matter, vary, light)
         d = self.point(plus(plus(at, wide, -1), normal, fold), normal, matter, vary, light)
@@ -77,7 +81,7 @@ class Foliage:
             for k in range(sides + 1):
                 c, s = math.cos(math.tau * k / sides), math.sin(math.tau * k / sides)
                 out = tuple(c * p + s * q for p, q in zip(u, v))
-                row.append(self.point(plus(at, out, radius), out, matter, k / sides, .72))
+                row.append(self.point(plus(at, out, radius), out, matter, k / sides, .62))
             rows.append(row)
         for a, b in zip(rows, rows[1:]):
             for k in range(sides):
@@ -87,37 +91,63 @@ class Foliage:
         return self.vertices, self.indices
 
 
-def leafy(made, rng, puffs, count, size, matter, fine, thin=.55, droop=0., low=.05):
-    """Leaves around the ends of the branches. The normals follow the whole crown, for a soft light."""
+def through(puffs, dense, at, way):
+    """Part of the light coming from `way` which gets to a place inside the crown."""
+    ax, ay, az = at
+    wx, wy, wz = way
+    crossed = 0.
+    for x, y, z, radius in puffs:
+        x, y, z = x - ax, y - ay, z - az
+        along = x * wx + y * wy + z * wz
+        left = radius * radius - (x * x + y * y + z * z - along * along)
+        if left > 0:
+            half = math.sqrt(left)
+            if along + half > 0:
+                crossed += along + half - max(0., along - half)
+    return math.exp(-dense * crossed)
+
+
+def leafy(made, rng, puffs, count, size, matter, fine, thin=.55, droop=0., needles=False):
+    """Twigs of a few leaves around the ends of the branches, each with its own part of the sun and of the sky.
+    The shade is worked out for a tree which is not turned, see plants.grow."""
     share, bigger = LEAVES[fine]
-    count, size = max(12, int(count * share)), size * bigger
+    each = TWIG[fine]
+    twigs, size = max(12, int(count * share / each)), size * bigger
     whole = sum(r * r for *_, r in puffs)
     middle = tuple(sum(p[k] * p[3] ** 2 for p in puffs) / whole for k in range(3))
     far = max(math.dist(p[:3], middle) + p[3] for p in puffs)
-    bottom = min(p[1] - p[3] for p in puffs)
-    top = max(p[1] + p[3] for p in puffs)
     chances = [r * r for *_, r in puffs]
-    for n in range(count):
-        if n % PAUSE == PAUSE - 1:
+    dense, span = 2. / far, size * (.35 if needles else .60) * each
+    for n in range(twigs):
+        if n % (PAUSE // each) == 0:
             yield None
         for _ in range(4):
             x, y, z, radius = rng.choices(puffs, chances)[0]
             out = anywhere(rng)
             if out[1] < -.35 and rng.random() < .6:
                 continue
-            reach = radius * rng.uniform(.62, 1.08)
+            reach = radius * rng.uniform(.55, 1.12)
             at = x + out[0] * reach, y + .82 * out[1] * reach, z + out[2] * reach
-            if not any(math.dist(at, p[:3]) < .55 * p[3] for p in puffs):
+            if not any(math.dist(at, p[:3]) < .50 * p[3] for p in puffs):
                 break
         from_middle = tuple((a - b) / far for a, b in zip(at, middle))
-        loose = anywhere(rng)       # each leaf has its own light
-        normal = unit(tuple(.62 * a + .75 * b + .42 * c + d for a, b, c, d in zip(out, from_middle, loose, (0., .25, 0.))))
-        along = unit(plus(plus(anywhere(rng), normal, -.35), (0., -1., 0.), droop))
-        wide = unit(cross(along, normal))
-        grown = size * rng.uniform(.7, 1.3)
-        light = low + .38 * math.sqrt(sum(v * v for v in from_middle)) + .38 * (out[1] + 1) / 2 + .26 * (at[1] - bottom) / (top - bottom)
-        made.leaf(at, tuple(grown * v for v in along), tuple(thin * grown * v for v in wide), normal, matter,
-                  .5 + .28 * out[1] + rng.uniform(-.25, .25), light * rng.uniform(.75, 1.15), .12 * grown)
+        crown = unit((.7 * out[0] + .7 * from_middle[0], .7 * out[1] + .7 * from_middle[1] + .25, .7 * out[2] + .7 * from_middle[2]))
+        sky, sun = through(puffs, .8 * dense, at, (0., 1., 0.)), through(puffs, dense, at, SUN)
+        light = int(15 * min(.999, .12 + .88 * sky)) + min(.98, max(.01, sun))
+        loose = anywhere(rng)
+        stem = unit((out[0] + .7 * loose[0], out[1] + .7 * loose[1] - droop, out[2] + .7 * loose[2]))
+        u = unit(cross(stem, (.1, 1., .2)))
+        v, tone = cross(stem, u), .5 + rng.uniform(-.28, .28)
+        for k in range(each):
+            a = 2.4 * k + n
+            c, s, up = math.cos(a), math.sin(a), span * (k / each - .5)
+            along = unit((.65 * stem[0] + c * u[0] + s * v[0], .65 * stem[1] + c * u[1] + s * v[1] - .5 * droop, .65 * stem[2] + c * u[2] + s * v[2]))
+            grown = size * rng.uniform(.7, 1.25)
+            tilt = anywhere(rng)
+            face = unit((crown[0] + .8 * tilt[0], crown[1] + .8 * tilt[1], crown[2] + .8 * tilt[2]))
+            wide = unit(cross(along, face))
+            made.leaf((at[0] + up * stem[0] + .8 * grown * along[0], at[1] + up * stem[1] + .8 * grown * along[1], at[2] + up * stem[2] + .8 * grown * along[2]),
+                      tuple(grown * w for w in along), tuple(thin * grown * w for w in wide), face, matter, tone + rng.uniform(-.18, .18), light, .15 * grown, 1.)
 
 
 def oak(look, fine):
@@ -146,7 +176,7 @@ def oak(look, fine):
         if fine < 2:
             root = min(mains, key=lambda main: math.dist(main, end))
             made.branch((root, tuple((p + q) / 2 + rng.uniform(-.1, .1) for p, q in zip(root, end)), end), (.07, .045, .015), BARK, max(3, sides - 4))
-    yield from leafy(made, rng, puffs, 17000, .135, OAK, fine)
+    yield from leafy(made, rng, puffs, 46000, .080, OAK, fine)
     yield made.done()
 
 
@@ -166,7 +196,7 @@ def birch(look, fine):
         puffs.append((*end, size))
         puffs.append((end[0] * 1.08, end[1] - .62, end[2] * 1.08, .8 * size))      # the ends hang
     puffs.append((lean * 10.4, 10.3, 0., .5))
-    yield from leafy(made, rng, puffs, 13000, .088, BIRCH, fine, droop=.9)
+    yield from leafy(made, rng, puffs, 34000, .054, BIRCH, fine, thin=.62, droop=.7)
     yield made.done()
 
 
@@ -184,7 +214,7 @@ def pine(look, fine):
             made.branch((root, tuple((p + q) / 2 for p, q in zip(root, end)), end), (.065, .045, .02), RED_BARK, 5)
         puffs.append((*end, rng.uniform(.8, 1.1)))
         puffs.append(((root[0] + end[0]) / 2, h + .3 * out, (root[2] + end[2]) / 2, rng.uniform(.6, .8)))
-    yield from leafy(made, rng, puffs, 13000, .16, PINE, fine, thin=(.15, .22, .40, .55)[fine], droop=-.5)
+    yield from leafy(made, rng, puffs, 40000, .105, PINE, fine, thin=(.10, .20, .40, .55)[fine], droop=-.4, needles=True)
     yield made.done()
 
 
@@ -194,7 +224,7 @@ def spruce(look, fine):
     tall = 10.
     made.branch(((0., -.3, 0.), (0., 4., 0.), (0., tall, 0.)), (.22, .15, .015), BARK, (8, 6, 4, 3)[fine])
     share, bigger = LEAVES[fine]
-    levels = (38, 24, 15, 9)[fine]
+    levels = (46, 36, 15, 9)[fine]
     for n in range(levels):
         t = n / (levels - 1)
         h, reach = .9 + (tall - .95) * t, 2.35 * (1 - t) ** .85 + .12
@@ -202,17 +232,17 @@ def spruce(look, fine):
         for k in range(arms):
             a = math.tau * k / arms + n * 1.3 + rng.uniform(-.2, .2)
             out, long = (math.cos(a), 0., math.sin(a)), reach * rng.uniform(.82, 1.1)
-            pieces = max(1, round((5, 3, 2, 1)[fine] * (.4 + long / 2.4)))
+            pieces = max(1, round((8, 6, 2, 1)[fine] * (.4 + long / 2.4)))
             for m in range(pieces):
                 s = (m + .7) / pieces
                 at = out[0] * long * s, h - .34 * long * s * s + .08 * long * s, out[2] * long * s
-                size = long / pieces * .78
-                for side in (-.55, .55) if fine < 2 else (0.,):
+                size = long / pieces * (1.15 if fine < 2 else .78)
+                for side in ((-1.1, -.5, .5, 1.1), (-.9, -.3, .3, .9), (0.,), (0.,))[fine]:
                     along = unit((out[0] - side * out[2], -.36, out[2] + side * out[0]))
                     wide = unit(cross(along, (0., 1., 0.)))
                     normal = unit((out[0] * .75, .62, out[2] * .75))
-                    made.leaf(at, tuple(size * v for v in along), tuple(size * (.30, .40, .66, .80)[fine] * v for v in wide), normal, PINE,
-                              .18 + .4 * s + rng.uniform(-.15, .15), .08 + .72 * s + .20 * t, -.10 * size)
+                    made.leaf(at, tuple(size * v for v in along), tuple(size * (.13, .12, .66, .80)[fine] * v for v in wide), normal, PINE,
+                              .18 + .4 * s + rng.uniform(-.15, .15), int(15 * min(.999, .10 + .65 * s + .25 * t)) + min(.98, .04 + .94 * s ** 1.6), -.10 * size, 1.)
         yield None
     yield made.done()
 
@@ -225,7 +255,7 @@ def bush(look, fine):
         if fine < 2:
             made.branch(((0., -.1, 0.), end), (.025, .01), BARK, 3)
         puffs.append((*end, rng.uniform(.38, .55)))
-    yield from leafy(made, rng, puffs, 3600, .072, BUSH, fine)
+    yield from leafy(made, rng, puffs, 9000, .044, BUSH, fine)
     yield made.done()
 
 
@@ -275,10 +305,21 @@ def around(rng):
 
 def grass(fine, matter=GRASS, tall=(.22, .55), half=.62):
     made, rng = Foliage(), Random(83)
-    for _ in range((62, 18)[fine]):
+    for _ in range((84, 22)[fine]):
         x, z = spread(rng, half)
-        high = rng.uniform(*tall)
-        made.blade((x, -.04, z), around(rng), high, high * rng.uniform(.25, .75), (.011, .034)[fine], (3, 1)[fine], matter, rng.random())
+        high = tall[0] + (tall[1] - tall[0]) * rng.random() ** 1.5
+        made.blade((x, -.04, z), around(rng), high, high * rng.uniform(.25, .85), rng.uniform(.006, .011) if not fine else .034, (3, 1)[fine],
+                   matter if rng.random() < .90 else STRAW, rng.random(), .06)
+    for _ in range((80, 0)[fine]):          # short grass, which hides the ground
+        x, z = spread(rng, half)
+        made.blade((x, -.03, z), around(rng), rng.uniform(.06, .17), .09, .013, 1, matter, .7 * rng.random(), .05)
+    for _ in range((6, 2)[fine]):           # dry stalks with their seeds
+        x, z = spread(rng, half)
+        high, way = rng.uniform(.5, .85), around(rng)
+        made.blade((x, -.04, z), way, high, .12, .004 if not fine else .010, 2, STRAW, .4, .2)
+        for k in range((7, 1)[fine]):
+            at = x + .12 * way[0] + rng.uniform(-.012, .012), high - .05 - .022 * k, z + .12 * way[2] + rng.uniform(-.012, .012)
+            made.leaf(at, (.012 * way[0], .016 if not fine else .09, .012 * way[2]), (-.005 * way[2], 0., .005 * way[0]), unit((way[0], 1., way[2])), STRAW, rng.random(), .95)
     yield made.done()
 
 

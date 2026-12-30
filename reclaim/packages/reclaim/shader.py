@@ -14,7 +14,8 @@ const int OCTAVES = %d;
 const bool CLOSE = %s;
 const int PAINT_COUNT = %d;
 const vec4 PAINTS[PAINT_COUNT] = vec4[PAINT_COUNT](%s);
-const vec3 SKY = vec3(0.725, 0.780, 0.800);
+const vec3 SKY = vec3(0.700, 0.775, 0.830);
+const vec3 SUNLIGHT = vec3(1.56, 1.34, 1.02), SKYLIGHT = vec3(0.27, 0.34, 0.45);
 float hash(vec2 p)
 {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -89,19 +90,20 @@ float faces(vec2 along_x, vec2 along_z, float side, float size)
 }
 vec3 lit(vec3 color, vec3 n, float sun, float sky)
 {
-    vec3 light = vec3(1.36, 1.24, 1.05) * max(dot(n, SUN), 0.0) * sun
-               + vec3(0.34, 0.39, 0.46) * sky * sky * (0.62 + 0.38 * n.y) + vec3(0.11, 0.095, 0.075) * (1.0 - sky);
+    vec3 light = SUNLIGHT * max(dot(n, SUN), 0.0) * sun
+               + SKYLIGHT * sky * sky * (0.62 + 0.38 * n.y) + vec3(0.11, 0.095, 0.075) * (1.0 - sky);
     return color * color * light * 1.5;
 }
 vec4 screen(vec3 color)
 {
     // soft shoulder for the highlights, then back to the screen
     color = color * (1.0 + color * 0.12) / (1.0 + color * 0.55);
-    return vec4(sqrt(clamp(color * 1.25, 0.0, 1.0)), 1.0);
+    color = sqrt(clamp(color * 1.25, 0.0, 1.0));
+    return vec4(mix(color, color * color * (3.0 - 2.0 * color), 0.30) * 0.90 + 0.10 * dot(color, vec3(0.3, 0.6, 0.1)), 1.0);       // deeper shadows, as on a photo
 }
 vec4 hazy(vec4 color, float deep)
 {
-    return vec4(mix(color.rgb, SKY, 0.97 * (1.0 - exp(-max(deep - 120.0, 0.0) / 1500.0))), 1.0);
+    return vec4(mix(color.rgb, SKY, 0.97 * (1.0 - exp(-max(deep - 50.0, 0.0) / 1300.0))), 1.0);
 }
 // Normal of a surface raised by `bump` metres, from the difference between neighbouring pixels
 vec3 bumped(vec3 position, vec3 n, float bump, float strength)
@@ -186,8 +188,9 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     {
         // the sky, seen from the middle of its dome: haze at the horizon, thin clouds
         vec3 way = normalize(position);
-        vec3 blue = heaven(way, length(fwidth(way.xz / (max(way.y, 0.0) + 0.12) * 1.6)));
-        return vec4(blue + 0.10 * pow(max(dot(way, SUN), 0.0), 12.0), 1.0);
+        vec3 blue = heaven(way, length(fwidth(way.xz / (max(way.y, 0.0) + 0.12))));
+        float near = max(dot(way, SUN), 0.0);
+        return vec4(blue + vec3(1.0, 0.90, 0.70) * (0.12 * pow(near, 8.0) + 0.35 * pow(near, 180.0)), 1.0);
     }
     if (kind > 0.6 && kind < 0.7)
         return plant(position, n, uv, deep);
@@ -260,7 +263,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     grass = mix(grass, dust * 0.94, 0.75 * smoothstep(0.60, 0.72, mottled));
     // living meadow, then the mud of the shore
     float lush = smoothstep(0.15, 0.60, alive + 0.5 * (fine - 0.5));
-    vec3 meadow = mix(vec3(0.25, 0.33, 0.14), vec3(0.47, 0.52, 0.25), smoothstep(0.2, 0.8, 0.4 * grit + 0.3 * fine + 0.3 * broad));
+    vec3 meadow = mix(vec3(0.24, 0.31, 0.14), vec3(0.45, 0.49, 0.25), smoothstep(0.2, 0.8, 0.4 * grit + 0.3 * fine + 0.3 * broad));
     meadow *= mix(0.66, 1.0, smoothstep(0.010, 0.05, pixel));       // the blades are drawn near the eye
     grass = mix(grass, meadow, lush);
     dust *= mix(vec3(1.0), strata, 0.55);
@@ -279,8 +282,8 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float beyond = length(max(max(-place, place - SIZE), 0.0));
     if (beyond > 30.0)
     {
-        float woods = smoothstep(30.0, 260.0, beyond) * smoothstep(0.44, 0.58, layers(place * 0.006 + 2.0, pixel * 0.006) + 0.35 * (layers(place * 0.05, pixel * 0.05) - 0.5));
-        grass = mix(grass, vec3(0.25, 0.31, 0.21) * (0.8 + 0.4 * fine), woods);
+        float woods = smoothstep(30.0, 260.0, beyond) * smoothstep(0.40, 0.52, layers(place * 0.006 + 2.0, pixel * 0.006) + 0.35 * (layers(place * 0.05, pixel * 0.05) - 0.5));
+        grass = mix(grass, vec3(0.24, 0.31, 0.21) * (0.55 + 0.9 * layers(place * 0.13, pixel * 0.13)), woods);
     }
     ground = mix(ground, grass, top);
     ground = mix(ground, mix(vec3(0.50, 0.47, 0.43), vec3(0.78, 0.76, 0.71), stones.y), smoothstep(0.0, 0.35, stones.x));

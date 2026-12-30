@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from reclaim.camp import HOME
 from reclaim.model import World
-from reclaim.models_nature import STONE
+from reclaim.models_nature import STRAW
 from reclaim.nature_view import COVERS, TILE, TREES, clumps, surface
 from reclaim.plants import KINDS, ROCKS, trunks
 from reclaim.refuge import FLOODED, LEVEL, POND, WIDE, depth
@@ -64,7 +64,7 @@ class NatureTest(unittest.TestCase):
                 for n in range(0, len(vertices), 8):
                     *_, nx, ny, nz, matter, light = vertices[n:n + 8]
                     self.assertAlmostEqual(1, math.hypot(nx, ny, nz), delta=.01)
-                    self.assertTrue(0 <= matter < STONE + 1 and 0 <= light <= 1)
+                    self.assertTrue(0 <= matter < STRAW + 1 and 0 <= light < 16)
 
     def test_covers_and_water(self):
         i, j = int(POND[0] // TILE), int(POND[1] // TILE)

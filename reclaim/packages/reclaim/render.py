@@ -161,7 +161,7 @@ class Renderer:
         in cells. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9, LEVEL)) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9, LEVEL, terrain.canopy.mirrored[:44 if level.close else 16])) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()))
         eye = camera.eye
         self.update_ground(ui, terrain, level, eye)

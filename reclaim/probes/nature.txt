@@ -9,30 +9,30 @@ wait 900
 channels "{out}/values.txt" hill
 shot {out}/hill.png
 key b
-wait 420
+wait 1500
 channels "{out}/values.txt" shore
 shot {out}/shore.png
 key b
-wait 420
+wait 1500
 channels "{out}/values.txt" water
 shot {out}/water.png
 key b
-wait 420
+wait 1500
 channels "{out}/values.txt" flowers
 shot {out}/flowers.png
 key b
-wait 420
+wait 1500
 channels "{out}/values.txt" grove
 shot {out}/grove.png
 key b
-wait 420
+wait 1500
 channels "{out}/values.txt" camp
 shot {out}/camp.png
 key b
-wait 420
+wait 1500
 channels "{out}/values.txt" west
 shot {out}/west.png
 key b
-wait 420
+wait 1500
 channels "{out}/values.txt" above
 shot {out}/above.png
