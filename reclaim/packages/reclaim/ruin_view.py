@@ -14,6 +14,7 @@ REACH = 36.         # metres around the middle of a ruin which hold all of it an
 HIGH = {"bucket_wheel": 20.}     # metres, for those above the 11 m of the others
 LIFT = .06          # metres of a shadow above the ground
 SINK = .2           # metres a ruin may go down so that none of its feet hangs in the air
+STAGES = 6          # looks of a ruin while it is taken apart
 STEP = .8           # metres between the points of a shadow
 MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant) for name in SOLID if hasattr(module, name)}
 # parts which make the shadows: two points (x, height, z) and a half width
@@ -29,30 +30,42 @@ CASTERS = {"crusher": (((0, 0, 0), (0, 7, 0), 3.),), "conveyor": (((0, 1, -13), 
 
 class RuinView:
     def __init__(self):
-        self.shown = None       # the ground and the brush the shadows were made for
-        self.draws, self.patches = [], {}
+        self.shown = {}         # for each ruin: the ground, the brush and the stage it was made for
+        self.draws, self.patches = {}, {}
 
     def forget(self):
-        self.shown = None
+        self.shown.clear()
 
-    def visible(self, things, ui, terrain, camera, sees):
+    def visible(self, things, ui, town, camera, sees):
         """[(element of scene3d, what its copy is)] of the ruins which may be in the picture."""
-        state = terrain.version, things.brush
-        if self.shown != state:
-            self.shown = state
-            self.draws = [self.make(things, ui, terrain, number, ruin) for number, ruin in enumerate(RUINS)]
-        found = []
-        for (middle, (body, *shadow)), ruin in zip(self.draws, RUINS):
+        found, terrain = [], town.terrain
+        for number, (ruin, kg, whole) in enumerate(zip(RUINS, town.holding, town.whole)):
+            stage = math.ceil(STAGES * kg / whole) if whole else STAGES
+            if not stage:
+                continue
+            state = terrain.version, things.brush, stage
+            if self.shown.get(number) != state:
+                self.shown[number] = state
+                self.draws[number] = self.make(things, ui, terrain, number, ruin, stage / STAGES)
+                self.clean(things, ui, town)
+            middle, (body, *shadow) = self.draws[number]
+            name = ruin.kind if stage == STAGES else f"{ruin.kind}@{stage}"
             if sees(*middle, REACH) and not camera.hidden(terrain, middle[0], middle[1] + HIGH.get(ruin.kind, 11.), middle[2], REACH):
-                mesh = things.far_mesh(ui, ruin.kind, MAKERS[ruin.kind], math.dist(middle, camera.eye) / ruin.scale)
+                mesh = things.far_mesh(ui, name, MAKERS[ruin.kind], math.dist(middle, camera.eye) / ruin.scale, stage / STAGES)
                 found += ({**body[0], "mesh": mesh}, body[1]), *shadow
         return found
 
-    def make(self, things, ui, terrain, number, ruin):
+    def clean(self, things, ui, town):
+        """Forget the meshes of the stages which are over."""
+        used = {f"{ruin.kind}@{math.ceil(STAGES * kg / whole)}" for ruin, kg, whole in zip(RUINS, town.holding, town.whole) if whole}
+        for name in [name for name in things.meshes if "@" in name and name.split(" ")[0] not in used]:
+            ui.mesh_release(things.meshes.pop(name))
+
+    def make(self, things, ui, terrain, number, ruin, share):
         height = terrain.height(ruin.x, ruin.z)
         lowest = min(terrain.height(*ruin.place(x, z)) for x, z, _ in SOLID[ruin.kind])
         middle = ruin.x, max(lowest, height - SINK) - .04, ruin.z
-        vertices = ground_shadow(terrain, ruin)
+        vertices = ground_shadow(terrain, ruin, share)
         count = len(vertices) // 8
         x, z = sum(vertices[::8]) / count, sum(vertices[2::8]) / count
         if number in self.patches:
@@ -64,14 +77,15 @@ class RuinView:
                         ({"mesh": self.patches[number], "color": ground_color(terrain, x, z, things.brush), "params": SHADOW, "pick": False}, None))
 
 
-def ground_shadow(terrain, ruin):
-    """Piece of ground under the shadows of all the parts, in metres of the map. They make a single mesh: one drawn over
+def ground_shadow(terrain, ruin, share=1.):
+    """Piece of ground under the shadows of all the parts, in metres of the map, `share` being what is left of their height. They make a single mesh: one drawn over
     another would hide it. The first uv is 0 where the shadow is full, 1 at its edge."""
     parts = []
     for *ends, wide in CASTERS[ruin.kind]:
         flat = []
         for x, y, z in ends:
             x, z = ruin.place(x, z)
+            y *= share
             flat += x - SUN[0] / SUN[1] * y * ruin.scale, z - SUN[2] / SUN[1] * y * ruin.scale
         parts.append((*flat, wide * ruin.scale))
 

@@ -4,11 +4,12 @@ from .clock import SPEEDS
 from .debris import KINDS, Item
 from .model import World
 from .navigation import Route
+from .ruins import RUINS
 
 FORMAT = 1                  # grows when an older game cannot be read as it is any more
 CLOCK = "tick", "pending_ticks", "speed", "paused"
 CAMERA = "x", "y", "z", "yaw", "pitch", "distance", "wanted"
-ITEM = "kind", "look", "x", "z", "turn", "kg", "marked", "gone"
+ITEM = "kind", "look", "x", "z", "turn", "kg", "marked", "gone", "ruin"
 AGENT = "x", "z", "heading", "state", "along", "before", "goal", "tool", "ready", "done", "load"
 STATES = "rest", "home", "fetch", "walk", "work", "deliver", "stuck"
 
@@ -52,9 +53,16 @@ def restore(world, saved):
     if saved["relief"]:
         town.paths.update()
     town.minutes = clock.minutes
-    town.items = [Item(n, **dict(zip(ITEM, item, strict=True))) for n, item in enumerate(saved["items"])]
-    if any(item.kind not in KINDS or not 0 <= item.look < KINDS[item.kind][3] for item in town.items):
+    whole = [item for item in town.items if item.ruin is not None]
+    town.items = [Item(n, **dict(zip(ITEM, item))) for n, item in enumerate(saved["items"])]
+    if all(len(item) < len(ITEM) for item in saved["items"]):       # from before the ruins could be taken apart
+        for item in whole:
+            item.id = len(town.items)
+            town.items.append(item)
+    if any(item.kind not in KINDS or not 0 <= item.look < KINDS[item.kind][3] or item.ruin not in (None, *range(len(RUINS))) for item in town.items):
         raise ValueError("Unknown waste")
+    if town.count_ruins():
+        town.open_ground()
     town.depot.held = dict(saved["depot"])
     for agent, kept in zip(town.agents, saved["agents"], strict=True):
         for name in AGENT:
@@ -72,7 +80,7 @@ def restore(world, saved):
         if kept["item"] is not None:
             agent.item = town.items[kept["item"]]
             agent.item.agent = agent.id
-            coming += agent.item.kg
+            coming += agent.item.kg if agent.item.loose else 0
         town.depot.expect(coming)
     town.free_waste()
     town.reason = town.why()

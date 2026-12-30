@@ -129,6 +129,7 @@ def drums():
         for n in range(count):
             z = -long / 2 + 1.15 * n
             ring = [place((r * math.sin(a), r * math.cos(a), z + dz)) for a in (math.tau * k / 28 for k in range(28)) for r, dz in ((2.1, -.16), (2.1, .16), (1.82, .16), (1.82, -.16))]
+            shape.parts.append(len(shape.vertices))
             for k in range(28):
                 m = (k + 1) % 28
                 for e in range(4):

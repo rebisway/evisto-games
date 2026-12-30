@@ -8,7 +8,7 @@ from .light import corner_light
 from .people import draw_person
 from .ruin_view import RuinView
 from .shadows import SHADOW, ground_color, lean, patch, shadow_place
-from .shapes import THING, ring, simpler
+from .shapes import THING, lowest, ring, simpler
 from .turns import product, yaw
 
 LIGHTS = 4
@@ -66,8 +66,9 @@ class Things:
             self.meshes[name] = ui.mesh_upload(made if isinstance(made, array) else made.vertices)
         return self.meshes[name]
 
-    def far_mesh(self, ui, name, make, away):
-        """Mesh of a model as fine as its distance asks. One simpler model at most is made in a frame."""
+    def far_mesh(self, ui, name, make, away, share=1.):
+        """Mesh of a model as fine as its distance asks, or of the lowest `share` of its parts.
+        One simpler model at most is made in a frame."""
         size = finest(away)
         key = f"{name} {size}" if size else name
         if key not in self.meshes:
@@ -75,7 +76,7 @@ class Things:
                 return self.meshes[name]
             self.busy = True
             # a model made of small parts only keeps those it can
-            self.meshes[key] = ui.mesh_upload(simpler(make, size).vertices or simpler(make, size / 2).vertices)
+            self.meshes[key] = ui.mesh_upload(lowest(simpler(make, size), share) or lowest(simpler(make, size / 2), share))
         return self.meshes[key]
 
     def draws(self, ui, world, camera, chosen, dt, brush=0):
@@ -88,7 +89,7 @@ class Things:
         for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
-        found += self.ruins.visible(self, ui, terrain, camera, sees)
+        found += self.ruins.visible(self, ui, town, camera, sees)
         part = min(1., world.clock.pending_ticks)
         for agent in town.agents:
             x, z, heading = agent.place(part)
@@ -158,7 +159,7 @@ class Things:
             self.seen = state
             groups, casters = {}, []
             for item in town.items:
-                if not item.gone:
+                if item.loose:
                     make = WASTE[item.kind][item.look]
                     place, shade = self.lay(terrain, item)
                     places, numbers = groups.setdefault((make, shade, item.marked), (array("f"), []))

@@ -54,6 +54,7 @@ class Shape:
 
     def __init__(self):
         self.vertices = array("f")
+        self.parts = []         # where each solid or sheet begins in the vertices
 
     def add(self, point, normal, paint, tone, s, t):
         self.vertices.extend((*point, *normal, NUMBERS[paint] + .02 + .96 * s, tone + .02 + .96 * t))
@@ -73,6 +74,7 @@ class Shape:
         if sorted(size)[1] < self.finest:
             return self
         place = turned(at, turn)
+        self.parts.append(len(self.vertices))
         x, y, z = (v / 2 for v in size)
         low = [place(p) for p in ((-x, -y, -z), (x, -y, -z), (x, -y, z), (-x, -y, z))]
         x, z = x * narrow, z * narrow
@@ -93,6 +95,7 @@ class Shape:
             if widest < self.finest:
                 return self
             sides = min(sides, max(5, round(math.pi * widest / (3 * self.finest))))
+        self.parts.append(len(self.vertices))
         place, rng = turned(at, turn), Random(seed)
         count, points = len(rings), []
         for n, ring in enumerate(rings):
@@ -155,6 +158,7 @@ class Shape:
             columns = self.fewer(columns, [surface(i / columns, .5) for i in range(columns + 1)])
             rows = self.fewer(rows, [surface(.5, j / rows) for j in range(rows + 1)])
         grid = [[surface(i / columns, j / rows) for i in range(columns + 1)] for j in range(rows + 1)]
+        self.parts.append(len(self.vertices))
         normals = [[across(between(grid[max(0, j - 1)][i], grid[min(rows, j + 1)][i]),
                            between(grid[j][max(0, i - 1)], grid[j][min(columns, i + 1)])) for i in range(columns + 1)] for j in range(rows + 1)]
         for side in (0, 1):
@@ -185,6 +189,23 @@ def simpler(make, finest, *values):
         return make(*values)
     finally:
         Shape.finest = 0.
+
+
+SMALL = .6          # metres: size of the parts which go first when a model is taken apart
+
+
+def lowest(shape, share):
+    """The vertices of what is left of a model when it is taken apart from its top: a share of its parts, without the small ones."""
+    if share >= 1:
+        return shape.vertices
+    marks = sorted({0, *shape.parts, len(shape.vertices)})
+    parts = [shape.vertices[a:b] for a, b in zip(marks, marks[1:])]
+    parts = [part for part in parts if max(max(part[k::8]) - min(part[k::8]) for k in range(3)) > SMALL] or parts
+    order = sorted(range(len(parts)), key=lambda n: sum(parts[n][1::8]) / (len(parts[n]) // 8))
+    left = array("f")
+    for n in sorted(order[:max(1, math.ceil(share * len(parts)))]):
+        left.extend(parts[n])
+    return left
 
 
 def level(tone):

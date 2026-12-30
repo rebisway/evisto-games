@@ -16,10 +16,11 @@ BEDS = tuple((x + 1.2 * math.sin(turn), z + 1.2 * math.cos(turn), turn) for x, z
 SOLID = ((*HUT[:2], 3.2), (*DEPOT, 3.6), (*FIRE, .9), (*RACK[:2], .9), (*WATER[:2], 1.2))
 
 
-def closed_cells(terrain):
+def closed_cells(terrain, gone=()):
+    """Cells under the camp and under the ruins, except those which are `gone`."""
     size = terrain.cell_m
     found = set()
-    for x, z, radius in (*SOLID, *solid_circles()):
+    for x, z, radius in (*SOLID, *solid_circles(gone)):
         for j in range(int((z - radius) / size), int((z + radius) / size) + 1):
             for i in range(int((x - radius) / size), int((x + radius) / size) + 1):
                 if math.hypot((i + .5) * size - x, (j + .5) * size - z) < radius:

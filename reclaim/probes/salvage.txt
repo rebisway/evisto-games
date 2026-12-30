@@ -1,0 +1,29 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 700
+channels "{out}/values.txt" start
+shot {out}/whole.png
+key b
+wait 30
+channels "{out}/values.txt" chosen
+key x
+wait 30
+shot {out}/button.png
+channels "{out}/values.txt" ordered
+key n
+wait 200
+shot {out}/half.png
+channels "{out}/values.txt" half
+key n
+wait 200
+shot {out}/last.png
+channels "{out}/values.txt" last
+key n
+wait 200
+shot {out}/gone.png
+channels "{out}/values.txt" gone

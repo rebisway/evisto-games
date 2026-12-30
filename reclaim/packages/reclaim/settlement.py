@@ -1,4 +1,5 @@
-"""The inhabitants and their work: they collect the waste the player marked and carry it to the depot."""
+"""The inhabitants and their work: they collect the waste the player marked, carry it to the depot,
+and take ruins apart."""
 import math
 
 from .agents import CARRY, NAMES, TOOLS, WALK, Agent
@@ -6,12 +7,15 @@ from .camp import BEDS, HOME, SEATS, closed_cells
 from .clock import MINUTES_PER_TICK
 from .debris import scatter_debris
 from .navigation import Paths
+from .ruins import RUINS
+from .salvage import pieces
 from .stock import Stock
 
 NEARBY = 40.                            # metres to the next piece of a same trip
 WORK_HOURS = ((8, 12), (13, 17))
 NIGHT = 22, 6
 LONG_WAY = 100.                         # metres from home: from there, nobody comes back for a break
+LEAVING = 1.                            # hours after the beginning of the day during which they leave for the furthest places
 ARM = .8                                # metres between somebody and the waste they collect
 CAPACITY = 250                          # kg in the first depot
 START_STOCK = {"scrap_wood": 30, "scrap_metal": 12, "gravel": 12}
@@ -22,6 +26,10 @@ class Settlement:
         self.terrain = terrain
         self.paths = Paths(terrain, HOME, closed_cells(terrain))
         self.items = scatter_debris(terrain, self.paths, seed)
+        self.items += pieces(terrain, self.paths, seed, len(self.items))
+        self.holding = [0] * len(RUINS)         # kg which still hold to each ruin
+        self.count_ruins()
+        self.whole = tuple(self.holding)        # the same when nothing is taken apart
         self.depot = Stock(CAPACITY, START_STOCK)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES)]
@@ -47,11 +55,37 @@ class Settlement:
         """Mark all the waste closer than `radius` to the line between two points."""
         dx, dz = b[0] - a[0], b[1] - a[1]
         length = dx * dx + dz * dz or 1.
-        for item in self.items:
+        for item in filter(lambda item: item.loose, self.items):
             x, z = item.x - a[0], item.z - a[1]
             t = min(1., max(0., (x * dx + z * dz) / length))
             if math.hypot(x - t * dx, z - t * dz) < radius:
                 self.mark(item, wanted)
+
+    def take_apart(self, ruin, wanted=True):
+        """Ask for a ruin to be taken apart, or take the order back. Its pieces are then collected."""
+        for item in self.items:
+            if item.ruin == ruin:
+                self.mark(item, wanted)
+
+    def ordered(self, ruin):
+        """Whether a ruin is to be taken apart."""
+        return any(item.ruin == ruin and item.marked for item in self.items)
+
+    def count_ruins(self):
+        """Weigh what is left of the ruins. The ground is free where nothing is."""
+        holding = [0] * len(RUINS)
+        for item in self.items:
+            if item.ruin is not None:
+                holding[item.ruin] += item.kg
+        gone = [n for n, kg in enumerate(holding) if not kg and self.holding[n]]
+        self.holding = holding
+        return gone
+
+    def open_ground(self):
+        """Let people walk where ruins were."""
+        gone = [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg]
+        self.paths.closed = frozenset(closed_cells(self.terrain, gone))
+        self.paths.update()
 
     def free_waste(self):
         """Move the waste nobody can reach to the nearest place where somebody can, as in a game saved before a ruin was there."""
@@ -84,10 +118,13 @@ class Settlement:
         return self.working or not self.sleeping and self.paths.far((agent.x, agent.z)) > LONG_WAY
 
     def back_in_time(self, item, away=0.):
-        """Whether waste at `away` metres can be collected and brought home before the night."""
-        kg_an_hour = min(speed for speed, kinds in TOOLS.values() if item.kind in kinds)
-        hours = (away + self.paths.far((item.x, item.z))) / (WALK * 60 / MINUTES_PER_TICK) + item.kg / kg_an_hour
-        return self.hour + hours < NIGHT[0]
+        """Whether waste at `away` metres can be collected and brought home before the night. For what is too far for a day,
+        whether it is early enough: they leave in the morning, work until the evening and come back at night."""
+        kg_an_hour = min(speed for speed, kinds in TOOLS.values() if item.task in kinds)
+        home, an_hour, work = self.paths.far((item.x, item.z)), WALK * 60 / MINUTES_PER_TICK, item.kg / kg_an_hour
+        if WORK_HOURS[0][0] + LEAVING + 2 * home / an_hour + work < NIGHT[0]:
+            return self.hour + (away + home) / an_hour + work < NIGHT[0]
+        return self.hour < (WORK_HOURS[0][0] + LEAVING if away > LONG_WAY else WORK_HOURS[-1][1])
 
     def step(self, minutes):
         """One tick, which ends at this minute of the game."""
@@ -133,7 +170,15 @@ class Settlement:
             agent.heading = agent.goal[2]
 
     def pick_up(self, agent):
+        """The work on a piece is done: it is on the back, or only off its ruin."""
         item, agent.item = agent.item, None
+        if item.ruin is not None:
+            item.ruin = item.agent = None
+            self.changes += 1
+            if self.count_ruins():
+                self.open_ground()
+            self.choose(agent)
+            return
         item.gone, item.agent, item.marked = True, None, False
         agent.load[item.kind] = agent.load.get(item.kind, 0) + item.kg
         self.changes += 1
@@ -142,7 +187,8 @@ class Settlement:
     def release(self, agent):
         """Give up the piece of waste in charge, which stays on the ground."""
         if agent.item:
-            self.depot.forget(agent.item.kg)
+            if agent.item.loose:
+                self.depot.forget(agent.item.kg)
             agent.item.agent = agent.item = None
 
     # --- decisions
@@ -154,7 +200,8 @@ class Settlement:
             if found:
                 agent.item, tool = found
                 agent.item.agent = agent.id
-                self.depot.expect(agent.item.kg)
+                if agent.item.loose:
+                    self.depot.expect(agent.item.kg)
                 if agent.tool is None:
                     agent.tool, self.tools[tool] = tool, agent.id
                 if agent.ready:
@@ -173,16 +220,16 @@ class Settlement:
                 self.go(agent, "home", place)
 
     def best(self, agent):
-        """The nearest marked waste this person can collect now, with the tool for it."""
+        """The nearest marked waste or piece of a ruin this person can take now, with the tool for it."""
         tools = [agent.tool] if agent.tool else sorted((t for t, owner in self.tools.items() if owner is None),
                                                        key=lambda t: -TOOLS[t][0])
         room = min(CARRY - agent.carried, self.depot.room)
         at_home = self.paths.far((agent.x, agent.z)) < LONG_WAY
         found, nearest = None, NEARBY if agent.load else math.inf
         for item in self.items:
-            if not item.marked or item.agent is not None or item.kg > room:
+            if not item.marked or item.agent is not None or item.loose and item.kg > room:
                 continue
-            tool = next((t for t in tools if item.kind in TOOLS[t][1]), None)
+            tool = next((t for t in tools if item.task in TOOLS[t][1]), None)
             if tool is None or self.paths.far((item.x, item.z)) == math.inf:
                 continue
             away = math.dist((item.x, item.z), (agent.x, agent.z))
@@ -218,7 +265,7 @@ class Settlement:
         reached = [item for item in waiting if self.paths.far((item.x, item.z)) < math.inf]
         if not reached:
             return "no_way"
-        if self.depot.room < min(item.kg for item in reached):
+        if all(item.loose for item in reached) and self.depot.room < min(item.kg for item in reached):
             return "full"
         if not any(self.back_in_time(item, self.paths.far((item.x, item.z))) for item in reached):
             return "too_late"
@@ -229,7 +276,7 @@ class Settlement:
     @property
     def left(self):
         """kg of waste on the ground."""
-        return sum(item.kg for item in self.items if not item.gone)
+        return sum(item.kg for item in self.items if item.loose)
 
     @property
     def carried(self):

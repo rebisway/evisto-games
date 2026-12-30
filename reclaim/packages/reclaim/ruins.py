@@ -36,6 +36,6 @@ SOLID = {"crusher": ((0, 0, 3.6),), "heap": ((0, 0, 4.4),), "silos": ((-2.4, -1.
          "workshop": (*((side * 5.6, z, 1.1) for side in (-1, 1) for z in range(-7, 8, 2)), *((x, -7.6, 1.1) for x in range(-5, 6, 2)))}
 
 
-def solid_circles():
-    """(x, z, radius) of all of them on the map."""
-    return tuple((*ruin.place(x, z), radius * ruin.scale) for ruin in RUINS for x, z, radius in SOLID[ruin.kind])
+def solid_circles(gone=()):
+    """(x, z, radius) on the map of all of them but those whose numbers are in `gone`."""
+    return tuple((*ruin.place(x, z), radius * ruin.scale) for n, ruin in enumerate(RUINS) if n not in gone for x, z, radius in SOLID[ruin.kind])

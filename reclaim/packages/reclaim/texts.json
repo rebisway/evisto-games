@@ -58,7 +58,16 @@
     "rolls": "Toothed rolls of a crusher",
     "drums": "Old sieve drums",
     "bucket_wheel": "Giant bucket-wheel excavator, abandoned",
-    "office": "Building in ruin"
+    "office": "Building in ruin",
+    "ruin": "{0} · {1} of {2} kg of scrap metal left · tools: {3}",
+    "kept": "{0} · {1}",
+    "take_apart": "Take apart (X)",
+    "leave_ruin": "Stop taking apart (X)",
+    "dismantle": "taking apart",
+    "monument": "it stays, as a monument of the quarry",
+    "to_repair": "to be repaired later",
+    "too_heavy": "too heavy for hand tools",
+    "gravel_later": "gravel, to be used later"
   },
   "fr": {
     "paused": "Pause",
@@ -119,6 +128,15 @@
     "rolls": "Rouleaux dentés d’un concasseur",
     "drums": "Vieux tambours de criblage",
     "bucket_wheel": "Excavatrice géante à roue, à l’abandon",
-    "office": "Bâtiment en ruine"
+    "office": "Bâtiment en ruine",
+    "ruin": "{0} · {1} kg de ferraille à récupérer sur {2} · outils : {3}",
+    "kept": "{0} · {1}",
+    "take_apart": "Démonter (X)",
+    "leave_ruin": "Ne plus démonter (X)",
+    "dismantle": "démonte",
+    "monument": "reste en place, comme monument de la carrière",
+    "to_repair": "à réparer plus tard",
+    "too_heavy": "trop lourd pour des outils à main",
+    "gravel_later": "granulats, à utiliser plus tard"
   }
 }

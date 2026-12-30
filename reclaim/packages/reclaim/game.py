@@ -14,7 +14,7 @@ from .things import Things
 from .town_panel import describe, draw_town
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "ctrl", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "ctrl", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "reclaim_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 571
 CAMP = (66., 98.)            # first point looked at
@@ -23,7 +23,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered")
 
 
 def register(ui):
@@ -43,7 +43,7 @@ class Game:
         self.begun = False          # the saved game has been looked for
         self.asked = 0.             # seconds left to confirm a new game
         self.collecting = False     # the pointer is the brush which marks the waste
-        self.chosen = None          # ("agent" or "item", number)
+        self.chosen = None          # ("agent", "item" or "ruin", number)
         self.hovered = self.selected = None
         self.aim = None
         self.left_down = False
@@ -152,13 +152,15 @@ class Game:
         """The waste next to the pointer: from afar, a piece is too small to be aimed at."""
         reach = EASY * math.dist(self.camera.eye, self.camera.target)
         away, found = min(((math.dist((item.x, item.z), self.aim), item.id) for item in self.world.settlement.items
-                           if not item.gone), default=(math.inf, 0)) if self.aim else (math.inf, 0)
+                           if item.loose), default=(math.inf, 0)) if self.aim else (math.inf, 0)
         return ("item", found) if away < reach else None
 
     def draw_footer(self, ui, tr):
         terrain, town = self.world.terrain, self.world.settlement
         cell = self.selected or self.hovered
         if self.chosen and self.chosen[0] == "item" and town.items[self.chosen[1]].gone:
+            self.chosen = None
+        if self.chosen and self.chosen[0] == "ruin" and town.whole[self.chosen[1]] and not town.holding[self.chosen[1]]:
             self.chosen = None
         if self.collecting:
             ui.text(tr("brush"))
@@ -186,7 +188,8 @@ class Game:
         values = (clock.tick, clock.minutes, int(clock.paused), clock.speed, clock.day_seconds, *hovered, *selected,
                   self.altitude(self.selected) if self.selected else 0, self.renderer.uploads, camera.eye[1], camera.distance,
                   LEVELS.index(self.quality.level), self.rate.fps, town.left,
-                  sum(item.kg for item in town.items if item.marked), town.carried, town.depot.total, int(self.collecting),
-                  *(number if kind == wanted else -1 for wanted in ("agent", "item")))
+                  sum(item.kg for item in town.items if item.marked and item.loose), town.carried, town.depot.total, int(self.collecting),
+                  *(number if kind == wanted else -1 for wanted in ("agent", "item", "ruin")),
+                  sum(town.holding), sum(item.kg for item in town.items if item.marked and item.ruin is not None))
         for name, value in zip(CHANNELS, values):
             ui.shared["reclaim_" + name] = value

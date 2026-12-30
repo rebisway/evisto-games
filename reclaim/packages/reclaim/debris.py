@@ -26,6 +26,17 @@ class Item:
     marked: bool = False        # to be collected
     agent: int | None = None    # who took charge of it
     gone: bool = False
+    ruin: int | None = None     # number of the ruin it still holds to
+
+    @property
+    def loose(self):
+        """Whether it lies on the ground."""
+        return not self.gone and self.ruin is None
+
+    @property
+    def task(self):
+        """What a tool is for: its kind, or a ruin."""
+        return self.kind if self.ruin is None else "ruin"
 
 
 def masses(total, low, high, rng):

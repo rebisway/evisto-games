@@ -52,7 +52,7 @@ class RuinsTest(unittest.TestCase):
         world = World()
         town = world.settlement
         for item in town.items:
-            town.mark(item, item.x < 250 and world.terrain.height(item.x, item.z) < 5)
+            town.mark(item, item.loose and item.x < 250 and world.terrain.height(item.x, item.z) < 5)
         for _ in range(16 * 30):
             world.clock.tick += 1
             town.step(world.clock.minutes)
