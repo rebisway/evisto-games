@@ -12,11 +12,16 @@ const float CELLS = %d.0, TEXELS = %d.0, GUARD = %d.0;
 const vec3 SUN = vec3(%f, %f, %f);
 const float SIZE = %f, CELL = %f;
 const int OCTAVES = %d;
-const bool CLOSE = %s;
+const bool CLOSE = %s, CAST = %s;
 const int PAINT_COUNT = %d;
 const vec4 PAINTS[PAINT_COUNT] = vec4[PAINT_COUNT](%s);
 const vec3 SKY = vec3(0.700, 0.775, 0.830);
 const vec3 SUNLIGHT = vec3(1.56, 1.34, 1.02), SKYLIGHT = vec3(0.27, 0.34, 0.45);
+// Part of the sun left by the true shadows
+float cast_()
+{
+    return CAST ? sunlight() : 1.0;
+}
 float hash(vec2 p)
 {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -171,10 +176,11 @@ vec4 thing(vec3 position, vec3 n, vec2 uv, float deep)
     if (CLOSE)
         n = bumped(position, n, bump, 1.0 - smoothstep(0.01, 0.06, pixel));
     color = mix(color, vec3(1.0, 0.62, 0.16), param[3].y);
-    vec3 shown = lit(color, n, param[3].x, 0.66 + 0.34 * n.y);
+    float sun = param[3].x * cast_();
+    vec3 shown = lit(color, n, sun, 0.66 + 0.34 * n.y);
     // shine of the sun, the eye being taken as far away
     vec3 ahead = normalize(vec3(param[4].w, param[5].w, param[6].w));
-    shown += vec3(1.0, 0.94, 0.82) * gloss * 0.45 * param[3].x * pow(max(dot(n, normalize(SUN - ahead)), 0.0), sharp);
+    shown += vec3(1.0, 0.94, 0.82) * gloss * 0.45 * sun * pow(max(dot(n, normalize(SUN - ahead)), 0.0), sharp);
     return hazy(screen(shown), deep);
 }
 // NATURE
@@ -201,12 +207,12 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     if (kind > 0.6)
     {
         vec3 blade = mix(vec3(0.62, 0.57, 0.41), vec3(0.50, 0.44, 0.30), smoothstep(0.35, 0.65, broad + 0.3 * (uv.x - 0.5)));
-        return hazy(screen(lit(blade * (0.55 + 0.55 * uv.y), n, param[3].x, 0.55 + 0.45 * uv.y)), deep);
+        return hazy(screen(lit(blade * (0.55 + 0.55 * uv.y), n, param[3].x * cast_(), 0.55 + 0.45 * uv.y)), deep);
     }
     if (kind > 0.3)
     {
         float grain = value(position.xz * 4.0 + position.y * 3.0, 4096.0);
-        return hazy(screen(lit(mix(vec3(0.54, 0.51, 0.46), vec3(0.74, 0.71, 0.65), grain), n, param[3].x, 0.75 + 0.25 * n.y)), deep);
+        return hazy(screen(lit(mix(vec3(0.54, 0.51, 0.46), vec3(0.74, 0.71, 0.65), grain), n, param[3].x * cast_(), 0.75 + 0.25 * n.y)), deep);
     }
 
     if (kind > 0.15)
@@ -280,7 +286,10 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
         grass = mix(grass, ground, 0.85 * wet);
     }
     // the leaves let spots of sun through
-    light.x = mix(light.x, light.x * smoothstep(0.25, 0.75, 0.55 * light.x + layers(place * 1.6 + 30.0, pixel * 1.6)) * 1.25, lush * (1.0 - smoothstep(0.7, 0.98, light.x)));
+    if (CAST)
+        light.x *= cast_();
+    else
+        light.x = mix(light.x, light.x * smoothstep(0.25, 0.75, 0.55 * light.x + layers(place * 1.6 + 30.0, pixel * 1.6)) * 1.25, lush * (1.0 - smoothstep(0.7, 0.98, light.x)));
     ground = mix(ground, grass, top);
     ground = mix(ground, mix(vec3(0.50, 0.47, 0.43), vec3(0.78, 0.76, 0.71), stones.y), smoothstep(0.0, 0.35, stones.x));
     vec3 color = mix(ground, rock, steep);

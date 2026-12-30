@@ -114,9 +114,9 @@ class SettlementTest(unittest.TestCase):
 
     def test_room_is_kept(self):
         stock = Stock(30, {"gravel": 12})
-        stock.expect(10)
+        stock.expect("scrap_wood", 10)
         with self.assertRaises(ValueError):
-            stock.expect(9)
+            stock.expect("gravel", 9)
         stock.receive({"scrap_wood": 10})
         self.assertEqual((stock.total, stock.room, stock.coming), (22, 8, 0))
 

@@ -34,4 +34,4 @@ def draw(ui):
     ui.capture_keys(keys=["n", "m", "b", "h", "j"])
     town = game.world.settlement
     ui.shared["town_agents_work"] = sum(agent.state == "work" for agent in town.agents)
-    ui.shared["town_reason"] = ["after_hours", "no_way", "full"].index(town.reason) + 1 if town.reason else 0
+    ui.shared["town_reason"] = {"after_hours": 1, "no_way": 2, "full": 3}.get(town.reason, 0)

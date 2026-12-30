@@ -10,6 +10,7 @@ FIRE = (55., 97.)
 HUT = (45., 84., 1.1)
 TENTS = ((48., 106., 1.9), (55., 109., 2.7), (62., 108., 3.4))
 RACK = (79., 87., -2.6)
+BARROWS = tuple((77.8 + 1.1 * n, 83.6, .15 * (n % 2)) for n in range(4))     # where those nobody uses are left
 WATER = (50., 79., .4)
 SEATS = tuple((FIRE[0] + 2.3 * math.sin(a), FIRE[1] + 2.3 * math.cos(a), a + math.pi) for a in (.4, 2.2, 4.4))
 BEDS = tuple((x + 1.2 * math.sin(turn), z + 1.2 * math.cos(turn), turn) for x, z, turn in TENTS)
@@ -22,11 +23,11 @@ def solids(gone=()):
     return *SOLID, *solid_circles(gone)
 
 
-def closed_cells(terrain, gone=()):
-    """Cells under the camp, the deep water and the ruins, except those which are `gone`."""
+def closed_cells(terrain, gone=(), more=()):
+    """Cells under the camp, the deep water, `more` circles and the ruins, except those which are `gone`."""
     size = terrain.cell_m
     found = flooded_cells(terrain)
-    for x, z, radius in solids(gone):
+    for x, z, radius in (*solids(gone), *more):
         for j in range(int((z - radius) / size), int((z + radius) / size) + 1):
             for i in range(int((x - radius) / size), int((x + radius) / size) + 1):
                 if math.hypot((i + .5) * size - x, (j + .5) * size - z) < radius:

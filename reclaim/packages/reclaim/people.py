@@ -3,7 +3,8 @@ from array import array
 from dataclasses import dataclass
 import math
 
-from . import models_people
+from . import models_people, models_waste, models_yard
+from .chores import Craft, Sort, Water
 from .shapes import THING, pointer
 from .turns import moved, pitch, product, yaw
 
@@ -51,6 +52,24 @@ def working(time):
                 .62 + .07 * beat, -.10, .17)
 
 
+PUSHED = .98        # metres from the hips to the middle of a wheelbarrow in front
+LIFTED = .10        # radians by which it leans on its wheel while it rolls
+WHEEL = .19, .55    # height and place of the wheel in the model
+BESIDE = .95        # metres to its side when it waits
+
+
+def pushing(pose):
+    """The same steps, both hands on the handles."""
+    return Pose(pose.thighs, pose.knees, (-.10, -.10), (-.42, -.42), .14, -.02, pose.low)
+
+
+def at_table(time):
+    """Upright, the hands going from side to side over a table."""
+    beat = math.sin(time * 3.)
+    return Pose((-.05, .06), (.06, .04), (-.62 + .16 * beat, -.62 - .16 * beat), (-.75 + .12 * beat, -.75 - .12 * beat), .16, .22, .006)
+
+
+POURING = Pose((-.22, .16), (.20, .10), (-.35, -1.05), (-.50, -.45), .22, .16, .02)
 SITTING = Pose((-1.45, -1.42), (1.33, 1.24), (-.45, -.50), (-.95, -.85), .20, .06, HIP - .54)
 LYING = Pose((-.04, -.02), (.06, .03), (.10, .10), (-.35, -.30), 0., 0., HIP - .23)
 STANDING = Pose((-.03, .03), (.04, .04), low=.004)
@@ -60,9 +79,12 @@ def pose_of(town, agent, part, time):
     if agent.state == "visit":
         return walking(agent.along, False) if agent.moving else STANDING
     if agent.route and agent.along != agent.before:
-        return walking(agent.before + (agent.along - agent.before) * part, bool(agent.load))
+        steps = walking(agent.before + (agent.along - agent.before) * part, bool(agent.load))
+        return pushing(steps) if agent.barrow else steps
+    if agent.state == "work" and isinstance(agent.item, Water):
+        return POURING
     if agent.state == "work":
-        return working(time)
+        return at_table(time) if isinstance(agent.item, (Sort, Craft)) else working(time)
     if agent.state == "rest":
         return LYING if town.sleeping else SITTING
     return STANDING
@@ -88,6 +110,32 @@ def eyes_of(town, agent, at, heading, part, time):
     x, y, z = moved(pitch(pose.back), (0, NECK, 0))
     neck = x, y + (pose.low if pose.low < .05 else 0), z
     return tuple(a + b for a, b in zip(hips, moved(whole, tuple(a + b for a, b in zip(neck, EYES)))))
+
+
+def lifted(lean):
+    """Move, up and along, which keeps the wheel on the ground when the wheelbarrow leans."""
+    _, y, z = moved(pitch(lean), (0, *WHEEL))
+    return WHEEL[0] - y, WHEEL[1] - z
+
+
+def draw_barrow(things, ui, terrain, agent, at, heading, light, what):
+    """The wheelbarrow, pushed or waiting beside, with its load and the tool on it while it rolls."""
+    ahead, side = (PUSHED, 0.) if agent.route else (.3, BESIDE)
+    s, c = math.sin(heading), math.cos(heading)
+    x, z = at[0] + ahead * s + side * c, at[2] + ahead * c - side * s
+    lean = LIFTED if agent.route else 0.
+    up, along = lifted(lean)
+    parts = [("wheelbarrow", models_yard.wheelbarrow, (0, up, along), 1., product(yaw(heading), pitch(lean)))]
+    if agent.load:
+        parts += [("sack", models_waste.sack, (.02 * n, .42 + .13 * n + up, .12 - .22 * n), .74, yaw(heading + 1.3 * n)) for n in range(1 + (agent.carried > 25))]
+    if agent.route and agent.tool:
+        parts.append((agent.tool, getattr(models_people, agent.tool), (.2, .74 + up, .0), 1., yaw(heading)))
+    y = terrain.height(x, z)
+    found = []
+    for name, make, (a, up, b), scale, turn in parts:
+        found.append(({"mesh": things.mesh(ui, name, make), "color": THING, "params": (light, 0, 0, 0), "pick": what is not None,
+                       "transforms": array("f", (x + a * c + b * s, y + up, z + b * c - a * s, scale, *turn))}, what))
+    return found + [(things.shadow(ui, terrain, (x, y, z), "wheelbarrow"), None)]
 
 
 def draw_person(things, ui, town, agent, at, heading, part, away, chosen, inside=False):
@@ -121,9 +169,14 @@ def draw_person(things, ui, town, agent, at, heading, part, away, chosen, inside
         limb(f"arm{n}", models_people.upper_arm, (jacket,), joint, turn)
         elbow, bent = after(joint, turn, UPPER_ARM), pitch(pose.back * .3 + pose.arms[k] + pose.elbows[k])
         limb(f"forearm{n}", models_people.forearm, (jacket, skin), elbow, bent)
-        if side > 0 and agent.ready:
+        if side > 0 and agent.ready and not (agent.barrow and agent.route):
             limb(agent.tool, getattr(models_people, agent.tool), (), after(elbow, bent, HAND), pitch(.55 if agent.state == "work" else .20))
-    if agent.load:
+        if side > 0 and isinstance(agent.item, Water):
+            full, pouring = agent.item.full, agent.state == "work"
+            limb(f"bucket{full}", models_people.bucket, (full,), after(elbow, bent, HAND), pitch(-1.5 if pouring else 0.))
+    if agent.barrow:
+        found += draw_barrow(things, ui, town.terrain, agent, at, heading, light, what)
+    elif agent.load:
         limb("pack", models_people.pack, (), (0, 0, 0), back)
     if pose is not LYING:
         found.append((things.shadow(ui, town.terrain, at, "sitting" if pose is SITTING else "person"), None))

@@ -167,8 +167,11 @@ class Renderer:
         in cells. `mirror` holds what the pond reflects, when it is seen. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9)) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9)) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()))
+        if terrain.cast != bool(level.shadow):
+            terrain.cast = bool(level.shadow)
+            self.old.update((key, fine) for key, made in self.meshes.items() for fine in made)
         eye = camera.eye
         self.update_ground(ui, terrain, level, eye)
         camera.look_around(terrain)
@@ -186,13 +189,16 @@ class Renderer:
                 near.append((math.dist(place, eye), made))
         # the nearest first: what they hide is not worked out
         near.sort(key=lambda chunk: chunk[0])
+        if terrain.cast:
+            # true shadows take the place of the drawn ones; the marks cast none
+            things = [(draw if draw["params"][1] < 1.5 else {**draw, "shadow": False}, what) for draw, what in things if draw["params"] != SHADOW]
         draws = [{**draw, "params": marks} if draw["params"] == SHADOW else draw for draw, _ in things]
         water = round((terrain.water - 25) * 25.4) + 1 if terrain.water > 25 else 0
         relief = f"#00{round(10 * brush):02X}{water:02X}"
         for away, made in near:
             fine, _ = self.wanted(away, level)
             handle = made.get(fine) or made[max(made)]      # the best one until it comes
-            draws.append({"mesh": handle, "color": relief, "params": marks})
+            draws.append({"mesh": handle, "color": relief, "params": marks, "shadow": False})
         size *= BLOCK
         for block, together in self.objects.items():
             place = middle(terrain, block, CHUNK * BLOCK)
@@ -202,10 +208,10 @@ class Renderer:
             for kind, light in together:
                 fine, simple, color = self.shapes[kind]
                 draws.append({"mesh": simple if nearest > PLAIN[kind] else fine, "transforms": self.copies.kept[block, (kind, light)][0], "color": color,
-                              "params": ((light + .5) / LIGHTS, 0, 0, 0), "pick": False})
+                              "params": ((light + .5) / LIGHTS, 0, 0, 0), "pick": False, "shadow": False})
         if self.country is not None:
-            draws.append({"mesh": self.country, "color": "#000000", "params": (*NOWHERE, *NOWHERE), "pick": False})
-        draws.append({"mesh": self.sky, "at": eye, "scale": 1.2 * HORIZON, "color": "#FFFFFF", "pick": False})
+            draws.append({"mesh": self.country, "color": "#000000", "params": (*NOWHERE, *NOWHERE), "pick": False, "shadow": False})
+        draws.append({"mesh": self.sky, "at": eye, "scale": 1.2 * HORIZON, "color": "#FFFFFF", "pick": False, "shadow": False})
         if mirror is not None:
             # seen from under the water, the picture is the reflection upside down
             under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
@@ -214,7 +220,8 @@ class Renderer:
                        images=(NOISE, NOISE), vertex=WIND, name=MIRROR, shown=False)
         hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
                          far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,
-                         samples=level.samples, vertex=WIND)
+                         samples=level.samples, vertex=WIND, light=SUN,
+                         shadow=(*camera.shaded(terrain), level.shadow) if level.shadow else None)
         if not hit:
             return None
         seen = things[hit[0]][1] if hit[0] < len(things) else None

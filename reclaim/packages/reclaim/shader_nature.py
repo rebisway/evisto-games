@@ -39,6 +39,8 @@ vec4 plant(vec3 position, vec3 n, vec2 uv, float deep)
     int matter = clamp(int(uv.x), 0, 16);
     bool tree = matter < 4;
     float vary = fract(uv.x), open_ = tree ? floor(uv.y) / 14.0 : uv.y, sun = param[3].x * (tree ? fract(uv.y) : uv.y * uv.y), pixel = length(fwidth(position));
+    // the shade inside a tree is already known: its neighbours only dim it
+    sun *= tree ? 0.30 + 0.70 * cast_() : cast_();
     float broad = kept(position.xz * 0.11 + 3.0, 0.1);
     vec3 color = mix(DARK[matter], LIGHT[matter], clamp(vary + 0.7 * (broad - 0.5), 0.0, 1.0));
     float through = 0.0;
@@ -83,12 +85,12 @@ float swell(vec2 p, float time, float size)
          + 0.12 * kept(p * 4.6 + vec2(-0.33, 0.27) * time, size * 4.6);
 }
 // Still water: its bottom through a depth of uv.x metres, the sky and the trees of its banks on it.
-// param[1].y: 1 when image1 holds its mirror; param[3]: place of the eye, then the time
+// param[1].y: 1 when image1 holds its mirror; param[1].z: 1 without the reeds of the pond; param[3]: place of the eye, then the time
 vec4 water(vec3 position, vec2 uv, float deep)
 {
     vec3 way = normalize(position - param[3].xyz);
     vec2 place = position.xz;
-    float time = param[3].w, size = max(length(fwidth(place)), 1e-4), depth = max(uv.x, 0.0), sun = uv.y;
+    float time = param[3].w, size = max(length(fwidth(place)), 1e-4), depth = max(uv.x, 0.0), sun = uv.y * cast_();
     float step_ = max(0.10, 1.5 * size), here = swell(place, time, size);
     vec2 climb = vec2(swell(place + vec2(step_, 0.0), time, size), swell(place + vec2(0.0, step_), time, size)) - here;
     // gusts wrinkle some places and leave the others flat
@@ -126,7 +128,8 @@ vec4 water(vec3 position, vec2 uv, float deep)
     vec2 bank = place + t * back.xz;
     float blades = kept(bank * 2.6, 0.05), tops = 0.55 + 0.9 * blades + 0.9 * smoothstep(0.45, 0.65, kept(bank * 0.12, 0.02));
     vec3 reed = mix(vec3(0.16, 0.22, 0.08), vec3(0.42, 0.48, 0.22), clamp(blades + 0.25 * high - 0.2, 0.0, 1.0));
-    mirror = mix(mirror, reed * reed * 1.4, 1.0 - smoothstep(tops - 0.25, tops, high));
+    if (param[1].z < 0.5)
+        mirror = mix(mirror, reed * reed * 1.4, 1.0 - smoothstep(tops - 0.25, tops, high));
     float shine = 0.025 + 0.975 * pow(1.0 - max(dot(-way, n), 0.0), 5.0);
     color = mix(color, mirror, shine * smoothstep(0.0, 0.06, depth));
     color += vec3(1.0, 0.93, 0.78) * 1.6 * sun * pow(max(dot(back, SUN), 0.0), 420.0) * smoothstep(0.0, 0.1, depth);

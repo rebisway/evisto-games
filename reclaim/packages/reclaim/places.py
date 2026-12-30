@@ -1,0 +1,96 @@
+"""What the player has built: what it costs, where one stands to use it, what it holds."""
+from dataclasses import dataclass
+import math
+
+from .camp import DEPOT, HOME
+from .stock import Stock
+
+# kg of each kind in 20 kg of mixed waste
+SORTED = {"scrap_metal": 5, "scrap_wood": 4, "organic_waste": 3, "scrap_glass": 2, "scrap_plastic": 2, "gravel": 2, "scrap_rubber": 1, "inert_residue": 1}
+LOT = sum(SORTED.values())
+UNSORTED = 250          # kg of mixed waste a sorting area takes in advance
+
+
+@dataclass(frozen=True)
+class Plan:
+    cost: dict          # kg of each kind
+    effort: int         # against the speed of the tools, see agents.TOOLS
+    capacity: int       # kg
+    solid: tuple        # circles nobody walks through: x, z, radius
+    front: float        # metres from the middle to where one stands, towards +z
+    half: tuple         # half sizes of the ground it covers
+
+
+PLANS = {"depot": Plan({}, 0, 250, (), 0, (3.2, 1.7)),
+         "storage": Plan({"scrap_wood": 15, "gravel": 12}, 50, 2000, tuple((x, z, 1.3) for x in (-1, 1) for z in (-1, 1)), 3.6, (2.1, 2.1)),
+         "sorting": Plan({"scrap_wood": 40, "scrap_metal": 20}, 200, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.)),
+         "craft_shop": Plan({"scrap_wood": 60, "scrap_metal": 20}, 300, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.))}
+TO_BUILD = tuple(kind for kind, plan in PLANS.items() if plan.cost)
+
+
+class Place(Stock):
+    def __init__(self, kind, x, z, turn=0., held=(), done=0):
+        self.kind, self.x, self.z, self.turn, self.done = kind, x, z, turn, done
+        self.plan = PLANS[kind]
+        super().__init__(self.plan.capacity, held)
+        self.under_way = 0      # effort of those who are building it
+        self.busy = False       # somebody is sorting or making something here
+
+    def at(self, x, z):
+        """Point of the map for a point given from the middle."""
+        s, c = math.sin(self.turn), math.cos(self.turn)
+        return self.x + x * c + z * s, self.z + z * c - x * s
+
+    @property
+    def front(self):
+        return HOME if self.kind == "depot" else self.at(0, self.plan.front)
+
+    @property
+    def solid(self):
+        return tuple((*self.at(x, z), radius) for x, z, radius in self.plan.solid)
+
+    @property
+    def corners(self):
+        wide, deep = self.plan.half
+        return tuple(self.at(x * wide, z * deep) for x in (-1, 0, 1) for z in (-1, 0, 1))
+
+    @property
+    def built(self):
+        return self.done >= self.plan.effort
+
+    @property
+    def missing(self):
+        """kg of each kind the site has not received yet."""
+        return {} if self.built else {kind: kg - self.held.get(kind, 0) for kind, kg in self.plan.cost.items() if kg > self.held.get(kind, 0)}
+
+    def available(self, kind):
+        """kg which can be taken to another place."""
+        return self.free(kind) if self.built else 0
+
+    def room_for(self, kind):
+        if not self.built:
+            return self.missing.get(kind, 0) - self.awaited.get(kind, 0)
+        if self.kind == "sorting":
+            return min(self.room, UNSORTED - self.held.get(kind, 0) - self.awaited.get(kind, 0)) if kind == "mixed_waste" else 0
+        return self.room
+
+    def build(self, effort):
+        """Some work is done. The materials become the building at the end."""
+        self.done = min(self.plan.effort, self.done + effort)
+        if self.built:
+            self.held.clear()
+
+    def sort(self, kg):
+        """Mixed waste which was promised becomes its parts, in whole kilograms as close as can be to their shares."""
+        self.take("mixed_waste", kg)
+        parts = {kind: part * kg // LOT for kind, part in SORTED.items()}
+        nearest = sorted(SORTED, key=lambda kind: -(SORTED[kind] * kg % LOT))
+        for kind in nearest[:kg - sum(parts.values())]:
+            parts[kind] += 1
+        for kind, part in parts.items():
+            if part:
+                self.held[kind] = self.held.get(kind, 0) + part
+
+
+def first_depot(held):
+    return Place("depot", *DEPOT, held=held)

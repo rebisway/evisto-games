@@ -1,8 +1,7 @@
 """The map seen on foot: through somebody's eyes or from behind, the visitor's or an inhabitant's."""
 import math
 
-from .camera import Camera
-from .camp import solids
+from .camera import Camera, stepped
 from .flight import Approach
 from .people import eyes_of
 from .plants import trunks
@@ -39,6 +38,13 @@ class WalkCamera(Camera):
     def ahead(self):
         flat = math.cos(self.rise)
         return flat * math.sin(self.yaw), math.sin(self.rise), flat * math.cos(self.yaw)
+
+    def shaded(self, terrain):
+        x, y, z = self.place
+        ground = terrain.ground(x, z)
+        radius = stepped(75 + 2 * (y - ground))
+        away = .7 * radius
+        return x + away * math.sin(self.yaw), ground, z + away * math.cos(self.yaw), radius
 
     def look(self, turn, rise):
         self.yaw = (self.yaw + turn) % math.tau
@@ -150,7 +156,7 @@ class Visit:
             return any(map(ui.key_down, more)) - any(map(ui.key_down, less))
 
         camera, terrain = self.camera, town.terrain
-        circles = (*solids(town.gone_ruins), *trunks(town.plants))
+        circles = (*town.solids, *trunks(town.plants))
         side, ahead = way(("d",), ("a", "q")), way(("up", "w", "z"), ("down", "s"))
         camera.look(TURN * dt * way(("r", "right"), ("e", "left")), TILT * dt * way(("pageup",), ("pagedown",)))
         if self.view == "fly":

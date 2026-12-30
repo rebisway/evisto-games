@@ -10,6 +10,13 @@ LOWEST, HIGHEST = math.radians(5), math.radians(80)
 MARGIN = 1.4    # metres kept between the eye and the ground
 ARRIVED, LEVELLED = 18., math.radians(20)  # distance and pitch at the end of an approach
 
+SHADED = 60., 330.      # metres: least and greatest radius of the ball of the shadows
+
+
+def stepped(radius):
+    least, most = SHADED
+    return min(most, least * 1.25 ** math.ceil(math.log(max(radius, least) / least, 1.25)))
+
 
 class Camera:
     fov = 36        # degrees, from bottom to top
@@ -85,6 +92,10 @@ class Camera:
         return (self.x - flat * math.sin(self.yaw),
                 max(self.floor, self.y + self.distance * math.sin(self.pitch)),
                 self.z - flat * math.cos(self.yaw))
+
+    def shaded(self, terrain):
+        """Ball (x, y, z, radius) where the shadows are cast. The radius goes by steps, or the shadows would tremble in a zoom."""
+        return *self.target, stepped(1.1 * self.distance)
 
     def look_around(self, terrain):
         """Find a part of what the relief hides, once a frame."""

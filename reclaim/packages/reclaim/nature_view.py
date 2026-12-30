@@ -5,9 +5,10 @@ from random import Random
 import time
 
 from . import models_nature as models
+from .basin_view import BasinView, surface
 from .copies import Copies
 from .nature import TILE
-from .plants import KINDS
+from .plants import KINDS, shadow
 from .pond import LEVEL, POND, WIDE, depth
 from .turns import product, yaw
 
@@ -33,12 +34,14 @@ class NatureView:
         self.making = None          # name and generator of the one being made
         self.time = 0.
         self.water = None
+        self.basins = BasinView()
         self.copies = Copies()
         self.forget()
 
     def forget(self):
         """Another game begins: only the models are still good."""
-        self.nature = self.known = None
+        self.nature = self.known = self.cast = None
+        self.basins.forget()
         self.tiles = {}             # clumps of each square: (number of its last change, {(cover, light): transforms})
         self.grounds = {}           # altitude of the middle of each square
         self.woods, self.grown = {}, None       # plants by square, and the version of the nature they are of
@@ -55,8 +58,8 @@ class NatureView:
             self.forget()
             self.copies.clear(ui)
             self.nature = nature
-        if self.known != terrain.version:
-            self.known, self.shown, self.bed = terrain.version, None, None
+        if (self.known, self.cast) != (terrain.version, terrain.cast):
+            self.known, self.cast, self.shown, self.bed = terrain.version, terrain.cast, None, None
             self.tiles.clear()
             self.grounds.clear()
         if self.grown != nature.version:
@@ -66,6 +69,9 @@ class NatureView:
         self.wanted = []
         found = self.trees(ui, camera, sees, level) + self.covers(ui, terrain, eye, sees, level)
         found += self.pond(ui, terrain, camera, sees, level)
+        found += self.basins.draws(ui, terrain, eye, sees, self.time)
+        if town.rain:
+            found.append(self.basins.shower(ui, eye, self.time))
         self.work(ui, terrain)
         return [(draw, None) for draw in found]
 
@@ -94,7 +100,7 @@ class NatureView:
             for plant in plants:
                 high, radius, _ = KINDS[plant.kind]
                 y, size = plant.y + high * plant.size, plant.size
-                if sees(plant.x, y, plant.z, 1.7 * max(high, radius) * size):
+                if sees(plant.x, y, plant.z, 1.7 * max(high, radius) * size) or level.shadow and not near and falls(plant, sees):
                     away = math.dist((plant.x, y, plant.z), eye) / (level.plants * size)
                     if plant.kind in ("bush", "rock"):
                         away *= 1.7
@@ -135,7 +141,7 @@ class NatureView:
                 mesh = self.mesh(cover, fine)
                 if mesh is not None:
                     self.meadow.append({"mesh": mesh, "transforms": self.copies.put(ui, (fine, cover, light), places), "color": PLANT,
-                                        "params": ((light + .5) / LIGHTS, 0, 0 if cover == "lilies" else LOW, 0), "pick": False})
+                                        "params": ((light + .5) / LIGHTS, 0, 0 if cover == "lilies" else LOW, 0), "pick": False, "shadow": False})
         return self.meadow
 
     def pond(self, ui, terrain, camera, sees, level):
@@ -148,14 +154,14 @@ class NatureView:
             self.bed, self.flood = corners(terrain), None
         if self.flood != (terrain.water, terrain.canopy):
             self.flood = terrain.water, terrain.canopy
-            made = surface(terrain, self.bed)
+            made = surface(self.bed, terrain.water, (lambda *_: 1.) if terrain.cast else terrain.canopy.light)
             if self.water is None:
                 self.water = ui.mesh_upload(*made)
             else:
                 ui.mesh_update(self.water, *made)
         if level.close and eye[1] > terrain.water + .1:
             self.mirror = self.trees(ui, camera, lambda *_: True, level, 1, POND)
-        return [{"mesh": self.water, "color": WATER if self.mirror is None else MIRROR, "params": (*eye, self.time % 3600), "pick": False}]
+        return [{"mesh": self.water, "color": WATER if self.mirror is None else MIRROR, "params": (*eye, self.time % 3600), "pick": False, "shadow": False}]
 
     def work(self, ui, terrain):
         """Go on with the squares, then with the models, the simplest first."""
@@ -183,6 +189,12 @@ class NatureView:
                 return
 
 
+def falls(plant, sees):
+    """Whether the shadow of a plant may be in the picture."""
+    x, z, radius = shadow(plant)
+    return sees(x, plant.y, z, radius)
+
+
 def clumps(terrain, canopy, i, j):
     """What covers a square of the ground. The places never move: more and more are taken as the ground comes alive."""
     rng, found = Random(i * 7919 + j * 104729 + 5), {}
@@ -198,9 +210,9 @@ def clumps(terrain, canopy, i, j):
         size *= .45 + .55 * min(1., 1.4 * alive) if wet <= 0 else 1.
         if wet > 0:
             if wet < .55 and patches(x + 40, z) > .1 and pick < .75:
-                cover, y = "reeds", terrain.water
+                cover, y = "reeds", y + wet
             elif .5 < wet < 1.5 and patches(x, z + 70) > .35 and pick < .30:
-                cover, y = "lilies", terrain.water
+                cover, y = "lilies", y + wet
             else:
                 continue
         else:
@@ -212,7 +224,7 @@ def clumps(terrain, canopy, i, j):
                         break
             if -.10 < wet and patches(x + 40, z) > 0:
                 cover = "reeds"
-        light = min(LIGHTS - 1, int((canopy.light(x, y, z) if light is None else light) * LIGHTS))
+        light = LIGHTS - 1 if terrain.cast else min(LIGHTS - 1, int((canopy.light(x, y, z) if light is None else light) * LIGHTS))
         lean = (0., 0., 0., 1.)
         if cover not in ("reeds", "lilies"):
             climb = [(terrain.height(x + a, z + b) - y) / .4 for a, b in ((.4, 0), (0, .4))]
@@ -232,16 +244,3 @@ def corners(terrain):
     wide, high = int(5 * WIDE / FINE_WATER), int(3.6 * WIDE / FINE_WATER)
     places = [(POND[0] + (i - wide / 2) * FINE_WATER, POND[1] + (j - high / 2) * FINE_WATER) for j in range(high + 1) for i in range(wide + 1)]
     return wide + 1, [(x, z, terrain.height(x, z)) for x, z in places]
-
-
-def surface(terrain, bed):
-    """The water: the grid of the pond, with the depth and the light of each corner."""
-    row, places = bed
-    vertices, indices, level, light = array("f"), array("I"), terrain.water, terrain.canopy.light
-    wet = [level - ground > -.02 for *_, ground in places]
-    for x, z, ground in places:
-        vertices.extend((x, level, z, 0, 1, 0, level - ground, light(x, level, z)))
-    for a in range(len(places) - row):
-        if (a + 1) % row and any(wet[n] for n in (a, a + 1, a + row, a + row + 1)):
-            indices.extend((a, a + row, a + 1, a + 1, a + row, a + row + 1))
-    return vertices, indices

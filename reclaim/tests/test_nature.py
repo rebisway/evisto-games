@@ -191,7 +191,7 @@ class NatureTest(unittest.TestCase):
         for name, light in clumps(self.terrain, self.terrain.canopy, i - 4, j + 2):
             self.assertIn(name, COVERS)
             self.assertIn(light, range(4))
-        vertices, indices = surface(self.terrain, corners(self.terrain))
+        vertices, indices = surface(corners(self.terrain), self.terrain.water, self.terrain.canopy.light)
         self.assertLess(max(indices), len(vertices) // 8)
 
 

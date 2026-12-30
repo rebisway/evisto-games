@@ -132,6 +132,17 @@ def spade():
     return shape
 
 
+def bucket(full=False):
+    """Hung by its handle from the hand."""
+    shape = Shape().turned((0, -.46, 0), ((.10, 0), (.14, .27), (.147, .275), (.135, .275), (.10, .03)), "tin", sides=20)
+    for side in (-1, 1):
+        shape.bar((side * .143, -.20, 0), (side * .09, -.06, 0), .005, "steel", 6)
+    shape.bar((-.09, -.06, 0), (.09, -.06, 0), .009, "wood", 8)
+    if full:
+        shape.turned((0, -.24, 0), ((.13, 0), (.02, .004)), "blue", sides=20, tone=1.3)
+    return shape
+
+
 def hammer():
     shape = Shape().loft((0, 0, 0), ((-.12, .017, .014), (-.02, .015, .012), (.12, .012, .010), (.33, .013, .010)), "wood", (0, math.pi / 2, 0), 10)
     shape.box((0, 0, .32), (.028, .05, .032), "steel")
