@@ -2,7 +2,6 @@
 import math
 
 from .camp import HOME, WATER
-from .plants import DAYS
 from .pond import POND, moisture
 
 BUCKET = .01            # m³
@@ -45,6 +44,11 @@ class Watering:
         self.targets = []           # places being watered
 
     @property
+    def growing(self):
+        """All that can be watered."""
+        return [*self.nature.plants, *self.yard.beds]
+
+    @property
     def sources(self):
         found = [self.barrels, *self.terrain.basins]
         if self.terrain.water > -math.inf:
@@ -62,14 +66,19 @@ class Watering:
         return None
 
     def thirsty(self, plant):
-        return (plant.kind in DAYS and 0 <= plant.wet < THIRSTY and not plant.ripe
+        return (0 <= plant.wet < THIRSTY and not plant.ripe
                 and moisture(self.terrain, plant.x, plant.z) < DAMP)
+
+    def beside(self, plant):
+        """Where one pours the water: on a plant, or from the side of a bed."""
+        places = getattr(plant, "stands", ((plant.x, plant.z),))
+        return next((place for place in places if self.paths.far(place) < math.inf), places[0])
 
     def next(self, taps=(), reach=0.):
         """(source, where to fill the bucket, place to water) of the next walk, or None. The plants closer than `reach` to a tap need none."""
         if len(self.targets) >= self.yard.count("bucket"):
             return None
-        plants = [(plant.x, plant.z) for plant in self.nature.plants if self.thirsty(plant) and all(math.dist((plant.x, plant.z), tap) >= reach for tap in taps)]
+        plants = [self.beside(plant) for plant in self.growing if self.thirsty(plant) and all(math.dist((plant.x, plant.z), tap) >= reach for tap in taps)]
         plants = [place for place in plants if all(math.dist(place, other) > AROUND for other in self.targets) and self.paths.far(place) < math.inf]
         if not plants:
             return None
@@ -81,12 +90,12 @@ class Watering:
     def rain(self, volume):
         """A part of a shower."""
         self.barrels.pour(volume)
-        for plant in self.nature.plants:
+        for plant in self.growing:
             if plant.wet >= 0:
                 plant.wet = max(plant.wet, SHOWER)
 
     def soak(self, place, around=AROUND):
         """Water is poured there."""
-        for plant in self.nature.plants:
+        for plant in self.growing:
             if plant.wet >= 0 and math.dist((plant.x, plant.z), place) < around:
                 plant.wet = KEEPS

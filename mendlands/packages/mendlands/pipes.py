@@ -216,7 +216,7 @@ class Pipes:
     # --- water
 
     def thirsty(self, line):
-        return any(self.watering.thirsty(plant) and math.dist((plant.x, plant.z), line.points[-1]) < SPRAY for plant in self.watering.nature.plants)
+        return any(self.watering.thirsty(plant) and math.dist((plant.x, plant.z), line.points[-1]) < SPRAY for plant in self.watering.growing)
 
     def wanted(self, line, least=0.):
         """Whether there is water to bring, and use for it."""

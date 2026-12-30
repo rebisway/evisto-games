@@ -3,10 +3,12 @@ import math
 
 from .agents import TOOLS
 from .basins import RADIUS
-from .chores import Boil, Build, Craft, Dig, Drink, Haul, Lay, Pump, Sort, Water
+from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pump, Sort, Sow, Till, Water
 from .drinking import PARCHED
+from .garden import DAYS, Garden
 from .improvements import IMPROVEMENTS, Works
 from .knowledge import KNOWLEDGE
+from .meals import HUNGRY
 from .missions import PLAYABLE
 from .places import PLANS, TO_BUILD
 from .planting import Spot
@@ -25,10 +27,16 @@ EIGHTH = math.tau / 8       # turn of a place in the hand
 def doing(tr, town, agent):
     if agent.state == "rest" and town.sleeping:
         return tr("sleep")
+    if town.meals.eating(agent):
+        return tr("eating")
     if agent.state == "work" and isinstance(agent.item, Spot):
         return tr("planting")
     if isinstance(agent.item, Drink):
         return tr("drinking" if agent.state == "work" else "to_drink")
+    if isinstance(agent.item, Cook):
+        return tr("cooking" if agent.item.full else "to_cook")
+    if agent.state == "work" and isinstance(agent.item, Sow):
+        return tr("harvesting" if isinstance(agent.item, Harvest) else "sowing")
     if isinstance(agent.item, Boil):
         return tr("boiling" if agent.item.full else "to_boil")
     if agent.state == "work" and isinstance(agent.item, Craft):
@@ -37,7 +45,7 @@ def doing(tr, town, agent):
         return tr("laying" if isinstance(agent.item, Lay) else "pumping" if agent.state == "work" else "to_pump")
     if isinstance(agent.item, Water):
         return tr("watering" if agent.item.full else "to_water")
-    if agent.state == "work" and isinstance(agent.item, Dig):
+    if agent.state == "work" and isinstance(agent.item, (Dig, Till)):
         return tr("digging")
     if agent.state == "work" and isinstance(agent.item, (Build, Sort)):
         return tr("building" if isinstance(agent.item, Build) else "sorting_waste")
@@ -170,7 +178,7 @@ def describe(tr, town, chosen):
     if kind == "agent":
         agent = town.agents[number]
         tool = tr("with_tool", tr(agent.tool)) if agent.ready else ""
-        return tr("agent", agent.name, doing(tr, town, agent), tool, agent.carried, agent.limit) + (tr("is_parched") if agent.thirst >= PARCHED else "")
+        return tr("agent", agent.name, doing(tr, town, agent), tool, agent.carried, agent.limit) + (tr("is_parched") if agent.thirst >= PARCHED else tr("is_hungry") if agent.hunger >= HUNGRY else "")
     if kind == "ruin":
         name = tr(RUINS[number].kind)
         if not town.whole[number]:
@@ -202,7 +210,16 @@ def draw_improve(bar, tr, town, place):
         town.give_up(works) if works else town.improve(place)
 
 
+def describe_garden(tr, town, garden):
+    """Both beds, then what lies there."""
+    states = [tr("bed_bare") if not bed.sown else tr("bed_ripe") if bed.ripe else tr("bed_grows", 100 * bed.age / DAYS) + (tr("thirsty") if town.watering.thirsty(bed) else "")
+              for bed in garden.beds]
+    return tr("garden_holds", " · ".join(states), garden.total)
+
+
 def describe_place(tr, town, place):
+    if place.built and isinstance(place, Garden):
+        return describe_garden(tr, town, place)
     if place.built and isinstance(place, Tower):
         return tr("tower_holds", place.tank.volume, place.tank.holds) + bettered(tr, town, place)
     if place.built and place.kind == "shelter":

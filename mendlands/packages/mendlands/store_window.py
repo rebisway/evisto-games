@@ -3,8 +3,8 @@ from .place_view import PILES
 from .toolbar import SHORT, TEXT
 from .window import MARGIN, WIDE, Window
 
-ROW = 6                     # pictures in a row of materials
-STOCK, TOOL, SEED = 86., 72., 84.
+ROW = 7                     # pictures in a row of materials
+STOCK, TOOL, SEED = 76., 72., 84.
 
 
 class StoreWindow(Window):
@@ -16,11 +16,13 @@ class StoreWindow(Window):
         y = self.tools(tr, game, town, self.heading(tr("tools"), y + 2, tr("tools_help")))
         y = self.seeds(tr, game, town.nature.seeds, self.heading(tr("seeds"), y + 28, tr("seeds_help")))
         drinking = town.drinking
-        y = self.heading(tr("water"), y + 28, tr("filter_left", 1000 * drinking.media) if drinking.media else tr("no_filter"))
+        y = self.heading(tr("water_food"), y + 28, tr("filter_left", 1000 * drinking.media) if drinking.media else tr("no_filter"))
         self.text(tr("barrels", 1000 * town.watering.barrels.volume), 10, y + 12, size=.95)
         self.text(tr("to_drink_left", 1000 * drinking.cask), WIDE / 2, y + 12, SHORT if drinking.low else TEXT, .95)
+        meals = town.meals
+        self.text(tr("meals_left", meals.portions, meals.portions / meals.day, meals.raw), 10, y + 36, SHORT if meals.low else TEXT, .95)
         if tanks := town.yard.tanks:
-            self.text(tr("in_towers", sum(tank.volume for tank in tanks), sum(tank.holds for tank in tanks)), 10, y + 36, size=.95)
+            self.text(tr("in_towers", sum(tank.volume for tank in tanks), sum(tank.holds for tank in tanks)), 10, y + 60, size=.95)
 
     def stocks(self, tr, yard, y):
         for n, kind in enumerate(PILES):

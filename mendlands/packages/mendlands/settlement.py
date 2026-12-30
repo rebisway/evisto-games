@@ -9,12 +9,14 @@ from . import basins
 from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
 from .arrivals import Arrivals
 from .camp import BEDS, CASK, FILTER, HOME, SEATS, closed_cells, solids
-from .chores import Chore, Craft, Dig, Drink, Haul, Sort, Water, facing
+from .chores import Chore, Craft, Dig, Drink, Harvest, Haul, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
 from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
 from .improvements import IMPROVEMENTS, Works, ease
+from .garden import YIELD
 from .knowledge import Learned
+from .meals import HUNGRY, Meals
 from .nature import Nature
 from .navigation import Paths
 from .pipes import SPRAY, Pipes
@@ -54,6 +56,7 @@ class Settlement:
         self.drinking = Drinking(self.watering, self.yard, self.pipes.beside)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES[:len(BEDS)])]
+        self.meals = Meals(self)
         self.arrivals = Arrivals(self)
         self.learned = Learned(self)
         self.records = Counter()        # kg sorted, and kg or number of each thing made, since the beginning
@@ -348,6 +351,9 @@ class Settlement:
             inputs = RECIPES["filter"].inputs
             self.drop("scrap_metal", inputs["scrap_metal"], *FILTER)
             self.drop("inert_residue", sum(inputs.values()) - inputs["scrap_metal"], *FILTER)
+        for bed in self.yard.beds:
+            bed.grow(self.terrain, MINUTES_PER_TICK / 1440)
+        self.meals.step(minutes)
         for agent in self.agents:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
@@ -367,7 +373,7 @@ class Settlement:
             else:
                 self.arrive(agent)
         elif agent.state == "work":
-            speed = (TOOLS[agent.tool][0] if agent.tool else HANDS) * (SLOWED if agent.thirst >= PARCHED else 1)
+            speed = (TOOLS[agent.tool][0] if agent.tool else HANDS) * (SLOWED if agent.thirst >= PARCHED or agent.hunger >= HUNGRY else 1)
             if isinstance(agent.item, (Sort, Craft)) and not agent.item.by_fire:
                 speed *= ease(agent.item.site)
             agent.done += speed * MINUTES_PER_TICK / 60
@@ -436,6 +442,8 @@ class Settlement:
     def record(self, chore):
         if isinstance(chore, Sort):
             self.records["sorted"] += chore.kg
+        elif isinstance(chore, Harvest):
+            self.records["harvested"] += YIELD
         elif isinstance(chore, Craft):
             self.records.update(RECIPES[chore.name].outputs or {chore.name: 1})
 
@@ -461,7 +469,9 @@ class Settlement:
             self.go(agent, "walk", drink.place)
             return
         if self.busy(agent):
-            chore = None if agent.load else self.drinking.low and self.drinking.to_boil() or self.yard.urgent(self.tools_for(agent))
+            chore = None if agent.load else self.drinking.low and self.drinking.to_boil() or self.meals.low and self.meals.to_cook() or self.yard.urgent(self.tools_for(agent))
+            if not chore and not agent.load and not agent.tool:
+                chore = self.yard.to_tend()
             if not chore and not agent.load and not agent.tool and (walk := self.watering.next(self.pipes.taps, SPRAY)):
                 chore = Water(self.watering, *walk)
             if not chore and not agent.load:
@@ -470,7 +480,7 @@ class Settlement:
                 self.go(agent, "deliver", HOME)         # give the tool back first
                 return
             found = (chore, self.able(chore)[0] if chore.tool_for else None) if chore else self.best(agent)
-            if not found and not agent.load and not agent.tool and (chore := self.yard.spare() or self.drinking.to_boil() or self.pipes.to_pump(plants=False)):
+            if not found and not agent.load and not agent.tool and (chore := self.yard.spare() or self.drinking.to_boil() or self.meals.to_cook() or self.pipes.to_pump(plants=False)):
                 found = chore, None
             if found:
                 agent.item, tool = found
@@ -557,6 +567,8 @@ class Settlement:
         """Why no more marked waste is collected, or None when all goes well."""
         if self.drinking.cask < PARCHED and any(agent.thirst >= PARCHED for agent in self.agents):
             return "parched"
+        if self.meals.portions < 1 and any(agent.hunger >= HUNGRY for agent in self.agents):
+            return "hungry"
         waiting = [item for item in chain(self.items, self.spots) if item.marked and item.agent is None]
         if not waiting:
             return "wanting" if self.yard.wanting else None

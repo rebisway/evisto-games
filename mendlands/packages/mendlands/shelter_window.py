@@ -27,7 +27,7 @@ class ShelterWindow(Window):
         if arrivals.full:
             self.text(tr("camp_full"), MARGIN, y + 10, GOOD, .85)
             return
-        values = {"free_bed": (max(0, arrivals.beds - len(town.agents)),), "enough_water": (AHEAD, 1000 * arrivals.water, 1000 * arrivals.needed), "enough_work": ()}
+        values = {"free_bed": (max(0, arrivals.beds - len(town.agents)),), "enough_water": (AHEAD, 1000 * arrivals.water, 1000 * arrivals.needed), "enough_food": (AHEAD, arrivals.town.meals.food, arrivals.rations), "enough_work": ()}
         for name, met in arrivals.conditions.items():
             self.text(tr(name, *values[name]), MARGIN, y + 10, GOOD if met else SHORT, .85)
             self.text(tr("met" if met else "missing"), WIDE - MARGIN, y + 10, GOOD if met else SHORT, .8, "left")

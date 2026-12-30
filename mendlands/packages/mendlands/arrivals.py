@@ -4,12 +4,13 @@ from random import Random
 from .agents import MOST, NAMES, Agent
 from .camp import BEDS, SEATS
 from .drinking import NEED
+from .meals import HOURS
 from .places import SLEEPERS
 
 EVERY = 2 * 1440        # minutes between two arrivals
 HOUR = 9 * 60           # minute of the day when they come
 GROUP = 3               # people at most at once
-AHEAD = 3               # days of water there must be, newcomers included
+AHEAD = 3               # days of water and food there must be, newcomers included
 ROAD = 4., 90.          # where they enter the map, west of the camp
 APART = 1.2             # metres between two of them
 
@@ -64,6 +65,11 @@ class Arrivals:
         return (len(self.town.agents) + 1) * NEED * AHEAD
 
     @property
+    def rations(self):
+        """Portions for one more person to come."""
+        return (len(self.town.agents) + 1) * len(HOURS) * AHEAD
+
+    @property
     def work(self):
         """Whether something is left to do."""
         town = self.town
@@ -73,7 +79,7 @@ class Arrivals:
     @property
     def conditions(self):
         """{name in the texts: whether it is met}"""
-        return {"free_bed": self.beds > len(self.town.agents), "enough_water": self.water >= self.needed, "enough_work": self.work}
+        return {"free_bed": self.beds > len(self.town.agents), "enough_water": self.water >= self.needed, "enough_food": self.town.meals.food >= self.rations, "enough_work": self.work}
 
     @property
     def full(self):
@@ -85,7 +91,7 @@ class Arrivals:
         if self.full or not self.welcome or not all(self.conditions.values()):
             return 0
         here = len(self.town.agents)
-        return min(GROUP, MOST - here, self.beds - here, int(self.water / (NEED * AHEAD) + 1e-9) - here)
+        return min(GROUP, MOST - here, self.beds - here, int(self.water / (NEED * AHEAD) + 1e-9) - here, int(self.town.meals.food / (len(HOURS) * AHEAD) + 1e-9) - here)
 
     @property
     def wait(self):

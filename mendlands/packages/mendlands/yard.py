@@ -4,8 +4,9 @@ import math
 from .agents import CARRY
 from .basins import REACH
 from .camp import BEDS, CASK, COOK, FILTER, HOME, SEATS
-from .chores import LOT, STINT, Build, Craft, Dig, Haul, Sort
+from .chores import LOT, STINT, Build, Craft, Dig, Harvest, Haul, Sort, Sow, Till
 from .places import Place, first_depot
+from .garden import YIELD, Garden
 from .pond import in_hollow
 from .rainwater import RainSheet, Tower
 from .workshop import LONGEST, RECIPES, Workshop
@@ -50,6 +51,14 @@ class Yard:
         return [place for place in self.places if place.built and isinstance(place, RainSheet)]
 
     @property
+    def gardens(self):
+        return [place for place in self.places if place.built and isinstance(place, Garden)]
+
+    @property
+    def beds(self):
+        return [bed for garden in self.gardens for bed in garden.beds]
+
+    @property
     def barrows(self):
         return self.count("wheelbarrow")
 
@@ -71,6 +80,8 @@ class Yard:
         if any(math.dist(point, (basin.x, basin.z)) < REACH for basin in terrain.basins for point in (*place.corners, place.front)):
             return "taken"
         if any(terrain.slope(terrain.cell(*point)) > STEEP for point in place.corners):
+            return "steep_place"
+        if isinstance(place, Garden) and place.uneven(terrain):
             return "steep_place"
         if in_hollow(terrain, place.x, place.z):
             return "hollow"
@@ -156,11 +167,12 @@ class Yard:
             for kind in site.missing:
                 if haul := self.source(kind, site, built):
                     return haul
-        if any("build" in tasks for tasks in tools.values()):
-            for site in self.sites:
+        for site in self.sites:
+            work = Till if isinstance(site, Garden) else Build
+            if any(work.tool_for in tasks for tasks in tools.values()):
                 if not site.missing and site.done + site.under_way < site.plan.effort:
                     if point := self.beside(site, (site.done + site.under_way) // STINT):
-                        return Build(site, *point, min(STINT, site.plan.effort - site.done - site.under_way))
+                        return work(site, *point, min(STINT, site.plan.effort - site.done - site.under_way))
         if any("dig" in tasks for tasks in tools.values()):
             for basin in self.terrain.basins:
                 if basin.done + basin.under_way < basin.effort:
@@ -183,6 +195,17 @@ class Yard:
                 return haul
         return None
 
+    def to_tend(self):
+        """A bed to harvest or to sow, or None."""
+        for garden in self.gardens:
+            coming = YIELD * sum(bed.busy and bed.ripe for bed in garden.beds)
+            for number, bed in enumerate(garden.beds):
+                if bed.busy or bed.sown and not (bed.ripe and garden.total + coming + YIELD <= garden.capacity):
+                    continue
+                if stand := next((point for point in bed.stands if self.paths.far(point) < math.inf), None):
+                    return (Harvest if bed.ripe else Sow)(garden, number, *stand)
+        return None
+
     def spare(self):
         """What is done when nothing else is: bring the mixed waste to be sorted, finish it, and store what is sorted or made."""
         for area in self.places:
@@ -191,7 +214,7 @@ class Yard:
                     return haul
                 if not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
                     return Sort(area, area.free("mixed_waste"))
-            if area.built and area.kind in ("sorting", "craft_shop") and (haul := self.empty(area)):
+            if area.built and area.kind in ("sorting", "craft_shop", "garden") and (haul := self.empty(area)):
                 return haul
         return None
 

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "name": "garden",
+  "title": "Potagers et repas",
+  "presentation": "..",
+  "probe": "garden.py",
+  "script": "garden.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "grown", "channel": "mendlands_gardens", "op": "eq", "value": 3},
+    {"snapshot": "grown", "channel": "mendlands_portions", "op": "eq", "value": 7},
+    {"snapshot": "grown", "channel": "mendlands_vegetables", "op": "eq", "value": 10}
+  ],
+  "artifacts": ["values.txt", "front.png", "back.png", "store.png"],
+  "visual_review": true
+}

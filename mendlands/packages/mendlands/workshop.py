@@ -2,6 +2,7 @@
 from collections import Counter
 from dataclasses import dataclass
 
+from .garden import Garden
 from .places import Place
 from .rainwater import RainSheet, Tower
 
@@ -99,4 +100,4 @@ class Workshop(Place):
 
 def new_place(kind, *values):
     """A place of this kind, with the same values as those of its class."""
-    return {"craft_shop": Workshop, "water_tower": Tower, "rain_sheet": RainSheet}.get(kind, Place)(kind, *values)
+    return {"craft_shop": Workshop, "water_tower": Tower, "rain_sheet": RainSheet, "garden": Garden}.get(kind, Place)(kind, *values)

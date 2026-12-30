@@ -6,6 +6,7 @@ from . import basins, chores
 from .agents import TOOLS
 from .clock import SPEEDS
 from .debris import LOOKS, Item
+from .garden import Garden
 from .improvements import Works
 from .model import World
 from .navigation import Route
@@ -32,7 +33,7 @@ def pack(world, camera):
     """What to write. The people hold the reservations: the room kept in the places and the owners of the tools follow."""
     town, terrain = world.settlement, world.terrain
     places = town.yard.places
-    agents = [{**values(agent, AGENT), "barrow": agent.barrow, "thirst": agent.thirst, "load": dict(agent.load), "item": agent.item.id if isinstance(agent.item, Item) else None,
+    agents = [{**values(agent, AGENT), "barrow": agent.barrow, "thirst": agent.thirst, "hunger": agent.hunger, "load": dict(agent.load), "item": agent.item.id if isinstance(agent.item, Item) else None,
                "chore": chores.pack(agent.item, town) if isinstance(agent.item, chores.Chore) else None,
                "stock": places.index(agent.stock) if agent.stock else None,
                "spot": town.spots.index(agent.item) if agent.item in town.spots else None,
@@ -42,7 +43,7 @@ def pack(world, camera):
             "depot": dict(town.depot.held), "places": [pack_place(place, places) for place in places[1:]],
             "items": [[getattr(item, name) for name in ITEM] for item in town.items], "agents": agents,
             "plants": [[getattr(plant, name) for name in PLANT] for plant in town.plants if plant.kind != "rock"], "seeds": dict(town.nature.seeds),
-            "basins": [basins.pack(basin) for basin in terrain.basins], "pipes": town.pipes.pack(), "drinking": town.drinking.pack(), "barrels": town.watering.barrels.volume,
+            "basins": [basins.pack(basin) for basin in terrain.basins], "pipes": town.pipes.pack(), "drinking": town.drinking.pack(), "meals": town.meals.portions, "barrels": town.watering.barrels.volume,
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
             "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome, "knowledge": sorted(town.learned.known)}
 
@@ -54,6 +55,8 @@ def pack_place(place, places):
     kept = [place.kind, place.x, place.z, place.turn, dict(place.held), place.done]
     if isinstance(place, Workshop):
         return kept + [list(place.orders), dict(place.made)]
+    if isinstance(place, Garden):
+        return kept + [[[bed.age, bed.wet] for bed in place.beds]]
     return kept + [place.tank.volume] if isinstance(place, Tower) else kept
 
 
@@ -110,12 +113,13 @@ def restore(world, saved):
     town.pipes.restore(saved.get("pipes", ()))
     if "drinking" in saved:
         town.drinking.restore(saved["drinking"])
+    town.meals.portions = float(saved.get("meals", town.meals.portions))
     town.depot.held = dict(saved["depot"])
     town.arrivals.restore(len(saved["agents"]), saved.get("welcome", True))
     for agent, kept in zip(town.agents, saved["agents"], strict=True):
         for name in AGENT:
             setattr(agent, name, kept[name])
-        agent.barrow, agent.thirst = kept.get("barrow", False), kept.get("thirst", 0.)
+        agent.barrow, agent.thirst, agent.hunger = kept.get("barrow", False), kept.get("thirst", 0.), kept.get("hunger", 0)
         agent.goal = agent.goal and tuple(agent.goal)
         if agent.state not in STATES or agent.tool and agent.tool not in TOOLS:
             raise ValueError("Unknown work")

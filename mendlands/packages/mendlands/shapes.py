@@ -19,7 +19,8 @@ PAINTS = {
     "khaki": (.47, .42, .32, CLOTH), "grey": (.32, .32, .34, CLOTH), "ochre": (.68, .42, .20, CLOTH), "sky": (.27, .42, .50, CLOTH),
     "olive": (.42, .48, .29, CLOTH), "shirt": (.76, .73, .65, CLOTH), "straw": (.74, .65, .44, CLOTH), "yellow": (.80, .60, .16, PLASTIC),
     "concrete": (.60, .58, .54, PLAIN), "gravel": (.63, .59, .52, PLAIN), "yellow_paint": (.74, .55, .17, METAL), "green_paint": (.33, .43, .37, METAL),
-    "fire": (1., .60, .16, PLAIN), "ember": (1., .82, .38, PLAIN), "gold": (1., .72, .25, PLAIN), "white": (1., 1., 1., PLAIN)}
+    "fire": (1., .60, .16, PLAIN), "ember": (1., .82, .38, PLAIN), "gold": (1., .72, .25, PLAIN), "white": (1., 1., 1., PLAIN),
+    "soil": (.25, .18, .12, PLAIN), "leaf": (.30, .47, .16, PLAIN), "cabbage": (.47, .60, .36, PLAIN), "carrot": (.86, .42, .11, PLAIN)}
 NUMBERS = {name: n for n, name in enumerate(PAINTS)}
 TONES = 16                  # tones of a paint, from 0.6 to 1.35 times its colour
 ROUND = 16                  # added to the tone of a surface without edges

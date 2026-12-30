@@ -35,6 +35,7 @@ class Agent:
     ready: bool = False         # the tool is in the hand, not at the camp any more
     done: float = 0.            # kg of the item already gathered
     thirst: float = 0.          # m³, see drinking.py
+    hunger: int = 0             # meals missed, see meals.py
     load: dict = field(default_factory=dict)
 
     @property

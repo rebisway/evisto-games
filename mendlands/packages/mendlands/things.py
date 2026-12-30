@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_camp, models_waste, models_yard
+from . import models_camp, models_garden, models_waste, models_yard
 from .basins import RADIUS
 from .camp import BARROWS, CASK, DEPOT, FILTER, FIRE, HUT, LOGS, RACK, TENTS, WATER
 from .light import corner_light
@@ -23,7 +23,7 @@ SIMPLER = ((90., .05), (220., .12))
 REACH = 6.          # metres around the place of a thing which hold all of it and its shadow
 WASTE = {"mixed_waste": (models_waste.sack, models_waste.cartons), "scrap_wood": (models_waste.planks, models_waste.pallet),
          "scrap_metal": (models_waste.sheets, models_waste.iron), "gravel": (models_yard.gravel,), "organic_waste": (models_yard.organic,),
-         "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,), "board": (models_yard.board,), "sand": (models_yard.sand,), "charcoal": (models_yard.charcoal,)}
+         "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,), "board": (models_yard.board,), "sand": (models_yard.sand,), "charcoal": (models_yard.charcoal,), "vegetables": (models_garden.vegetables,)}
 # height and width in metres of a piece of each kind in the depot
 PILES = {"mixed_waste": (.34, .62), "scrap_wood": (.17, .55), "scrap_metal": (.12, .55)}
 

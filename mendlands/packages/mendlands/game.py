@@ -23,7 +23,7 @@ from .shop_window import ShopWindow
 from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
-from .toolbar import GOOD, PALE, TEXT, Toolbar
+from .toolbar import GOOD, PALE, SHORT, TEXT, Toolbar
 from .town_panel import BASIN, PIPE, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
@@ -40,7 +40,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets", "missions", "goals", "people", "beds", "known", "improved")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets", "missions", "goals", "people", "beds", "known", "improved", "gardens", "portions", "vegetables")
 
 
 def terrain_water(world):
@@ -237,7 +237,7 @@ class Game:
             ui.data[RATE_KEY] = not ui.data.get(RATE_KEY)
         last = ((tr("rate", self.rate.fps, self.rate.worst), PALE) if ui.data.get(RATE_KEY)
                 else (tr("trees", town.nature.trees, 100 * town.nature.living), GOOD))
-        bar.figures((self.when(tr), TEXT), (tr("depot", town.yard.total, town.yard.capacity, town.left), TEXT), last, self.guide.line(tr, self.world.missions))
+        bar.figures((self.when(tr) + tr("meals", int(town.meals.portions)), SHORT if town.meals.low else TEXT), (tr("depot", town.yard.total, town.yard.capacity, town.left), TEXT), last, self.guide.line(tr, self.world.missions))
         bar.end()
 
     def clear(self):
@@ -402,6 +402,7 @@ class Game:
                   1000 * town.drinking.cask, 1000 * town.drinking.media,
                   1000 * sum(tank.volume for tank in town.yard.tanks), len(town.yard.sheets),
                   self.world.missions.done, len(self.world.missions.reached),
-                  len(town.agents), town.arrivals.beds, len(town.learned.known), sum(place.improved for place in town.yard.places))
+                  len(town.agents), town.arrivals.beds, len(town.learned.known), sum(place.improved for place in town.yard.places),
+                  len(town.yard.gardens), town.meals.portions, town.meals.raw)
         for name, value in zip(CHANNELS, values):
             ui.shared["mendlands_" + name] = value

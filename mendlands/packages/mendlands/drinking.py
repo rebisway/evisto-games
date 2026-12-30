@@ -59,6 +59,10 @@ class Drinking:
         """Take a pot of filtered water, or pour it back when below 0."""
         self.clear -= pots * POT
 
+    def pour(self, volume):
+        """Into the cask, or out of it when below 0."""
+        self.cask = max(0., self.cask + volume)
+
     def boiled(self):
         self.cask += POT
 

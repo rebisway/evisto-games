@@ -1,7 +1,7 @@
 """Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
 import math
 
-from mendlands import models_camp, models_nature, models_people, models_waste, models_water, models_yard
+from mendlands import models_camp, models_garden, models_nature, models_people, models_waste, models_water, models_yard
 from mendlands.agents import MOST
 from mendlands.game import Game, register
 from mendlands.nature_view import PLANT
@@ -257,7 +257,18 @@ def raised():
     return shape
 
 
-PAINT = {"pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+def patch():
+    """A corner of a raised bed, with one of each vegetable."""
+    shape = Shape().box((0, .02, 0), (1.5, .30, 1.0), "soil", tone=1.2)
+    for z in (-.53, .53):
+        shape.box((0, .04, z), (1.62, .40, .07), "wood", tone=1.1)
+    for x in (-.78, .78):
+        shape.box((x, .04, 0), (.07, .40, 1.0), "wood")
+    plants = ((models_garden.cabbage, -.45, .22, 1.5), (models_garden.cabbage, .12, .24, 1.4), (models_garden.carrots, .55, .2, 1.4), (models_garden.beans, -.5, -.3, .95), (models_garden.beans, .0, -.3, 1.), (models_garden.beans, .5, -.3, .95))
+    return join((shape, (0, 0, 0), 1, straight), *((make(), (x, .16, z), scale, straight) for make, x, z, scale in plants))
+
+
+PAINT = {"garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "new_game": lambda: arrow_round("yellow_paint"), "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,

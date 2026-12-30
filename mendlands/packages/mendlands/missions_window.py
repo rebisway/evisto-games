@@ -142,6 +142,14 @@ def show(game, name):
         else:
             game.placing = "shelter"
             game.look_at(*HOME)
+    elif name in ("garden", "harvest"):
+        gardens = town.yard.gardens if name == "harvest" else ()
+        if gardens:
+            game.look_at(gardens[0].x, gardens[0].z)
+            game.chosen = "place", town.yard.places.index(gardens[0])
+        else:
+            game.placing = "garden"
+            game.look_at(*HOME)
     elif name in ("hollow", "brought"):
         game.placing = BASIN if name == "hollow" else PIPE
         game.look_at(*WATER[:2])

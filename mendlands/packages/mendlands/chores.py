@@ -1,8 +1,9 @@
-"""Work which is not on the ground: carrying from a place to another, building, digging, sorting, making, watering, laying pipes, pumping, boiling water, drinking.
+"""Work which is not on the ground: carrying from a place to another, building, digging, sorting, making, watering, laying pipes, pumping, boiling water, drinking, sowing, harvesting, cooking.
 Each stands for a piece of waste in what the inhabitants do: the same names tell the same things."""
 import math
 
 from .camp import CASK, COOK, FIRE
+from .garden import CROP
 from .places import LOT
 from .watering import BUCKET
 from .workshop import RECIPES
@@ -57,6 +58,11 @@ class Build(Chore):
     def finish(self):
         self.give_up()
         self.site.build(self.kg)
+
+
+class Till(Build):
+    """The same on a garden, with a spade."""
+    tool_for = "dig"
 
 
 class Dig(Build):
@@ -115,6 +121,36 @@ class Boil(Water):
         self.drinking.boiled()
 
 
+class Cook(Water):
+    """Vegetables to take somewhere, then to cook with a pot of water."""
+    kg, by_fire = 30, True      # of what hands sort in the same time
+
+    def __init__(self, meals, source, load, full=False):
+        self.meals, self.source, self.load, self.full = meals, source, load, full
+        self.shore, (self.x, self.z) = source.front, COOK
+
+    def begin(self):
+        self.meals.cooking = True
+        if not self.full:
+            self.source.promise(CROP, self.load)
+
+    def fill(self):
+        self.source.take(CROP, self.load)
+        self.full = True
+
+    def give_up(self):
+        """The vegetables go back where they come from."""
+        self.meals.cooking = False
+        if self.full:
+            self.source.held[CROP] = self.source.held.get(CROP, 0) + self.load
+        else:
+            self.source.keep(CROP, self.load)
+
+    def finish(self):
+        self.meals.cooking = False
+        self.meals.cooked(self.load)
+
+
 class Drink(Chore):
     """Some water to drink at the cask."""
     kg = 4              # of what hands sort in the same time
@@ -163,6 +199,33 @@ class Pump(Chore):
         self.pipes.pump(self.line)
 
 
+class Sow(Chore):
+    """A bed to sow."""
+    kg = 40             # of what hands sort in the same time
+
+    def __init__(self, site, number, x, z):
+        self.site, self.number, self.x, self.z = site, number, x, z
+        self.bed = site.beds[number]
+
+    def begin(self):
+        self.bed.busy = True
+
+    def give_up(self):
+        self.bed.busy = False
+
+    def finish(self):
+        self.give_up()
+        self.bed.sow()
+
+
+class Harvest(Sow):
+    """A ripe bed to pick, whose crop is left in the garden."""
+
+    def finish(self):
+        self.give_up()
+        self.bed.harvest()
+
+
 class Sort(Chore):
     """A lot of mixed waste to sort by hand."""
 
@@ -209,6 +272,10 @@ class Craft(Chore):
 def pack(chore, town):
     """A chore as a list of names and numbers."""
     places = town.yard.places
+    if isinstance(chore, Cook):
+        return ["cook", places.index(chore.source), chore.load, chore.full]
+    if isinstance(chore, Sow):
+        return ["harvest" if isinstance(chore, Harvest) else "sow", places.index(chore.site), chore.number, chore.x, chore.z]
     if isinstance(chore, Boil):
         return ["boil", chore.shore, chore.place, chore.full]
     if isinstance(chore, Drink):
@@ -222,7 +289,7 @@ def pack(chore, town):
     if isinstance(chore, Haul):
         return ["haul", chore.kind, chore.kg, places.index(chore.source), places.index(chore.target)]
     if isinstance(chore, Build):
-        return ["build", places.index(chore.site), chore.x, chore.z, chore.kg]
+        return ["till" if isinstance(chore, Till) else "build", places.index(chore.site), chore.x, chore.z, chore.kg]
     if isinstance(chore, Craft):
         return ["craft", places.index(chore.site), chore.name]
     return ["sort", places.index(chore.site), chore.kg]
@@ -231,6 +298,8 @@ def pack(chore, town):
 def unpack(saved, town):
     places = town.yard.places
     name, *values = saved
+    if name == "cook":
+        return Cook(town.meals, places[values[0]], *values[1:])
     if name == "boil":
         return Boil(town.drinking, *values)
     if name == "drink":
@@ -244,7 +313,7 @@ def unpack(saved, town):
     if name == "haul":
         kind, kg, source, target = values
         return Haul(kind, kg, places[source], places[target])
-    return {"build": Build, "sort": Sort, "craft": Craft}[name](places[values[0]], *values[1:])
+    return {"build": Build, "till": Till, "sow": Sow, "harvest": Harvest, "sort": Sort, "craft": Craft}[name](places[values[0]], *values[1:])
 
 
 def facing(chore):
