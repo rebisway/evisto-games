@@ -31,7 +31,7 @@ shot {out}/close.png
 wheel -30
 wait 400
 channels "{out}/values.txt" wide
-key c
+key v
 wait 200
 channels "{out}/values.txt" shared
 key x

@@ -1,0 +1,52 @@
+"""Soft shadows of the things on the ground. Each is a piece of ground drawn again a little higher, darker in its middle."""
+from array import array
+import math
+
+from .light import corner_light
+from .terrain import SUN, SUN_FLAT
+from .turns import product, yaw
+
+SIDES = 10                  # of each rounded end
+LIFT = .035                 # metres above the ground
+AWAY = yaw(math.atan2(-SUN[0], -SUN[2]))        # from the sun, along +z
+# half width and height in metres of what makes each shadow
+SIZES = {"sack": (.42, .40), "cartons": (.50, .36), "planks": (.62, .14), "pallet": (.66, .15), "sheets": (.70, .16), "iron": (.55, .22),
+         "person": (.27, 1.55), "sitting": (.36, .85), "hut": (2.6, 2.9), "tent": (1.35, 1.2), "depot": (2.6, 2.2), "fireplace": (.85, .2),
+         "log": (.55, .35), "rack": (.55, 1.2), "water": (.85, .85)}
+
+
+def patch(name):
+    """Long rounded shape from below the thing to the end of its shadow; the uv are its distance from the middle line."""
+    wide, high = SIZES[name]
+    long = high * SUN_FLAT / SUN[1]
+    vertices = array("f")
+    ends = [math.pi * k / SIDES for k in range(SIDES + 1)]
+    around = [(-math.cos(a), long, math.sin(a)) for a in ends] + [(math.cos(a), 0, -math.sin(a)) for a in ends]
+    for (s0, z0, t0), (s1, z1, t1) in zip(around, around[1:] + around[:1]):
+        for z, s, t in ((z0, 0, 0), (z0, s0, t0), (z1, s1, t1), (z0, 0, 0), (z1, s1, t1), (z1, 0, 0)):
+            vertices.extend((s * wide, 0, z + t * wide, 0, 1, 0, s, t))
+    return vertices
+
+
+def ground_color(terrain, x, z, brush=0):
+    """Colour which tells the shader about the ground of a shadow: its grass, the brush, its light on 16 levels."""
+    size = terrain.cell_m
+    sun, sky = corner_light(terrain, round(x / size), round(z / size))
+    i, j = int(x / size), int(z / size)
+    u, v = x / size - i, z / size - j
+    soil = sum(terrain.soil(i + a, j + b) * (u if a else 1 - u) * (v if b else 1 - v) for a in (0, 1) for b in (0, 1))
+    return f"#{8 + round(24 * soil):02X}{round(10 * brush):02X}{16 * round(15 * sun) + round(15 * sky):02X}"
+
+
+def lean(terrain, x, z):
+    """Turn which lays a thing along the slope."""
+    y, step = terrain.height(x, z), .4
+    dx, dz = (terrain.height(x + step, z) - y) / step, (terrain.height(x, z + step) - y) / step
+    turn = math.sin(math.atan(dz) / -2), 0., math.sin(math.atan(dx) / 2), 1.
+    long = math.sqrt(sum(v * v for v in turn))
+    return tuple(v / long for v in turn)
+
+
+def shadow_place(terrain, x, z, scale=1.):
+    """The 8 numbers of a copy."""
+    return x, terrain.height(x, z) + LIFT, z, scale, *product(lean(terrain, x, z), AWAY)

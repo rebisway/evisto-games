@@ -1,0 +1,215 @@
+"""The inhabitants and their work: they collect the waste the player marked and carry it to the depot."""
+import math
+
+from .agents import CARRY, NAMES, TOOLS, WALK, Agent
+from .camp import BEDS, HOME, SEATS, closed_cells
+from .clock import MINUTES_PER_TICK
+from .debris import scatter_debris
+from .navigation import Paths
+from .stock import Stock
+
+NEARBY = 40.                            # metres to the next piece of a same trip
+WORK_HOURS = ((8, 12), (13, 17))
+NIGHT = 22, 6
+ARM = .8                                # metres between somebody and the waste they collect
+CAPACITY = 250                          # kg in the first depot
+START_STOCK = {"scrap_wood": 30, "scrap_metal": 12, "gravel": 12}
+
+
+class Settlement:
+    def __init__(self, terrain, seed):
+        self.terrain = terrain
+        self.paths = Paths(terrain, HOME, closed_cells(terrain))
+        self.items = scatter_debris(terrain, self.paths, seed)
+        self.depot = Stock(CAPACITY, START_STOCK)
+        self.tools = dict.fromkeys(TOOLS)       # who has each of them
+        self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES)]
+        self.minutes = 0
+        self.reason = None      # why marked waste waits
+        self.changes = 0        # grows when the waste on the ground changes
+
+    # --- orders of the player
+
+    def mark(self, item, wanted=True):
+        """Ask for a piece of waste to be collected, or take the order back."""
+        if item.gone or item.marked == wanted:
+            return
+        item.marked = wanted
+        self.changes += 1
+        if not wanted and item.agent is not None:
+            agent = self.agents[item.agent]
+            self.release(agent)
+            self.choose(agent)
+        self.reason = self.why()
+
+    def brush(self, a, b, radius, wanted=True):
+        """Mark all the waste closer than `radius` to the line between two points."""
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        length = dx * dx + dz * dz or 1.
+        for item in self.items:
+            x, z = item.x - a[0], item.z - a[1]
+            t = min(1., max(0., (x * dx + z * dz) / length))
+            if math.hypot(x - t * dx, z - t * dz) < radius:
+                self.mark(item, wanted)
+
+    # --- time
+
+    @property
+    def hour(self):
+        return self.minutes / 60 % 24
+
+    @property
+    def working(self):
+        return any(start <= self.hour < end for start, end in WORK_HOURS)
+
+    @property
+    def sleeping(self):
+        return self.hour >= NIGHT[0] or self.hour < NIGHT[1]
+
+    @property
+    def fire(self):
+        """Whether the fire of the camp is lit: around the meals and at night."""
+        return not self.working
+
+    def step(self, minutes):
+        """One tick, which ends at this minute of the game."""
+        self.minutes = minutes
+        if self.paths.version != self.terrain.version:
+            self.follow_relief()
+        for agent in self.agents:
+            self.act(agent)
+        self.reason = self.why()
+
+    def act(self, agent):
+        if agent.state in ("fetch", "walk") and not self.working:
+            self.release(agent)
+            self.choose(agent)
+        if agent.route:
+            agent.before = agent.along
+            if agent.along < agent.route.length:
+                agent.along = min(agent.route.length, agent.along + WALK)
+                agent.x, agent.z, agent.heading = agent.route.at(agent.along)
+            else:
+                self.arrive(agent)
+        elif agent.state == "work":
+            agent.done += TOOLS[agent.tool][0] * MINUTES_PER_TICK / 60
+            if agent.done >= agent.item.kg:
+                self.pick_up(agent)
+        else:
+            self.choose(agent)
+
+    def arrive(self, agent):
+        agent.route = None
+        if agent.state == "fetch":
+            agent.ready = True
+            self.go(agent, "walk", (agent.item.x, agent.item.z))
+        elif agent.state == "walk":
+            agent.state, agent.done = "work", 0.
+        elif agent.state == "deliver":
+            self.depot.receive(agent.load)
+            self.tools[agent.tool] = None
+            agent.load, agent.tool, agent.ready = {}, None, False
+            self.choose(agent)
+        else:
+            agent.state = "rest"
+            agent.heading = agent.goal[2]
+
+    def pick_up(self, agent):
+        item, agent.item = agent.item, None
+        item.gone, item.agent, item.marked = True, None, False
+        agent.load[item.kind] = agent.load.get(item.kind, 0) + item.kg
+        self.changes += 1
+        self.choose(agent)
+
+    def release(self, agent):
+        """Give up the piece of waste in charge, which stays on the ground."""
+        if agent.item:
+            self.depot.forget(agent.item.kg)
+            agent.item.agent = agent.item = None
+
+    # --- decisions
+
+    def choose(self, agent):
+        """Next thing to do for somebody free, wherever they stand."""
+        if self.working:
+            found = self.best(agent)
+            if found:
+                agent.item, tool = found
+                agent.item.agent = agent.id
+                self.depot.expect(agent.item.kg)
+                if agent.tool is None:
+                    agent.tool, self.tools[tool] = tool, agent.id
+                if agent.ready:
+                    self.go(agent, "walk", (agent.item.x, agent.item.z))
+                else:
+                    self.go(agent, "fetch", HOME)
+                return
+        if agent.tool:
+            self.go(agent, "deliver", HOME)
+            return
+        place = (BEDS if self.sleeping else SEATS)[agent.id]
+        if agent.goal != place or agent.state != "rest":
+            if math.dist((agent.x, agent.z), place[:2]) < .1:
+                agent.goal, agent.state, agent.route, agent.heading = place, "rest", None, place[2]
+            else:
+                self.go(agent, "home", place)
+
+    def best(self, agent):
+        """The nearest marked waste this person can collect now, with the tool for it."""
+        tools = [agent.tool] if agent.tool else sorted((t for t, owner in self.tools.items() if owner is None),
+                                                       key=lambda t: -TOOLS[t][0])
+        room = min(CARRY - agent.carried, self.depot.room)
+        found, nearest = None, NEARBY if agent.load else math.inf
+        for item in self.items:
+            if not item.marked or item.agent is not None or item.kg > room:
+                continue
+            tool = next((t for t in tools if item.kind in TOOLS[t][1]), None)
+            if tool is None or self.paths.far((item.x, item.z)) == math.inf:
+                continue
+            away = math.dist((item.x, item.z), (agent.x, agent.z))
+            if away < nearest:
+                found, nearest = (item, tool), away
+        return found
+
+    def go(self, agent, state, place):
+        """Leave for a place. Without a way there, the relief being what it is, the person stays."""
+        route = self.paths.route((agent.x, agent.z), place[:2])
+        agent.goal = place
+        if route:
+            route.short = ARM if state == "walk" else 0.
+            agent.state, agent.route, agent.along, agent.before = state, route, 0., 0.
+        else:
+            self.release(agent)
+            agent.state, agent.route = "stuck", None
+
+    def follow_relief(self):
+        """The ground has changed: look for the ways again."""
+        self.paths.update()
+        for agent in self.agents:
+            if agent.route:
+                self.go(agent, agent.state, agent.goal)
+
+    def why(self):
+        """Why no more marked waste is collected, or None when all goes well."""
+        waiting = [item for item in self.items if item.marked and item.agent is None]
+        if not waiting:
+            return None
+        if not self.working:
+            return "after_hours"
+        reached = [item for item in waiting if self.paths.far((item.x, item.z)) < math.inf]
+        if not reached:
+            return "no_way"
+        if self.depot.room < min(item.kg for item in reached):
+            return "full"
+        return None
+
+    # --- figures
+
+    @property
+    def left(self):
+        """kg of waste on the ground."""
+        return sum(item.kg for item in self.items if not item.gone)
+
+    @property
+    def carried(self):
+        return sum(agent.carried for agent in self.agents)

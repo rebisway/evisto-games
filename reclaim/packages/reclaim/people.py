@@ -1,0 +1,115 @@
+"""Drawing of the inhabitants, in the pose of what they do."""
+from array import array
+from dataclasses import dataclass
+import math
+
+from . import models_people
+from .shapes import THING, pointer
+from .turns import moved, pitch, product, yaw
+
+LANE = .55          # metres between two people on the same way
+# jacket, trousers, skin, hair, its style, hat of each inhabitant
+LOOKS = (("ochre", "denim", "skin2", "brown_hair", "tail", None), ("sky", "khaki", "skin1", "fair_hair", "beard", "straw"),
+         ("olive", "grey", "skin3", "black_hair", "bun", "yellow"))
+# metres: height of the hips, from the hips to the neck and to the shoulders, half width of the hips and of the shoulders, bones
+HIP, NECK, SHOULDER = .92, .60, .445
+HIPS, SHOULDERS = .088, .190
+THIGH, UPPER_ARM, HAND = .44, .30, .33
+STRIDE = 1.5        # metres of two steps
+FAR = 45.           # metres of the eye from which a mark shows the people
+
+
+@dataclass
+class Pose:
+    """Angles of the joints in radians, below 0 forwards for the thighs and the arms; left side first."""
+    thighs: tuple = (0., 0.)
+    knees: tuple = (0., 0.)
+    arms: tuple = (.05, .05)
+    elbows: tuple = (-.25, -.25)
+    back: float = 0.
+    head: float = 0.
+    low: float = 0.         # metres by which the hips come down
+
+
+def walking(metres, loaded):
+    """Two steps every STRIDE metres; the hand of the tool swings less."""
+    turn = 2 * math.pi * metres / STRIDE
+    thighs, knees = [], []
+    for phase in (turn, turn + math.pi):
+        thighs.append(-.08 - .46 * math.sin(phase))
+        knees.append(.14 + .80 * max(0., math.cos(phase)) ** 2)
+    swing = math.sin(turn)
+    return Pose(tuple(thighs), tuple(knees), (.38 * swing, -.20 * swing), (-.45, -.55), .06 + .14 * loaded, -.04,
+                .012 + .03 * abs(swing))
+
+
+def working(time):
+    beat = math.sin(time * 4.5)
+    return Pose((-1.02 - .05 * beat, -.42), (1.25, .95), (-.85 + .22 * beat, -.70 + .25 * beat), (-.45 - .15 * beat, -.55 - .15 * beat),
+                .62 + .07 * beat, -.10, .17)
+
+
+SITTING = Pose((-1.45, -1.42), (1.33, 1.24), (-.45, -.50), (-.95, -.85), .20, .06, HIP - .54)
+LYING = Pose((-.04, -.02), (.06, .03), (.10, .10), (-.35, -.30), 0., 0., HIP - .23)
+STANDING = Pose((-.03, .03), (.04, .04), low=.004)
+
+
+def pose_of(town, agent, part, time):
+    if agent.route and agent.along != agent.before:
+        return walking(agent.before + (agent.along - agent.before) * part, bool(agent.load))
+    if agent.state == "work":
+        return working(time)
+    if agent.state == "rest":
+        return LYING if town.sleeping else SITTING
+    return STANDING
+
+
+def draw_person(things, ui, town, agent, at, heading, part, away, chosen):
+    """Somebody, limb by limb: [(element of scene3d, what its copies are)]."""
+    jacket, trousers, skin, hair, style, hat = LOOKS[agent.id]
+    pose = pose_of(town, agent, part, things.time)
+    whole = yaw(heading)
+    if agent.route:         # side by side on the way, back in line at both ends
+        apart = (agent.id - 1) * LANE * min(1., agent.along / 3, (agent.route.length - agent.along) / 3)
+        at = (at[0] + apart * math.cos(heading), at[1], at[2] - apart * math.sin(heading))
+    light = things.light(town.terrain, at[0], at[2])
+    hips = at[0], at[1] + HIP - pose.low, at[2]
+    if pose is LYING:       # the head at the back of the tent
+        hips = tuple(a + b for a, b in zip(hips, moved(whole, (0, 0, -.95))))
+        whole = product(whole, pitch(-math.pi / 2))
+    found = []
+
+    def limb(name, make, values, joint, turn):
+        found.append(({"mesh": things.mesh(ui, name, make, *values), "color": THING, "params": (light, 0, 0, 0),
+                       "transforms": array("f", (*(a + b for a, b in zip(hips, moved(whole, joint))), 1., *product(whole, turn)))},
+                      ("agent", [agent.id])))
+
+    def after(joint, turn, bone):
+        """End of a bone which hangs from a joint."""
+        return tuple(a + b for a, b in zip(joint, moved(turn, (0, -bone, 0))))
+
+    n, back = agent.id, pitch(pose.back)
+    limb(f"torso{n}", models_people.torso, (jacket, trousers, skin), (0, 0, 0), back)
+    if pose is LYING:
+        hat = None
+    limb(f"head{n}{hat}", models_people.head, (skin, hair, style, hat), moved(back, (0, NECK, 0)), pitch(pose.back + pose.head))
+    for k, side in enumerate((-1, 1)):
+        joint, turn = (side * HIPS, -.02, 0), pitch(pose.thighs[k])
+        limb(f"thigh{n}", models_people.thigh, (trousers,), joint, turn)
+        limb(f"shin{n}", models_people.shin, (trousers,), after(joint, turn, THIGH), pitch(pose.thighs[k] + pose.knees[k]))
+        joint, turn = moved(back, (side * SHOULDERS, SHOULDER, 0)), pitch(pose.back * .3 + pose.arms[k])
+        limb(f"arm{n}", models_people.upper_arm, (jacket,), joint, turn)
+        elbow, bent = after(joint, turn, UPPER_ARM), pitch(pose.back * .3 + pose.arms[k] + pose.elbows[k])
+        limb(f"forearm{n}", models_people.forearm, (jacket, skin), elbow, bent)
+        if side > 0 and agent.ready:
+            limb(agent.tool, getattr(models_people, agent.tool), (), after(elbow, bent, HAND), pitch(.55 if agent.state == "work" else .20))
+    if agent.load:
+        limb("pack", models_people.pack, (), (0, 0, 0), back)
+    if pose is not LYING:
+        found.append((things.shadow(ui, town.terrain, at, "sitting" if pose is SITTING else "person"), None))
+    if chosen:
+        found.append((things.mark(ui, at, .8), None))
+    if away > FAR:
+        found.append(({"mesh": things.mesh(ui, "pointer", pointer), "at": (at[0], at[1] + 2.2, at[2]), "scale": away * .008,
+                       "color": THING, "params": (1, 3 + agent.id, 0, 0)}, ("agent", [agent.id])))
+    return found

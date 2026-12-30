@@ -1,14 +1,16 @@
-"""Probe: the game with keys X and C, which raise a corner inside a chunk, then the corner shared by four."""
+"""Probe: the game with keys X and V, which raise a corner inside a chunk, then the corner shared by four."""
 import time
 
 from reclaim import game as module
+from reclaim.camera import Camera
 from reclaim.game import Game, register
 
-module.KEYS += ("x", "c")
+module.KEYS += ("x", "v")
 register(ui)
 for name in ("dirty", "fps", "ms", "worst", "sent"):
     ui.register("quarry_" + name, "out", kind="number")
 game = Game()
+game.camera = Camera(262, 262)
 game.quality.watch = lambda dt: None    # the uploads counted do not depend on the speed of the computer
 frames, costs = [], []
 before = 0      # uploads when the relief last changed
@@ -17,7 +19,7 @@ before = 0      # uploads when the relief last changed
 def draw(ui):
     global before
     terrain = game.world.terrain
-    for key, corner in (("x", (120, 120)), ("c", (128, 128))):
+    for key, corner in (("x", (120, 120)), ("v", (128, 128))):
         if ui.key(key):
             terrain.raise_corner(*corner, 4)
             before = game.renderer.uploads

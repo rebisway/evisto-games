@@ -1,11 +1,11 @@
 """Camera turning around a point of the ground."""
 import math
 
-NEAREST, FARTHEST = 14., 620.
+NEAREST, FARTHEST = 6., 620.
 FOV = 36        # degrees, from bottom to top
 WIDEST = 2.4    # width of the picture for a height of 1, or a little more
 LOWEST, HIGHEST = math.radians(5), math.radians(80)
-MARGIN = 2.     # metres kept between the eye and the ground
+MARGIN = 1.4    # metres kept between the eye and the ground
 
 
 class Camera:

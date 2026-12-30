@@ -1,0 +1,165 @@
+"""Drawing of what the game counts: waste, camp and inhabitants."""
+from array import array
+import math
+
+from . import models_camp, models_waste
+from .camp import DEPOT, FIRE, HUT, RACK, SEATS, TENTS, WATER
+from .light import corner_light
+from .people import draw_person
+from .shadows import ground_color, lean, patch, shadow_place
+from .shapes import THING, ring
+from .turns import product, yaw
+
+LIGHTS = 4
+REACH = 6.          # metres around the place of a thing which hold all of it and its shadow
+WASTE = {"mixed_waste": (models_waste.sack, models_waste.cartons), "scrap_wood": (models_waste.planks, models_waste.pallet),
+         "scrap_metal": (models_waste.sheets, models_waste.iron)}
+# height and width in metres of a piece of each kind in the depot
+PILES = {"mixed_waste": (.34, .62), "scrap_wood": (.17, .55), "scrap_metal": (.12, .55)}
+SHADOW = "shadow"           # parameters of the shadows, put in by render.py: the marks of the ground
+
+
+
+def in_picture(group, sees):
+    """The same draw with only the copies which may be in the picture, None when there are none."""
+    draw, what = group
+    places = draw.get("transforms")
+    if places is None:
+        return group
+    kept = [n for n in range(len(places) // 8) if sees(*places[8 * n:8 * n + 3], REACH)]
+    if 8 * len(kept) == len(places):
+        return group
+    if not kept:
+        return None
+    fewer = array("f")
+    for n in kept:
+        fewer.extend(places[8 * n:8 * n + 8])
+    return {**draw, "transforms": fewer}, what and (what[0], [what[1][n] for n in kept])
+
+
+class Things:
+    def __init__(self):
+        self.meshes = {}
+        self.waste, self.seen = [], None    # draws of the waste, and the state they show
+        self.places, self.laid = {}, None   # of each item on the ground, and the ground they lie on
+        self.stands, self.held = [], None   # the same for the camp
+        self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
+        self.time = 0.
+        self.brush = 0
+
+    def mesh(self, ui, name, make, *values):
+        if name not in self.meshes:
+            made = make(*values)
+            self.meshes[name] = ui.mesh_upload(made if isinstance(made, array) else made.vertices)
+        return self.meshes[name]
+
+    def draws(self, ui, world, camera, chosen, dt, brush=0):
+        """[(element of scene3d, what its copies are)]: ("item", numbers), ("agent", numbers) or None."""
+        self.time += 0 if world.clock.paused else dt
+        self.brush = brush
+        town, terrain = world.settlement, world.terrain
+        sees, eye = camera.sight(), camera.eye
+        found = [seen for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain) if (seen := in_picture(group, sees))]
+        part = min(1., world.clock.pending_ticks)
+        for agent in town.agents:
+            x, z, heading = agent.place(part)
+            at = x, terrain.height(x, z), z
+            found += draw_person(self, ui, town, agent, at, heading, part, math.dist(at, eye), chosen == ("agent", agent.id))
+        if chosen and chosen[0] == "item" and not town.items[chosen[1]].gone:
+            item = town.items[chosen[1]]
+            found.append((self.mark(ui, (item.x, terrain.height(item.x, item.z), item.z), 1.1), None))
+        return found
+
+    def mark(self, ui, at, size):
+        return {"mesh": self.mesh(ui, "ring", ring), "at": (at[0], at[1] + .12, at[2]), "scale": size,
+                "color": THING, "params": (1, 2, 0, 0), "pick": False}
+
+    def light(self, terrain, x, z):
+        size = terrain.cell_m
+        sun, sky = corner_light(terrain, round(x / size), round(z / size))
+        return .8 * sun + .2 * sky
+
+    def shadow(self, ui, terrain, at, name):
+        """Shadow of a single thing."""
+        return {"mesh": self.mesh(ui, "shadow_" + name, patch, name), "color": ground_color(terrain, at[0], at[2], self.brush),
+                "transforms": array("f", shadow_place(terrain, at[0], at[2])), "params": SHADOW, "pick": False}
+
+    def shade(self, terrain, x, z):
+        """Colour and place of a shadow, kept as long as the ground is the same."""
+        ground = terrain.version, self.brush
+        if self.shaded != ground:
+            self.shaded = ground
+            self.shades.clear()
+        if (x, z) not in self.shades:
+            self.shades[x, z] = ground_color(terrain, x, z, self.brush), shadow_place(terrain, x, z)
+        return self.shades[x, z]
+
+    def shadows(self, ui, terrain, casters):
+        """Shadows of many things, (name, x, z, scale), those of a same kind on a same ground together."""
+        groups = {}
+        for name, x, z, scale in casters:
+            color, place = self.shade(terrain, x, z)
+            groups.setdefault((name, color), array("f")).extend((*place[:3], scale, *place[4:]))
+        return [({"mesh": self.mesh(ui, "shadow_" + name, patch, name), "color": color, "transforms": places,
+                  "params": SHADOW, "pick": False}, None) for (name, color), places in groups.items()]
+
+    def debris(self, ui, town, terrain):
+        state = town.changes, terrain.version, self.brush
+        if self.seen != state:
+            self.seen = state
+            groups, casters = {}, []
+            for item in town.items:
+                if not item.gone:
+                    make = WASTE[item.kind][item.look]
+                    place, shade = self.lay(terrain, item)
+                    places, numbers = groups.setdefault((make, shade, item.marked), (array("f"), []))
+                    places.extend(place)
+                    numbers.append(item.id)
+                    casters.append((make.__name__, item.x, item.z, place[3]))
+            self.waste = [({"mesh": self.mesh(ui, make.__name__, make), "transforms": places, "color": THING,
+                            "params": ((shade + .5) / LIGHTS, .55 * marked, 0, 0)}, ("item", numbers))
+                          for (make, shade, marked), (places, numbers) in groups.items()] + self.shadows(ui, terrain, casters)
+        return self.waste
+
+    def lay(self, terrain, item):
+        """The 8 numbers of an item on the ground, and its light."""
+        if self.laid != terrain.version:
+            self.laid = terrain.version
+            self.places.clear()
+        key = item.id, item.kg
+        if key not in self.places:
+            x, z = item.x, item.z
+            self.places[key] = ((x, terrain.height(x, z) - .02, z, .75 + .05 * item.kg, *product(lean(terrain, x, z), yaw(item.turn))),
+                                min(LIGHTS - 1, int(self.light(terrain, x, z) * LIGHTS)))
+        return self.places[key]
+
+    def camp(self, ui, town, terrain):
+        state = dict(town.depot.held), terrain.version, self.brush
+        if self.held != state:
+            self.held = state
+            stands = [(models_camp.hut, *HUT), (models_camp.depot, *DEPOT, 0.), (models_camp.fireplace, *FIRE, 0.),
+                      (models_camp.rack, *RACK), (models_camp.water, *WATER), *((models_camp.tent, *tent) for tent in TENTS)]
+            groups = {}
+            for make, x, z, turn in stands:
+                groups.setdefault(make, array("f")).extend((x, terrain.height(x, z), z, 1., *yaw(turn)))
+            self.fill_depot(town.depot, terrain.height(*DEPOT) + .17, groups)
+            self.stands = [({"mesh": self.mesh(ui, make.__name__, make), "transforms": places, "color": THING,
+                             "params": (1, 0, 0, 0), "pick": False}, None) for make, places in groups.items()]
+            self.stands += self.shadows(ui, terrain, [(make.__name__, x, z, 1.) for make, x, z, _ in stands]
+                                       + [("log", x, z, 1.) for x, z, *_ in SEATS])
+        found = list(self.stands)
+        if town.fire:
+            size = 1 + .10 * math.sin(self.time * 9) + .06 * math.sin(self.time * 23)
+            found.append(({"mesh": self.mesh(ui, "flame", models_camp.flame), "at": (FIRE[0], terrain.height(*FIRE), FIRE[1]), "scale": size,
+                           "turn": self.time * .1, "color": THING, "params": (1, 2, 0, 0), "pick": False}, None))
+        return found
+
+    @staticmethod
+    def fill_depot(depot, floor, groups):
+        """What the depot holds, a piece for each 10 kg started, one platform for each kind."""
+        for column, (kind, (high, wide)) in enumerate(PILES.items()):
+            for n in range(math.ceil(depot.held.get(kind, 0) / 10)):
+                layer, row, side = n // 6, n % 6 // 2, n % 2
+                turn = .35 * (n * 7 % 5 - 2) if kind == "mixed_waste" else math.pi / 2 + .06 * (n * 7 % 5 - 2)
+                groups.setdefault(WASTE[kind][0], array("f")).extend(
+                    (DEPOT[0] - 2 + 2 * column + (side - .5) * wide * 1.3, floor + high * layer, DEPOT[1] - .75 + .75 * row, .8, *yaw(turn)))

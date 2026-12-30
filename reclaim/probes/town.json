@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "name": "town",
+  "title": "Camp, débris et habitants",
+  "presentation": "..",
+  "probe": "town.py",
+  "script": "town.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "start",
+      "channel": "reclaim_left",
+      "op": "eq",
+      "value": 1800
+    },
+    {
+      "snapshot": "start",
+      "channel": "reclaim_stored",
+      "op": "eq",
+      "value": 54
+    },
+    {
+      "snapshot": "marked",
+      "channel": "reclaim_marked",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "snapshot": "evening",
+      "channel": "reclaim_stored",
+      "op": "gt",
+      "value": 54
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "near.png",
+    "camp.png",
+    "brush.png",
+    "work.png",
+    "gather.png",
+    "gather2.png",
+    "evening.png",
+    "night.png"
+  ],
+  "visual_review": true
+}

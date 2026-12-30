@@ -3,8 +3,12 @@ from dataclasses import dataclass, field
 from importlib.resources import files
 import json
 
-from .clock import Clock
+from .clock import MINUTES_PER_TICK, Clock
+from .settlement import Settlement
 from .terrain import Terrain, quarry
+
+
+FIRST_MINUTE = 8 * 60       # the game begins in the morning, when work starts
 
 
 @dataclass(frozen=True)
@@ -26,8 +30,17 @@ def load_scene():
 @dataclass
 class World:
     scene: Scene = field(default_factory=load_scene)
-    clock: Clock = field(default_factory=Clock)
+    clock: Clock = field(default_factory=lambda: Clock(tick=FIRST_MINUTE // MINUTES_PER_TICK))
     terrain: Terrain = field(init=False)
+    settlement: Settlement = field(init=False)
 
     def __post_init__(self):
         self.terrain = quarry(self.scene.cells_per_side, self.scene.cell_m, self.scene.seed)
+        self.settlement = Settlement(self.terrain, self.scene.seed)
+        self.settlement.minutes = self.clock.minutes
+
+    def advance(self, seconds):
+        """Let real time pass, tick by tick whatever the speed of the pictures."""
+        first = self.clock.tick + 1
+        for n in range(self.clock.advance(seconds)):
+            self.settlement.step((first + n) * MINUTES_PER_TICK)
