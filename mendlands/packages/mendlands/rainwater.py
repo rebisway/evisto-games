@@ -19,15 +19,15 @@ class Tank:
     """The drum of a tower: a water like the barrels for the pipes and the buckets."""
 
     def __init__(self, tower, volume=0.):
-        self.tower, self.volume = tower, volume
+        self.tower, self.volume, self.holds = tower, volume, HOLDS
         self.x, self.z = tower.x, tower.z
 
     @property
     def room(self):
-        return HOLDS - self.volume
+        return self.holds - self.volume
 
     def pour(self, volume):
-        self.volume = min(HOLDS, max(0., self.volume + volume))
+        self.volume = min(self.holds, max(0., self.volume + volume))
 
 
 class Tower(Place):

@@ -26,7 +26,7 @@ class Guide:
         self.news = None        # what has just happened: its text, then the name of another text or those of people
         self.asked = False      # the player wants the hint at once
 
-    def watch(self, missions, arrivals, dt):
+    def watch(self, missions, town, dt):
         goal = missions.goal
         seen = goal and (goal.name, missions.progress(goal))
         if seen != self.seen:
@@ -37,8 +37,10 @@ class Guide:
         self.told = max(0., self.told - dt)
         if missions.news:
             self.news, missions.news, self.told = ("mission_done", "mission_" + missions.news.name), None, NEWS
-        elif arrivals.news:
-            self.news, arrivals.news, self.told = ("arrived", arrivals.news), (), NEWS
+        elif town.arrivals.news:
+            self.news, town.arrivals.news, self.told = ("arrived", town.arrivals.news), (), NEWS
+        elif town.learned.news:
+            self.news, town.learned.news, self.told = ("now_known", "know_" + town.learned.news), None, NEWS
 
     @property
     def hinting(self):

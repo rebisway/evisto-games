@@ -1,0 +1,22 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 400
+shot {out}/front.png
+key l
+wait 60
+shot {out}/back.png
+key k
+wait 60
+channels "{out}/values.txt" known
+shot {out}/window.png
+key b
+wait 60
+key u
+wait 60
+channels "{out}/values.txt" ordered
+shot {out}/ordered.png

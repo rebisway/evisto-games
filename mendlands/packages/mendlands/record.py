@@ -6,6 +6,7 @@ from . import basins, chores
 from .agents import TOOLS
 from .clock import SPEEDS
 from .debris import LOOKS, Item
+from .improvements import Works
 from .model import World
 from .navigation import Route
 from .places import TO_BUILD
@@ -38,16 +39,18 @@ def pack(world, camera):
                "route": [agent.route.points, agent.route.short] if agent.route else None} for agent in town.agents]
     return {"format": FORMAT, "scene": world.scene.id, "seed": world.scene.seed, "clock": values(world.clock, CLOCK),
             "camera": values(camera, CAMERA), "relief": [[*corner, terrain.corner(*corner)] for corner in sorted(terrain.moved)],
-            "depot": dict(town.depot.held), "places": [pack_place(place) for place in places[1:]],
+            "depot": dict(town.depot.held), "places": [pack_place(place, places) for place in places[1:]],
             "items": [[getattr(item, name) for name in ITEM] for item in town.items], "agents": agents,
             "plants": [[getattr(plant, name) for name in PLANT] for plant in town.plants if plant.kind != "rock"], "seeds": dict(town.nature.seeds),
             "basins": [basins.pack(basin) for basin in terrain.basins], "pipes": town.pipes.pack(), "drinking": town.drinking.pack(), "barrels": town.watering.barrels.volume,
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
-            "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome}
+            "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome, "knowledge": sorted(town.learned.known)}
 
 
-def pack_place(place):
-    """The values new_place() makes it from."""
+def pack_place(place, places):
+    """The values new_place() makes it from, or Works() for an improvement."""
+    if isinstance(place, Works):
+        return [place.kind, places.index(place.target), dict(place.held), place.done]
     kept = [place.kind, place.x, place.z, place.turn, dict(place.held), place.done]
     if isinstance(place, Workshop):
         return kept + [list(place.orders), dict(place.made)]
@@ -98,8 +101,9 @@ def restore(world, saved):
         if any(spot.kind not in town.nature.seeds or not terrain.cell(*spot.place) for spot in town.spots):
             raise ValueError("Unknown seed")
     places = town.yard.places
-    places += [new_place(*place) for place in saved.get("places", ())]
-    if any(place.kind not in TO_BUILD or isinstance(place, Workshop) and {*place.orders, *place.made} - RECIPES.keys() for place in places[1:]):
+    for kind, *kept in saved.get("places", ()):
+        places.append(Works(places[kept[0]], *kept[1:]) if kind == "works" else new_place(kind, *kept))
+    if any(place.kind not in (*TO_BUILD, "works") or isinstance(place, Workshop) and {*place.orders, *place.made} - RECIPES.keys() for place in places[1:]):
         raise ValueError("Unknown place")
     if town.count_ruins() or saved.get("water") is not None or places[1:] or terrain.basins:
         town.open_ground()
@@ -142,6 +146,7 @@ def restore(world, saved):
     # a game from before the missions counts at least what is still there
     town.records.update(saved["records"] if "records" in saved else sum((Counter(shop.made) for shop in town.yard.workshops), Counter(board=sum(place.held.get("board", 0) for place in places))))
     town.pipes.brought = saved.get("brought", 0.)
+    town.learned.restore(saved.get("knowledge"))
     world.missions.restore(saved.get("missions"))
     town.free_waste()
     town.reason = town.why()

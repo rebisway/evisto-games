@@ -101,3 +101,22 @@ def water_tower():
         y, z = -.1 + part * (OUTLET + .6), 1.55 - .57 * part
         shape.bar((-.23, y, z), (.23, y, z), .018, "wood", 8, 1.2)
     return shape
+
+
+def better_water_tower():
+    """What an improved tower gets: a second drum on a stand over the first one."""
+    shape, floor, high = Shape(), INLET + .16, 1.25
+    for a in (-1, 1):
+        for b in (-1, 1):
+            shape.beam((a * .92, OUTLET - .1, b * .92), (a * .74, floor, b * .74), .11, "dark_wood", 1.1)
+        shape.box((a * .60, floor + .02, 0), (.12, .10, 1.75), "dark_wood")
+        shape.beam((a * .90, OUTLET, -.90), (a * .76, floor - .05, .76), .05, "wood")
+    for n in range(8):
+        shape.box((0, floor + .09, -.77 + .22 * n), (1.70, .045, .205), "old_wood", tone=.88 + .05 * (n * 7 % 5))
+    profile = ((.66, 0), (.73, .2 * high), (.76, .5 * high), (.73, .8 * high), (.66, high), (.61, high), (.62, high - .06))
+    shape.turned((0, floor + .11, 0), profile, "wood", sides=32, tone=.96, ends=False)
+    for part, radius in ((.07, .685), (.30, .745), (.70, .745), (.93, .685)):
+        shape.turned((0, floor + .08 + part * high, 0), ((radius, 0), (radius + .012, .03), (radius, .06)), "steel" if part < .5 else "rust", sides=32, ends=False)
+    shape.turned((0, floor + high, 0), ((.62, 0), (.60, .03), (.02, .04)), "old_wood", sides=28, tone=1.1)
+    shape.bar((.72, floor + .22, -.35), (.98, floor + .22, -.45), .035, "blue", 10)
+    return shape.bar((.98, floor + .24, -.45), (.98, OUTLET + .25, -.45), .035, "blue", 10)

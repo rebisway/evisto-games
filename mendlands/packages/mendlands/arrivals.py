@@ -28,13 +28,21 @@ class Arrivals:
 
     @property
     def beds(self):
-        return len(BEDS) + SLEEPERS * len(self.shelters)
+        return len(BEDS) + sum(map(self.sleepers, self.shelters))
+
+    @staticmethod
+    def sleepers(shelter):
+        return SLEEPERS * (1 + shelter.improved)
 
     def bed(self, number):
         """(x, z, turn) where somebody spends the night: a tent, or the door of a shelter which hides them."""
         if number < len(BEDS):
             return BEDS[number]
-        shelter = self.shelters[(number - len(BEDS)) // SLEEPERS]
+        number -= len(BEDS)
+        for shelter in self.shelters:
+            if number < self.sleepers(shelter):
+                break
+            number -= self.sleepers(shelter)
         return *shelter.front, shelter.turn
 
     def indoors(self, agent):

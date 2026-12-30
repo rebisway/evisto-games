@@ -28,16 +28,17 @@ PLANS = {"depot": Plan({}, 0, 250, (), 0, (3.2, 1.7)),
          "shelter": Plan({"scrap_wood": 40, "scrap_metal": 10}, 180, 0, tuple((x, z, 1.2) for x in (-.9, .9) for z in (-.9, .9)), 3., (2.1, 2.1)),
          "rain_sheet": Plan({"scrap_metal": 12, "scrap_wood": 8}, 50, 0, ((-.6, 0, 1.2), (.6, 0, 1.2)), 2.1, (1.4, 1.1)),
          "water_tower": Plan({"scrap_wood": 50, "scrap_metal": 30}, 260, 0, ((0, 0, 1.4),), 2.6, (1.1, 1.1))}
-SLEEPERS = 3            # beds of a shelter
+SLEEPERS = 3            # beds of a shelter, twice as many once it is improved
 TO_BUILD = tuple(kind for kind, plan in PLANS.items() if plan.cost)
 
 
 class Place(Stock):
-    def __init__(self, kind, x, z, turn=0., held=(), done=0):
+    def __init__(self, kind, x, z, turn=0., held=(), done=0, plan=None):
         self.kind, self.x, self.z, self.turn, self.done = kind, x, z, turn, done
-        self.plan = PLANS[kind]
+        self.plan = plan or PLANS[kind]
         super().__init__(self.plan.capacity, held)
         self.under_way = 0      # effort of those who are building it
+        self.improved = False   # see improvements.py
         self.busy = False       # somebody is sorting or making something here
 
     def at(self, x, z):

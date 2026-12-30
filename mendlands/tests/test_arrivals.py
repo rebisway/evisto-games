@@ -97,7 +97,7 @@ class ArrivalsTest(unittest.TestCase):
         self.tick()
         self.assertGreater(len(self.town.agents), 3)
         self.assertEqual(tuple(agent.name for agent in self.town.agents[3:]), self.arrivals.news)
-        self.game.guide.watch(self.world.missions, self.arrivals, .1)
+        self.game.guide.watch(self.world.missions, self.town, .1)
         self.assertIn("Omar", self.game.guide.line(translator("fr"), self.world.missions)[0])
         self.assertTrue(all(agent.route for agent in self.town.agents[3:]))
         before = len(self.town.agents)

@@ -54,7 +54,7 @@ class MissionsTest(unittest.TestCase):
         self.clear(60)
         self.missions.step()
         self.assertEqual(("first_camp", "recover"), (self.missions.news.name, self.missions.current.name))
-        self.game.guide.watch(self.missions, self.town.arrivals, .1)
+        self.game.guide.watch(self.missions, self.town, .1)
         self.assertIn("The first camp", self.game.guide.line(translator("en"), self.missions)[0])
 
     def test_any_order(self):
@@ -112,26 +112,26 @@ class MissionsTest(unittest.TestCase):
 
     def test_hint_after_a_while(self):
         guide = self.game.guide
-        guide.watch(self.missions, self.town.arrivals, 1.)
+        guide.watch(self.missions, self.town, 1.)
         self.assertFalse(guide.hinting)
-        guide.watch(self.missions, self.town.arrivals, STUCK)
+        guide.watch(self.missions, self.town, STUCK)
         self.assertTrue(guide.hinting)
         self.clear(20)
-        guide.watch(self.missions, self.town.arrivals, 1.)
+        guide.watch(self.missions, self.town, 1.)
         self.assertFalse(guide.hinting)
 
     def test_never_reached_too_early(self):
         self.assertEqual("99 / 100 kg", amount(translator("en"), GOALS["cleared"], 99.9))
 
     def test_window(self):
-        self.game.open_missions()
+        self.game.open_page("missions")
         self.assertIs(self.missions, self.game.opened)
         for language in TEXTS:
             for mission in MISSIONS:
                 self.game.windows["missions"].chosen = mission
                 ui = Pointer(1, 1, 757)
                 self.assertTrue(self.game.windows["missions"].draw(ui, translator(language), self.game, self.missions, 757 / 600))
-        self.game.open_missions()
+        self.game.open_page("missions")
         self.assertIsNone(self.game.opened)
 
     def test_shown(self):
