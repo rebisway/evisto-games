@@ -8,6 +8,7 @@ from .building import LABELS, Build
 from .controls import Controls
 from .dust import Dust
 from .fabrics import Fabrics
+from .hoists import Hoists
 from .flags import Flags
 from .hints import DEFAULT, Help
 from .hotbar import SLOT_KEYS, Hotbar
@@ -240,7 +241,7 @@ class Expedition:
         self.controls = plot.controls(saved.get("pitch", -.02), saved.get("third_person", False))
         self.mesh, self.finale_meshes, self.scenery = plot.terrain(), Models(), plot.scenery()
         self.motion, self.vehicles, self.dust, self.flags = Motion(), plot.vehicles(), Dust(), Flags()
-        self.fabrics, self.stage = Fabrics(), Stage()
+        self.fabrics, self.hoists, self.stage = Fabrics(), Hoists(), Stage()
         self.workshop, self.hotbar = Stores(), plot.belt(saved.get("quick_slot"))
         self.help = Guide()
         self.show_help = self.overlook = self.journal = self.previous_y = False
@@ -261,6 +262,7 @@ class Expedition:
         self.vehicles.stop(ui)
         self.flags.release(ui)
         self.fabrics.release(ui)
+        self.hoists.release(ui)
         for owner in (self.mesh, self.finale_meshes, self.scenery, self.hotbar):
             owner.release(ui)
 
@@ -389,11 +391,12 @@ class Expedition:
             story.extension.draw(story, brush, self.position, False)
         self.plot.extras(brush, self)
         draws.extend(self.motion.draws(ui, self))
+        self.hoists.close(ui)
         return draws
 
     def brush(self, ui, params, position=None):
         brush = Brush(ui, self.finale_meshes, self.hotbar, position or self.position, params, ui.time())
-        brush.solid = self.campaign.solid
+        brush.solid, brush.hoists = self.campaign.solid, self.hoists
         return brush
 
     def render(self, ui, draws, eye, focus, params, height, fov=67, dome=400.):

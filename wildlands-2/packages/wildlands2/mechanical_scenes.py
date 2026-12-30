@@ -7,7 +7,7 @@ from .building import FLOOR
 from .finale import ease, mix, offset
 from .line import RIDES, stage
 from .mechanical import (CANAL, CELLAR, FACTORY, HEART, JOINT, JUNCTION, POWER, ROBOTS, SCHOOL, SEAM, SITES, STEAM, VEIN, WORKSHOP)
-from .mechanical_puzzles import beam, walking
+from .mechanical_puzzles import beam, elevator, walking
 from .orma_scenes import caption
 from .staging import film, salute, walk, wave
 from .titan import CROUCH, STAND, titan
@@ -187,7 +187,7 @@ def extras(brush, session):
             if math.hypot(a-x, c-z) < 40:
                 brush.models.heard.add("train")
     if stage(story, 6, 6) and close(JUNCTION, 130):
-        brush.add("cage", RIDES["tower"].place(session.cabins["tower"]))
+        elevator(brush, RIDES["tower"].place(session.cabins["tower"]))
     if stage(story, 6, 7) and close(JUNCTION, 170):
         cable(brush, session.cabins["cable"] if story.riding == "cable" or scene != 6 else .5+.3*math.sin(clock*.3))
     # Smoke of the works which run again.

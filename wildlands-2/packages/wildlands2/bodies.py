@@ -7,7 +7,8 @@ from array import array
 import math
 
 from .finale import cuboid
-from .rig_models import crate, fixed, moving, pan, ropes
+from .hoists import balanced, pulleys
+from .rig_models import PULLEY, crate, fixed, moving, pan, ropes
 from .rigs import KINDS
 from .secrets import CRATE
 from .surroundings import upload
@@ -349,6 +350,20 @@ class Bodies:
         result.append({"mesh": upload(ui, meshes, ("rig stand", rig.name), lambda vertices: fixed(vertices, rig, valley)),
                        "at": foot})
         chains, pans = ropes(rig.kind, value) if current or rig.kind != "bridge" else ([], [])
+        if rig.kind == "lift" and hasattr(session, "hoists"):        # a real counterweight
+            def above(x, y):
+                return foot[0]+x, foot[1]+y, foot[2]
+
+            chains, pans = [], []
+            result.extend(balanced(ui, session.hoists, meshes, rig.name, above(0, .3+value), (above(0, PULLEY), above(2.7, PULLEY)),
+                                   above(2.7, 6.5-value), foot))
+
+            def gantry(vertices):
+                pulleys(vertices, -2.7)
+                cuboid(vertices, (3.45, -3.4, 0), (.24, 7.6, .24), FRAME)
+                cuboid(vertices, (3.1, .3, 0), (.9, .16, .3), FRAME)
+
+            result.append({"mesh": upload(ui, meshes, "gantry", gantry), "at": above(0, PULLEY)})
         links = array("f")
         for start, end in chains:
             count = max(1, round(math.dist(start, end)/LINK))

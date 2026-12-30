@@ -252,8 +252,8 @@ class Sounds:
         if moving > .06 and ui.time() >= self.next_creak:
             self.next_creak = ui.time()+random.uniform(.8, 1.7)
             self.effect(ui, f"creak_{random.randint(1, 3)}", .25+.45*moving)
-        flags = getattr(session, "flags", None)
-        return {"chain": .5*moving if moving > .06 else 0., "slide": .5*min(1., bodies.sliding/2.5),
+        flags, winch = getattr(session, "flags", None), getattr(getattr(session, "hoists", None), "running", False)
+        return {"chain": max(.3*winch, .5*moving if moving > .06 else 0.), "slide": .5*min(1., bodies.sliding/2.5),
                 "flap": .35*max(0., flags.loudness(session)) if flags else 0.}
 
     def steps(self, ui, session, now, last):

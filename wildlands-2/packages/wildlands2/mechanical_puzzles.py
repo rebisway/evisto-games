@@ -1,17 +1,22 @@
 """Puzzles of the mechanical world: gear trains, logic benches, conveyors, programmed automatons, clocks and cranes."""
 
+from array import array
 import math
 
 from . import railway
 from .building import FLOOR
-from .finale import ease
+from .finale import cuboid, ease
+from .hoists import along, balanced, pulleys, rope, turned
+from .mechanical import LANDING
 from .models import GOLD, GREY
 from .puzzles import WAYS, Pipes
+from .surroundings import upload
 from .realms_puzzles import reached
 from .tasks import CHOICES, LEVELS, TURNS, Route, Spots, Task, closest, distance, near
 from .voxels import CLOTHING, DARK, FLUID, FRAME, GREEN, GROUND, RED
 
 Pipes.LOOK.update({"shaft": (.2, FRAME, GOLD), "rail": (.4, FRAME, GOLD)})
+GAP = 3.4                    # from the cabin of the freight lift to its counterweight
 SIZES = (8, 12, 16, 24)      # teeth of the wheels; eight teeth for each block of radius
 
 
@@ -926,11 +931,26 @@ class Clocks(Task):
 SIGNS = ("one", "two", "three", "four", "five", "six")
 
 
+def elevator(brush, at):
+    """Cabin of the freight lift, and the counterweight which goes down when it goes up."""
+    brush.add("cage", at)
+    x, y, z = at
+    top, last = GROUND+LANDING+6.5, GROUND+LANDING+1
+    over = (x, top, z), (x-GAP, top, z)
+    brush.draws.extend(balanced(brush.ui, brush.hoists, brush.models, "elevator", (x, y+2.86, z), over,
+                                (x-GAP, FLOOR+.8+last-y, z), at))
+    mesh = upload(brush.ui, brush.models, "hoist pulleys", lambda vertices: pulleys(vertices, GAP))
+    brush.draws.append({"mesh": mesh, "at": over[0]})
+
+
 class Crane(Task):
     """Parts to lift and to set on their numbered marks: the arm turns, the hook goes near or far."""
 
     fields = ("angle", "reach", "hooked", "placed")
     ANGLES, NEAR, FAR = 16, 3, 9
+    TIP, TOP = 7.2, 1.6      # height of the end of the arm, and of the hook over the foot of a part
+    IDLE, LOADED, LOW = 5.3, 4.3, 5.6        # lengths of the rope
+    PACE, WIND, CALM = 4., 3., 1.1           # speeds of the arm and of the winch, and how fast the load settles
 
     def __init__(self, goal, clue, solution, desk, pivot, parts, marks, model="giant part", **options):
         """`parts` and `marks` hold (sixteenth of a turn, blocks from the mast)."""
@@ -938,6 +958,7 @@ class Crane(Task):
         self.desk, self.pivot, self.parts, self.marks, self.model = desk, pivot, parts, marks, model
         self.angle, self.reach, self.hooked, self.placed = 0, 5, None, []
         self.seen = [0., 5.]
+        self.rope, self.carried, self.job = self.IDLE, None, None        # what is seen: the part follows the hook
 
     def consoles(self):
         return [self.desk]
@@ -981,8 +1002,10 @@ class Crane(Task):
         return True
 
     def tick(self, story, position, dt):
-        self.seen[0] += math.remainder(self.angle-self.seen[0], self.ANGLES)*min(1., 6*dt)
-        self.seen[1] += (self.reach-self.seen[1])*min(1., 6*dt)
+        most = self.PACE*dt
+        side = most*self.ANGLES/math.tau/self.seen[1]
+        self.seen[0] += max(-side, min(side, math.remainder(self.angle-self.seen[0], self.ANGLES)*min(1., 5*dt)))
+        self.seen[1] += max(-most, min(most, (self.reach-self.seen[1])*min(1., 5*dt)))
         return False
 
     def spot(self, angle, reach):
@@ -996,13 +1019,10 @@ class Crane(Task):
         turn = self.seen[0]/self.ANGLES % 1.
         brush.add("crane arm", (x+.5, y+7.3, z+.5), 1., (turn, 0, 0))
         a, b, c = self.spot(*self.seen)
-        drop = 1.6 if self.hooked is None else 2.6
-        brush.shapes(("crane rope", drop), lambda: (((0, -(6.9-drop)/2, 0), (.07, 6.9-drop, .07), DARK), ((0, -6.9+drop, 0), (.4, .3, .4), RED)),
-                     (a, b+7.2, c))
+        if current:
+            self.swing(brush, (a, b+self.TIP, c), turn)
         for index, place in enumerate(self.parts):
-            if index == self.hooked:
-                brush.add(self.model, (a, b+.9, c), 1., (turn, 0, 0))
-            else:
+            if index != self.carried or not current:
                 spot = self.spot(*(self.marks[index] if index in self.placed else place))
                 brush.add(self.model, spot)
                 if current and index not in self.placed:
@@ -1013,6 +1033,36 @@ class Crane(Task):
                 brush.shapes(("crane mark",), lambda: (((0, .03, 0), (2., .06, 1.5), GOLD), ((0, .05, 0), (1.7, .06, 1.2), DARK)), spot)
                 if current:
                     brush.symbol((spot[0]-.5, spot[1], spot[2]-.5), 1.1, SIGNS[index], gold=index == self.hooked)
+
+
+    def swing(self, brush, tip, turn):
+        """The hook on its rope, with the part it carries."""
+        ui, hoists, here = brush.ui, brush.hoists, (self.angle, self.reach)
+        length = self.IDLE if self.carried is None else self.LOADED
+        if self.carried == self.hooked:
+            self.job = None
+        else:                                    # it goes down to take or to leave a part
+            self.job = self.job or here
+            length = self.LOW
+            settled = abs(math.remainder(self.angle-self.seen[0], self.ANGLES)) < .06 and abs(self.reach-self.seen[1]) < .1
+            if self.job != here or settled and self.rope >= self.LOW-.02:
+                self.carried, self.job = self.hooked, None
+            elif not settled:
+                length = self.rope
+        step = self.WIND*max(0., min(.05, ui.dt()))
+        change = max(-step, min(step, length-self.rope))
+        self.rope += change
+        hoists.moved = hoists.moved or abs(change) > 1e-3
+        at = hoists.hang(ui, "crane", tip, (tip[0], tip[1]-self.rope, tip[2]), 80)
+        hoists.wind(ui, "crane", self.rope, self.CALM)
+        tilt = along(at, tip)
+        brush.draws.append(rope(ui, brush.models, ((tip, at),), tip))
+        hook = upload(ui, brush.models, "crane hook", lambda vertices: cuboid(vertices, (0, 0, 0), (.4, .3, .4), RED))
+        brush.draws.append({"mesh": hook, "at": at, "transforms": array("f", (0, 0, 0, 1, *tilt))})
+        if self.carried is not None:
+            foot = tuple(a-(b-a)*self.TOP/self.rope for a, b in zip(at, tip))
+            brush.draws.append({"mesh": brush.models.mesh(ui, self.model), "at": foot,
+                                "transforms": array("f", (0, 0, 0, 1, *turned(tilt, turn)))})
 
 
 class Bend(Task):
