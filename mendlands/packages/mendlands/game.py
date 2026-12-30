@@ -17,6 +17,7 @@ from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
 from .saving import Saving
+from .shelter_window import ShelterWindow
 from .shop_window import ShopWindow
 from .store_window import StoreWindow
 from .texts import translator
@@ -27,7 +28,7 @@ from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "j", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "mendlands_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 556
 SCENE_SHAPE = .4544         # the same, against the width of the widget
@@ -38,7 +39,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets", "missions", "goals")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets", "missions", "goals", "people", "beds")
 
 
 def terrain_water(world):
@@ -63,7 +64,7 @@ class Game:
         self.nature = NatureView()
         self.saving = Saving()
         self.bar, store = Toolbar(), StoreWindow()
-        self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow(), "missions": MissionsWindow()}      # by kind of place
+        self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow(), "missions": MissionsWindow(), "shelter": ShelterWindow()}      # by kind of place
         self.guide = Guide()
         self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
@@ -90,7 +91,7 @@ class Game:
         self.rate.frame(time.perf_counter())
         self.draw_header(ui, translator(ui.lang))
         self.world.advance(dt)
-        self.guide.watch(self.world.missions, 0. if self.world.clock.paused else dt)
+        self.guide.watch(self.world.missions, self.world.settlement.arrivals, 0. if self.world.clock.paused else dt)
         self.move_camera(ui, dt)
         camera = self.seen_by
         self.quality.watch(dt)
@@ -394,10 +395,11 @@ class Game:
                   len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
                   sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places),
                   len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain),
-                  ("", "store", "craft_shop", "missions").index(self.windows[self.opened.kind].title if self.opened else ""),
+                  ("", "store", "craft_shop", "missions", "inhabitants").index(self.windows[self.opened.kind].title if self.opened else ""),
                   sum(line.done for line in town.pipes.lines), 1000 * town.watering.barrels.volume,
                   1000 * town.drinking.cask, 1000 * town.drinking.media,
                   1000 * sum(tank.volume for tank in town.yard.tanks), len(town.yard.sheets),
-                  self.world.missions.done, len(self.world.missions.reached))
+                  self.world.missions.done, len(self.world.missions.reached),
+                  len(town.agents), town.arrivals.beds)
         for name, value in zip(CHANNELS, values):
             ui.shared["mendlands_" + name] = value

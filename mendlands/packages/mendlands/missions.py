@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import math
 from typing import Callable
 
+from .camp import BEDS
 from .nature import LIVING
 from .plants import KINDS
 
@@ -75,7 +76,7 @@ MISSIONS = (
     Mission("soiled", later=("soil_treated",)),
     Mission("machines", later=("machine", "rubble")),
     Mission("lake", later=("shores", "water_clean")),
-    Mission("feed", later=("garden", "beds", "newcomers")),
+    Mission("feed", (Goal("beds", 4, lambda town: town.arrivals.beds - len(BEDS)), Goal("newcomers", 2, lambda town: len(town.agents) - len(BEDS))), ("garden",)),
     Mission("life", (Goal("meadow", 1000, lambda town: green(town)[0], "m2", True), Goal("wood", 600, lambda town: green(town)[1], "m2", True)), ("animals",)),
     Mission("free", (Goal("waste", 90, cleared_part, "percent"),), ("needs", "tidy")))
 PLAYABLE = tuple(mission for mission in MISSIONS if mission.goals)
@@ -127,6 +128,8 @@ class Missions:
         return sorted(self.reached)
 
     def restore(self, saved):
-        self.reached = {name for name in saved if name in GOALS}
-        self.step()             # of a game from before the missions, what it has already done
-        self.news = None
+        """`saved` is None for a game from before the missions: what it has already done counts."""
+        self.reached = {name for name in saved or () if name in GOALS}
+        if saved is None:
+            self.step()
+            self.news = None

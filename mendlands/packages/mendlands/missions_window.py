@@ -23,9 +23,10 @@ class Guide:
 
     def __init__(self):
         self.seen, self.still, self.told = None, 0., 0.
+        self.news = None        # what has just happened: its text, then the name of another text or those of people
         self.asked = False      # the player wants the hint at once
 
-    def watch(self, missions, dt):
+    def watch(self, missions, arrivals, dt):
         goal = missions.goal
         seen = goal and (goal.name, missions.progress(goal))
         if seen != self.seen:
@@ -35,7 +36,9 @@ class Guide:
         self.still += dt
         self.told = max(0., self.told - dt)
         if missions.news:
-            self.news, missions.news, self.told = missions.news, None, NEWS
+            self.news, missions.news, self.told = ("mission_done", "mission_" + missions.news.name), None, NEWS
+        elif arrivals.news:
+            self.news, arrivals.news, self.told = ("arrived", arrivals.news), (), NEWS
 
     @property
     def hinting(self):
@@ -44,7 +47,8 @@ class Guide:
     def line(self, tr, missions):
         """(text, colour) of the goal on the bar."""
         if self.told:
-            return tr("mission_done", tr("mission_" + self.news.name)), GOOD
+            key, what = self.news
+            return tr(key, tr(what) if isinstance(what, str) else ", ".join(what)), GOOD
         goal = missions.goal
         if not goal:
             return tr("all_done"), GOOD
@@ -98,14 +102,6 @@ class MissionsWindow(Window):
             show(game, goal.name)
         return y + 38
 
-    def words(self, text, x, y):
-        """A button made of words. True when it is clicked."""
-        wide = 8.4 * len(text) + 24
-        over = self.over(x, y, wide, 28)
-        self.box(x, y, wide, 28, "#3D4B53" if over else "#2C363C", EDGE if over else "#46545B")
-        self.text(text, x + wide / 2, y + 14, TEXT, .85, "center")
-        return over and self.clicked
-
     def row(self, tr, missions, number, mission, y, shown):
         finished = missions.is_done(mission)
         over = self.over(MARGIN - 6, y, WIDE - 2 * MARGIN + 12, 25)
@@ -136,6 +132,14 @@ def show(game, name):
     elif name == "sorted" and areas:
         game.look_at(areas[0].x, areas[0].z)
         game.open(areas[0])
+    elif name in ("beds", "newcomers"):
+        shelters = town.arrivals.shelters if name == "newcomers" else ()
+        if shelters:
+            game.look_at(shelters[0].x, shelters[0].z)
+            game.open(shelters[0])
+        else:
+            game.placing = "shelter"
+            game.look_at(*HOME)
     elif name in ("hollow", "brought"):
         game.placing = BASIN if name == "hollow" else PIPE
         game.look_at(*WATER[:2])

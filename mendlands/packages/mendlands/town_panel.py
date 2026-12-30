@@ -6,7 +6,7 @@ from .basins import RADIUS
 from .chores import Boil, Build, Craft, Dig, Drink, Haul, Lay, Pump, Sort, Water
 from .drinking import PARCHED
 from .missions import PLAYABLE
-from .places import PLANS, TO_BUILD
+from .places import PLANS, SLEEPERS, TO_BUILD
 from .planting import Spot
 from .rainwater import CAUGHT, HOLDS, RainSheet, Tower
 from .ruins import RUINS
@@ -67,7 +67,7 @@ def draw_town(game, bar, tr):
             game.chosen = None
     bar.gap()
     for agent in town.agents:
-        if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id)):
+        if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id), len(town.agents) > 3):
             game.follow(agent)
     missions = game.world.missions
     if bar.add("missions", tr("missions"), "M", on=game.opened is missions, badge=f"{missions.done}/{len(PLAYABLE)}"):
@@ -84,6 +84,8 @@ def draw_windows(game, bar, tr, town):
         orders = sum(len(shop.orders) for shop in yard.workshops)
         if bar.add("craft_shop", tr("craft_shop"), "H", on=kind == "craft_shop", badge=str(orders or "")):
             game.open(None if kind == "craft_shop" else yard.workshops[0])
+    if town.arrivals.shelters and bar.ui.key("j"):      # else with a click on a shelter: the bar has no room left
+        game.open(None if kind == "inhabitants" else town.arrivals.shelters[0])
 
 
 def amounts(tr, kilograms):
@@ -176,6 +178,8 @@ def describe(tr, town, chosen):
 def describe_place(tr, town, place):
     if place.built and isinstance(place, Tower):
         return tr("tower_holds", place.tank.volume, HOLDS)
+    if place.built and place.kind == "shelter":
+        return tr("shelter_holds", SLEEPERS, len(town.agents), town.arrivals.beds)
     if place.built and isinstance(place, RainSheet):
         water = town.receiver(place.x, place.z, place.turn)
         return tr("sheet_fills", tr("the_barrels" if water is town.watering.barrels else "the_hollow"), 1000 * CAUGHT)

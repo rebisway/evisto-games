@@ -7,6 +7,7 @@ from random import Random
 
 from . import basins
 from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
+from .arrivals import Arrivals
 from .camp import BEDS, CASK, FILTER, HOME, SEATS, closed_cells, solids
 from .chores import Chore, Craft, Dig, Drink, Haul, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
@@ -50,7 +51,8 @@ class Settlement:
         self.pipes = Pipes(terrain, self.paths, self.watering, self.yard)
         self.drinking = Drinking(self.watering, self.yard, self.pipes.beside)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
-        self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES)]
+        self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES[:len(BEDS)])]
+        self.arrivals = Arrivals(self)
         self.records = Counter()        # kg sorted, and kg or number of each thing made, since the beginning
         self.minutes = 0
         self.reason = None      # why marked waste waits
@@ -331,6 +333,7 @@ class Settlement:
         for agent in self.agents:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
+        self.arrivals.step(minutes)
         self.reason = self.why()
 
     def act(self, agent):
@@ -470,7 +473,7 @@ class Settlement:
         if agent.tool or agent.load:
             self.go(agent, "deliver", agent.stock.front if agent.load else HOME)
             return
-        place = (BEDS if self.sleeping else SEATS)[agent.id]
+        place = self.arrivals.bed(agent.id) if self.sleeping else SEATS[agent.id]
         if agent.goal != place or agent.state != "rest":
             if math.dist((agent.x, agent.z), place[:2]) < .1:
                 agent.goal, agent.state, agent.route, agent.heading = place, "rest", None, place[2]

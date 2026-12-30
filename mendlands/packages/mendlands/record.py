@@ -43,7 +43,7 @@ def pack(world, camera):
             "plants": [[getattr(plant, name) for name in PLANT] for plant in town.plants if plant.kind != "rock"], "seeds": dict(town.nature.seeds),
             "basins": [basins.pack(basin) for basin in terrain.basins], "pipes": town.pipes.pack(), "drinking": town.drinking.pack(), "barrels": town.watering.barrels.volume,
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
-            "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack()}
+            "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome}
 
 
 def pack_place(place):
@@ -107,6 +107,7 @@ def restore(world, saved):
     if "drinking" in saved:
         town.drinking.restore(saved["drinking"])
     town.depot.held = dict(saved["depot"])
+    town.arrivals.restore(len(saved["agents"]), saved.get("welcome", True))
     for agent, kept in zip(town.agents, saved["agents"], strict=True):
         for name in AGENT:
             setattr(agent, name, kept[name])
@@ -141,6 +142,6 @@ def restore(world, saved):
     # a game from before the missions counts at least what is still there
     town.records.update(saved["records"] if "records" in saved else sum((Counter(shop.made) for shop in town.yard.workshops), Counter(board=sum(place.held.get("board", 0) for place in places))))
     town.pipes.brought = saved.get("brought", 0.)
-    world.missions.restore(saved.get("missions", ()))
+    world.missions.restore(saved.get("missions"))
     town.free_waste()
     town.reason = town.why()

@@ -54,7 +54,7 @@ class MissionsTest(unittest.TestCase):
         self.clear(60)
         self.missions.step()
         self.assertEqual(("first_camp", "recover"), (self.missions.news.name, self.missions.current.name))
-        self.game.guide.watch(self.missions, .1)
+        self.game.guide.watch(self.missions, self.town.arrivals, .1)
         self.assertIn("The first camp", self.game.guide.line(translator("en"), self.missions)[0])
 
     def test_any_order(self):
@@ -112,12 +112,12 @@ class MissionsTest(unittest.TestCase):
 
     def test_hint_after_a_while(self):
         guide = self.game.guide
-        guide.watch(self.missions, 1.)
+        guide.watch(self.missions, self.town.arrivals, 1.)
         self.assertFalse(guide.hinting)
-        guide.watch(self.missions, STUCK)
+        guide.watch(self.missions, self.town.arrivals, STUCK)
         self.assertTrue(guide.hinting)
         self.clear(20)
-        guide.watch(self.missions, 1.)
+        guide.watch(self.missions, self.town.arrivals, 1.)
         self.assertFalse(guide.hinting)
 
     def test_never_reached_too_early(self):

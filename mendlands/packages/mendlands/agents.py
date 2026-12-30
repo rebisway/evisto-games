@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 from .clock import MINUTES_PER_TICK
 from .debris import LOOSE
 
-NAMES = "Maya", "Noé", "Inès"
+NAMES = "Maya", "Noé", "Inès", "Omar", "Lina", "Paul", "Aïcha", "Hugo", "Zoé"      # the founders, then those who come
+MOST = len(NAMES)                       # inhabitants
 WALK = 100 / 60 * MINUTES_PER_TICK      # metres in a tick
 CARRY = 20                              # kg on the back of a walker
 BARROW = 60                             # kg in a wheelbarrow

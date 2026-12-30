@@ -2,13 +2,14 @@
 from dataclasses import dataclass, field
 import math
 
+from .agents import MOST
 from .pond import FLOODED, depth
 
 WALK, RUN = 3.2, 8.         # metres in a second, whatever the speed of the game
 CLIMB = .9                  # metres per metre: nobody goes up nor down a steeper ground
 AHEAD = .4                  # metres over which the slope is looked at
 BORDER = 1.5                # metres kept from the edge of the map
-VISITOR = 3                 # after the numbers of the inhabitants
+VISITOR = MOST              # after the numbers of the inhabitants
 
 
 @dataclass

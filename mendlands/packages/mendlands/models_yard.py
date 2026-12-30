@@ -297,3 +297,73 @@ def charcoal():
         a, away = n * 2.4, .08 + .03 * (n % 7)
         shape.bar((away * math.sin(a) - .09 * math.cos(a), .25 - .5 * away, away * math.cos(a)), (away * math.sin(a) + .09 * math.cos(a), .28 - .5 * away, away * math.cos(a) + .05), .024, "sole", 7, .7 + .1 * (n % 4))
     return shape
+
+
+def stakes_shelter():
+    return stakes(2.1, 2.1)
+
+
+def shelter():
+    """Cabin of salvaged planks on posts, its iron roof leaning to the back, a curtain for door towards +z."""
+    shape = Shape()
+    wide, deep, floor, front, back = 1.95, 1.75, .30, 2.62, 2.05       # half sizes, then heights
+    for x in (-1.85, 0, 1.85):
+        for z in (-1.65, 0, 1.65):
+            shape.bar((x, FEET, z), (x, floor - .04, z), .085, "bark", 10)
+    for x in (-1.85, 0, 1.85):
+        shape.box((x, floor - .09, 0), (.11, .12, 3.6), "dark_wood")
+    for n in range(18):         # floor, longer than the walls: it makes the threshold
+        shape.box((0, floor - .015, -1.75 + .213 * n), (4., .03, .20), "old_wood", tone=.84 + .05 * (n * 7 % 6))
+    shape.box((0, floor + .9, -.04), (2 * wide - .12, 1.8, 2 * deep - .16), "soot")      # dark behind the gaps
+    for x in (-wide, wide):
+        for z, high in ((deep, front), (-deep, back)):
+            shape.box((x, floor + (high - floor) / 2, z), (.11, high - floor, .11), "dark_wood", tone=1.15)
+
+    def top(z):
+        """Height of the walls under the roof."""
+        return back + (front - back) * (z + deep) / (2 * deep)
+
+    for side in (-1, 1):
+        for n in range(21):
+            x, z = -wide + (n + .5) * 2 * wide / 21, side * deep
+            tone, paint = .82 + .06 * ((n * 7 + side) % 6), "wood" if (n * 5 + side) % 7 == 0 else "old_wood"
+            parts = ((floor, top(z)),)
+            if side > 0 and -1.25 < x < -.25:           # over the door
+                parts = ((floor + 1.92, top(z)),)
+            elif side > 0 and .40 < x < 1.40:           # around the window
+                parts = ((floor, floor + .85), (floor + 1.55, top(z)))
+            for low, high in parts:
+                shape.box((x, (low + high) / 2, z), (.180, high - low, .035), paint, (0, 0, .006 * (n % 3 - 1)), tone)
+        for n in range(19):
+            z = -deep + (n + .5) * 2 * deep / 19
+            shape.box((side * wide, (floor + top(z)) / 2, z), (.035, top(z) - floor, .178), "wood" if n % 6 == 2 else "old_wood", tone=.82 + .06 * (n * 5 % 6))
+    # sheet of iron nailed over a hole, on the right
+    shape.sheet(wavy((wide + .03, .62, .9), (0, 0, -1.1), (0, .8, 0), (1, 0, 0), 7, .012), 28, 2, "rust")
+    # curtain, then the frame of the door and of the window
+    shape.sheet(lambda u, v: (-1.24 + .80 * u, floor + .06 + 1.86 * v, deep + .02 + .035 * math.sin(17 * u) * (1.2 - v)), 26, 4, "awning", 1.1)
+    for x in (-1.29, -.21):
+        shape.box((x, floor + .98, deep + .03), (.09, 1.98, .06), "wood", tone=1.05)
+    shape.box((-.75, floor + 1.97, deep + .03), (1.17, .09, .07), "wood", tone=1.1)
+    shape.box((.90, floor + 1.20, deep - .01), (1., .70, .01), "glass")
+    for x in (.40, .90, 1.40):
+        shape.box((x, floor + 1.20, deep + .02), (.08 if x != .90 else .04, .74, .05), "wood", tone=1.1)
+    for y in (floor + .84, floor + 1.56):
+        shape.box((.90, y, deep + .03), (1.12, .08, .09), "wood", tone=1.1)
+    for n in range(2):          # steps
+        shape.box((-.75, .06 + .11 * n, 2.22 - .20 * n), (1.05, .10, .26), "dark_wood", tone=1.1 + .1 * n)
+    # bench and a pair of blankets which dry
+    shape.box((.95, floor + .30, deep + .16), (1.2, .05, .26), "wood", tone=1.05)
+    for x in (.50, 1.40):
+        shape.box((x, floor + .13, deep + .16), (.06, .30, .22), "dark_wood")
+    # roof: rafters, sheets, and stones against the wind
+    for x in (-wide, 0, wide):
+        shape.beam((x, back - .02, -deep - .3), (x, front + .10, deep + .35), .09, "dark_wood", 1.05)
+    rise, low = front - back + .14, back + .06
+    for n in range(4):
+        x = -2.2 + 1.08 * n
+        shape.sheet(wavy((x, low + .012 * (n % 2), -deep - .35), (0, rise, 2 * deep + .75), (1.16, 0, 0), (0, .985, -.17), 8, .016), 34, 2,
+                    "rust" if n == 1 else "tin", (1., 1.05, .92, 1.04)[n])
+    for n, (x, z) in enumerate(((-1.5, -1.2), (.2, -1.5), (1.6, -.9), (-.4, 1.2))):
+        y = low + rise * (z + deep + .35) / (2 * deep + .75)
+        shape.loft((x, y, z), ((-.05, .11, .09), (.04, .15, .12), (.12, .06, .05)), "stone", (n, .16, 0), 9, 1., rough=.2, seed=n)
+    return shape
