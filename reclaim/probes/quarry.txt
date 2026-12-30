@@ -3,9 +3,9 @@ connections deny
 scriptcode {slide} {widget} {probe}
 scripts allow
 present
-wait 60
+wait 400
 goto {slide}
-wait 120
+wait 700
 channels "{out}/values.txt" start
 shot {out}/start.png
 move 1000 560
@@ -22,20 +22,20 @@ wait 10
 channels "{out}/values.txt" outside
 move 1000 560
 wheel 6
-wait 60
+wait 400
 channels "{out}/values.txt" zoomed
 shot {out}/near.png
 wheel 5
-wait 60
+wait 400
 shot {out}/close.png
 wheel -30
-wait 60
+wait 400
 channels "{out}/values.txt" wide
 key c
-wait 40
+wait 200
 channels "{out}/values.txt" shared
 key x
-wait 40
+wait 200
 channels "{out}/values.txt" inside
 shot {out}/raised.png
 rclick 1000 560

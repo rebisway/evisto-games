@@ -1,8 +1,10 @@
 """Camera turning around a point of the ground."""
 import math
 
-NEAREST, FARTHEST = 14., 190.
-LOWEST, HIGHEST = math.radians(18), math.radians(80)
+NEAREST, FARTHEST = 14., 620.
+FOV = 36        # degrees, from bottom to top
+WIDEST = 2.4    # width of the picture for a height of 1, or a little more
+LOWEST, HIGHEST = math.radians(5), math.radians(80)
 MARGIN = 2.     # metres kept between the eye and the ground
 
 
@@ -11,7 +13,7 @@ class Camera:
         self.x, self.z = x, z
         self.y = None
         self.yaw, self.pitch = math.radians(35), math.radians(38)
-        self.distance = self.wanted = 135.
+        self.distance = self.wanted = 300.
 
     def update(self, terrain, dt, side=0, ahead=0, turn=0, tilt=0, notches=0, aim=None):
         """Apply the inputs of a frame; `aim` is the (x, z) point which the zoom comes closer to."""
@@ -37,8 +39,12 @@ class Camera:
         self.y = ground if self.y is None else self.y + (ground - self.y) * (1 - math.exp(-6 * dt))
         self.floor = -math.inf
         x, _, z = self.eye
-        if terrain.cell(x, z):
-            self.floor = terrain.height(x, z) + MARGIN
+        self.floor = terrain.ground(x, z) + MARGIN
+
+    @property
+    def nearest(self):
+        """Distance under which nothing is drawn: the further it is, the better the distances are told apart."""
+        return max(.4, .25 * (self.eye[1] - self.floor + MARGIN))
 
     @property
     def target(self):
@@ -50,3 +56,24 @@ class Camera:
         return (self.x - flat * math.sin(self.yaw),
                 max(self.floor, self.y + self.distance * math.sin(self.pitch)),
                 self.z - flat * math.cos(self.yaw))
+
+    def sight(self):
+        """A function which tells whether a ball (x, y, z, radius) may be in the picture."""
+        eye = self.eye
+        ahead = [a - b for a, b in zip(self.target, eye)]
+        length = math.sqrt(sum(v * v for v in ahead))
+        ax, ay, az = (v / length for v in ahead)
+        flat = math.hypot(ax, az)
+        rx, rz = az / flat, -ax / flat
+        ux, uy, uz = -ay * ax / flat, flat, -ay * az / flat
+        high = math.tan(math.radians(FOV / 2))
+        wide = high * WIDEST
+        # A ball touches the picture when it goes past none of the slanted sides
+        beyond_high, beyond_wide = math.hypot(1, high), math.hypot(1, wide)
+
+        def sees(x, y, z, radius):
+            x, y, z = x - eye[0], y - eye[1], z - eye[2]
+            deep = x * ax + y * ay + z * az
+            return (deep > -radius and abs(x * rx + z * rz) < deep * wide + radius * beyond_wide
+                    and abs(x * ux + y * uy + z * uz) < deep * high + radius * beyond_high)
+        return sees

@@ -30,13 +30,16 @@ def slopes(t):
 
 
 class Terrain:
-    def __init__(self, cells, cell_m, heights):
+    def __init__(self, cells, cell_m, heights, bare=None, wild=None):
         if cells % CHUNK or len(heights) != (cells + 1) ** 2:
             raise ValueError("The relief needs whole chunks and one height per corner")
         self.cells, self.cell_m = cells, cell_m
         self.size_m = cells * cell_m
         self.side = cells + 1
         self.heights = array("f", heights)
+        self.bare = bare or array("f", bytes(4 * len(self.heights)))     # by corner: 0 grass, 1 dug ground
+        self.wild = wild or (lambda x, z: self.height(x, z))             # height of the ground around the map
+        self.lowest, self.highest = min(self.heights), max(self.heights)
         self.light = {}         # by corner, filled by light.py and emptied here
         self.dirty = set(self.chunks())
 
@@ -53,6 +56,8 @@ class Terrain:
         if not (0 <= i <= self.cells and 0 <= j <= self.cells):
             raise ValueError("Corner outside the map")
         self.heights[j * self.side + i] += delta
+        level = self.heights[j * self.side + i]
+        self.lowest, self.highest = min(self.lowest, level), max(self.highest, level)
         x0, x1 = max(0, i - REACH[0]), min(self.cells, i + REACH[1])
         z0, z1 = max(0, j - REACH[2]), min(self.cells, j + REACH[3])
         for z in range(z0, z1 + 1):
@@ -78,6 +83,14 @@ class Terrain:
         return sum(w * sum(a * self.corner(i + n - 1, j + m - 1) for n, a in enumerate(across))
                    for m, w in enumerate(weights(v - j)))
 
+    def ground(self, x, z):
+        """Height at a point of the map or of the country around."""
+        return self.height(x, z) if self.cell(x, z) else self.wild(x, z)
+
+    def soil(self, i, j):
+        """How much a corner is bare of grass, between 0 and 1."""
+        return self.bare[min(self.cells, max(0, j)) * self.side + min(self.cells, max(0, i))]
+
     def slope(self, cell):
         """Mean slope of a cell, in metres per metre."""
         i, j = cell
@@ -86,14 +99,22 @@ class Terrain:
         return math.hypot(b + d - a - c, c + d - a - b) / (2 * self.cell_m)
 
 
-# Quarry of the prototype, in metres
-PIT = (76., 74.)
-BENCHES = ((15., 5.), (30., 5.), (46., 5.))         # distance from the pit, height of the wall
-FLOOR = 2.
-CAMP = (24., 24.)
-CAMP_RADIUS = 13.
-ROAD = ((24., 12., 24.), (46., 12., 26.), (62., 7., 42.), (70., 2.5, 62.))
+# The forgotten quarry, in metres. Two pits, a deep one in the west and a wide one in the east, with spurs left between them
+PIT = (190., 290.)
+HIGH, LOW = 36., 22.        # mean altitude of the ground around, in the west and in the east
+FLOORS = 2., 10.            # of the two pits
+RIM = ((118., 165.), (190., 118.), (262., 108.), (292., 180.), (345., 112.), (430., 92.), (482., 150.), (470., 250.),
+       (430., 300.), (442., 372.), (392., 440.), (318., 452.), (288., 350.), (262., 430.), (180., 458.), (108., 400.), (92., 330.), (120., 270.))
+WALLS = ((0., 7.), (17., 8.), (34., 8.), (52., 8.))     # distance from the rim, share of the depth
+# x, z, radius, level, bare ground: camp, workshop, old loader, future homes
+PLATFORMS = ((62., 92., 22., 35.5, 1.), (440., 118., 17., 19., 1.), (395., 335., 12., 14.2, 1.), (40., 300., 24., 36., 0.))
+# x, level, z of the points of each road: from the camp down to the deep pit, to the workshop, to the loader, and between the pits
+ROADS = (((62., 35.5, 92.), (112., 35., 160.), (131., 28., 230.), (137., 19.5, 300.), (146., 11., 375.), (188., 6.5, 405.), (205., 2.5, 345.)),
+         ((62., 35.5, 92.), (180., 36., 96.), (300., 31.5, 98.), (345., 28., 92.), (395., 24.5, 88.), (440., 19., 118.)),
+         ((440., 19., 118.), (456., 17., 180.), (440., 14.5, 250.), (405., 14.2, 290.), (395., 14.2, 335.)),
+         ((405., 14.2, 290.), (370., 12., 250.), (345., 10., 218.), (300., 7.5, 250.), (240., 2.5, 290.)))
 ROAD_HALF_WIDTH = 3.5
+VERGE = 6.                  # metres between the edge of a road and the ground left as it was
 
 
 def noise(seed):
@@ -113,31 +134,103 @@ def noise(seed):
     return value
 
 
-def road(x, z):
-    """Distance to the access road, and height of its nearest point."""
-    best = math.inf, 0.
-    for (ax, ay, az), (bx, by, bz) in zip(ROAD, ROAD[1:]):
-        dx, dz = bx - ax, bz - az
-        t = min(1., max(0., ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
-        best = min(best, (math.hypot(x - ax - t * dx, z - az - t * dz), ay + t * (by - ay)))
-    return best
+def inside(cells, cell_m):
+    """Distance from the rim at every corner, below 0 outside, worked out every STEP cells and joined."""
+    STEP = 4
+    sides = [(ax, az, bx - ax, bz - az, (bx - ax) ** 2 + (bz - az) ** 2) for (ax, az), (bx, bz) in zip(RIM, RIM[1:] + RIM[:1])]
+
+    def distance(x, z):
+        best, within = math.inf, False
+        for ax, az, dx, dz, length in sides:
+            u, v = x - ax, z - az
+            t = min(1., max(0., (u * dx + v * dz) / length))
+            best = min(best, (u - t * dx) ** 2 + (v - t * dz) ** 2)
+            if (v < 0) != (v < dz) and u < v * dx / dz:
+                within = not within
+        return math.sqrt(best) * (1 if within else -1)
+
+    count = cells // STEP + 2
+    knots = [[distance(i * STEP * cell_m, j * STEP * cell_m) for i in range(count)] for j in range(count)]
+
+    def value(i, j):
+        a, b = i // STEP, j // STEP
+        u, v = i % STEP / STEP, j % STEP / STEP
+        return ((knots[b][a] * (1 - u) + knots[b][a + 1] * u) * (1 - v)
+                + (knots[b + 1][a] * (1 - u) + knots[b + 1][a + 1] * u) * v)
+    return value
+
+
+def roads(cells, cell_m):
+    """{corner: (distance to the nearest road, height of its nearest point)}, near the roads only."""
+    near = {}
+    reach = ROAD_HALF_WIDTH + VERGE
+    for points in ROADS:
+        for (ax, ay, az), (bx, by, bz) in zip(points, points[1:]):
+            dx, dz = bx - ax, bz - az
+            length = dx * dx + dz * dz
+            for j in range(max(0, int((min(az, bz) - reach) / cell_m)), min(cells, int((max(az, bz) + reach) / cell_m) + 1) + 1):
+                for i in range(max(0, int((min(ax, bx) - reach) / cell_m)), min(cells, int((max(ax, bx) + reach) / cell_m) + 1) + 1):
+                    x, z = i * cell_m - ax, j * cell_m - az
+                    t = min(1., max(0., (x * dx + z * dz) / length))
+                    away = math.hypot(x - t * dx, z - t * dz)
+                    if away < reach and away < near.get((i, j), (reach,))[0]:
+                        near[i, j] = away, ay + t * (by - ay)
+    return near
+
+
+def plateau(x):
+    """Mean altitude of the ground around: the country goes down to the east."""
+    return HIGH - (HIGH - LOW) * smooth(200, 470, x)
+
+
+def country(size_m, seed):
+    """Height of the ground nobody dug: gentle inside the map, then hills towards the horizon."""
+    rough = noise(seed)
+
+    def height(x, z):
+        away = math.hypot(max(0., -x, x - size_m), max(0., -z, z - size_m))
+        y = plateau(x) + 3 * rough(x / 80, z / 80 + 7) + 1.4 * rough(x / 28, z / 28 + 7)
+        if away > 60:
+            hills = 42 * (rough(x / 610 + 5, z / 610) + .45) + 17 * rough(x / 240, z / 240 + 21)
+            y += smooth(60, 1100, away) * hills + 150 * smooth(1200, 3800, away) * (.55 + rough(x / 900, z / 900 + 3))
+        return y
+    return height
 
 
 def quarry(cells, cell_m, seed):
-    """Abandoned quarry: a pit with benches, a camp platform in the south-west and the road between them."""
-    rough = noise(seed)
-    heights = array("f")
+    """Abandoned quarry: benches, steep in the west, wide and fallen down in the east, platforms and roads."""
+    rough = noise(seed + 1)
+    wild = country(cells * cell_m, seed)
+    near, depth = roads(cells, cell_m), inside(cells, cell_m)
+    heights, bare = array("f"), array("f")
     for j in range(cells + 1):
+        z = j * cell_m
         for i in range(cells + 1):
-            x, z = i * cell_m, j * cell_m
-            away = math.hypot(x - PIT[0], (z - PIT[1]) * 1.15) + 6 * rough(x / 17, z / 17) + 2.6 * rough(x / 6, z / 6 + 30)
-            y = FLOOR - 2 * (1 - smooth(0, 13, away))
-            for start, wall in BENCHES:
-                y += wall * smooth(start, start + 4.4, away)
-            y += .35 * rough(x / 5 + 9, z / 5) + 1.8 * rough(x / 26, z / 26 + 7) * smooth(50, 66, away)
-            camp = 1 - smooth(CAMP_RADIUS, CAMP_RADIUS + 6, math.hypot(x - CAMP[0], z - CAMP[1]))
-            y += (ROAD[0][1] - y) * camp
-            distance, level = road(x, z)
-            y += (level - y) * (1 - smooth(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 5, distance))
+            x = i * cell_m
+            y, dug, deep = wild(x, z), 0., depth(i, j)
+            if deep > -32:
+                deep += 11 * rough(x / 70, z / 70) + 4.5 * rough(x / 21, z / 21) + 2 * rough(x / 6, z / 6 + 30)
+                level = plateau(x)
+                y += (level - y) * smooth(-30, 0, deep)
+                dug = smooth(-3, 1.5, deep)
+                east = smooth(270, 330, x)
+                fallen = 5 + (14 + 22 * east) * max(0., rough(x / 34 + 11, z / 34) - .25)
+                spread = 1 + .35 * east + .3 * rough(x / 60 + 20, z / 60)
+                # the eastern pit has one bench less
+                shares = [share * (1 - east) if n == 3 else share for n, (_, share) in enumerate(WALLS)]
+                high = (level - FLOORS[0] - (FLOORS[1] - FLOORS[0]) * east) / sum(shares)
+                for share, (start, _) in zip(shares, WALLS):
+                    y -= high * share * smooth(start * spread, start * spread + fallen, deep)
+                y += dug * (.35 * rough(x / 5 + 9, z / 5) + .8 * rough(x / 17, z / 17 + 40))
+            for px, pz, radius, level, ground in PLATFORMS:
+                if abs(x - px) < radius + 12 and abs(z - pz) < radius + 12:
+                    part = 1 - smooth(radius, radius + 12, math.hypot(x - px, z - pz))
+                    y += (level - y) * part
+                    dug = max(dug, ground * smooth(.2, .9, part))
+            if (i, j) in near:
+                distance, level = near[i, j]
+                y += (level - y) * (1 - smooth(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + VERGE, distance))
+                dug = max(dug, 1 - smooth(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 2.5, distance))
             heights.append(y)
-    return Terrain(cells, cell_m, heights)
+            bare.append(dug)
+    return Terrain(cells, cell_m, heights, bare, wild)

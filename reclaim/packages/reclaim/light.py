@@ -1,7 +1,7 @@
 """Light received by the corners of the relief: soft shadows of the sun, and the part of the sky they see."""
 import math
 
-from .terrain import SHADOW, SUN, SUN_FLAT, SUN_WAY, smooth
+from .terrain import CHUNK, SHADOW, SUN, SUN_FLAT, SUN_WAY, smooth
 
 SUN_SLOPE = SUN[1] / SUN_FLAT
 AROUND = tuple((round(d * math.cos(a)), round(d * math.sin(a)), d)
@@ -30,3 +30,13 @@ def corner_light(terrain, i, j):
     known = 1 - smooth(SUN_SLOPE - .22, SUN_SLOPE + .10, horizon), sky / 8
     terrain.light[i, j] = known
     return known
+
+
+def light_chunk(terrain, cx, cz, out_of_time):
+    """Work out the light of the corners a chunk needs. False when the time ran out first: what is done is kept."""
+    for j in range(cz * CHUNK, min(terrain.cells, (cz + 1) * CHUNK + 1) + 1):
+        for i in range(cx * CHUNK, min(terrain.cells, (cx + 1) * CHUNK + 1) + 1):
+            corner_light(terrain, i, j)
+        if out_of_time():
+            return False
+    return True

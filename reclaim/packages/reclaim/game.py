@@ -13,7 +13,7 @@ KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "
         "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "reclaim_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 604
-OVERVIEW = (64., 60.)     # first point looked at
+OVERVIEW = (262., 262.)     # first point looked at
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps")
 
