@@ -65,7 +65,7 @@ class WindowsTest(unittest.TestCase):
 
     def test_seed_taken(self):
         self.game.open(self.town.depot)
-        self.click(60, 480)
+        self.click(60, 560)
         self.assertEqual(next(iter(self.town.nature.seeds)), self.game.planting)
         self.assertIsNone(self.game.opened)
 

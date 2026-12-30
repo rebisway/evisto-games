@@ -1,0 +1,52 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 300
+channels "{out}/values.txt" start
+key h
+wait 40
+move 1300 420
+wait 20
+shot {out}/shop.png
+key h
+wait 20
+key o
+wait 40
+move 1031 106
+wait 10
+click 1031 106
+wait 30
+move 637 575
+wait 20
+click 637 575
+wait 20
+move 981 635
+wait 20
+click 981 635
+wait 20
+move 1294 541
+wait 30
+shot {out}/drawing.png
+click 1294 541
+wait 40
+channels "{out}/values.txt" ordered
+move 981 636
+wait 30
+shot {out}/ordered.png
+key escape
+wait 20
+move 981 636
+key j
+wait 260
+shot {out}/laying.png
+key k
+wait 260
+shot {out}/pumping.png
+key l
+wait 260
+channels "{out}/values.txt" end
+shot {out}/end.png

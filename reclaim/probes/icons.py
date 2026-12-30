@@ -196,6 +196,15 @@ def tools():
     return join((mallet(), (0, 0, .14), 1, rolled(.75)), (saw(), (0, 0, -.10), 1.05, rolled(-.75)))
 
 
+def elbow():
+    """Two pipes and their bend."""
+    shape = Shape().bar((-.75, -.25, 0), (.10, -.25, 0), .13, "blue", 18, 1.2)
+    shape.bar((.30, -.05, 0), (.30, .70, 0), .13, "blue", 18, 1.2)
+    shape.bar((.08, -.25, 0), (.30, -.05, 0), .15, "tin", 18, 1.2)
+    shape.bar((.0, -.25, 0), (.14, -.25, 0), .17, "tin", 18, 1.3)
+    return shape.bar((.30, -.12, 0), (.30, .04, 0), .17, "tin", 18, 1.3)
+
+
 def cross():
     bar = slab(((-.13, -.62), (.13, -.62), (.13, .62), (-.13, .62)), .2, "can", 1.2)
     return join((bar, (0, 0, 0), 1, rolled(math.pi / 4)), (bar, (0, 0, .01), 1, rolled(-math.pi / 4)))
@@ -225,13 +234,14 @@ PAINT = {"pause": pause, "play": play, "speed": speed, "day": day, "quality": qu
          "scrap_wood": models_waste.planks, "scrap_metal": models_waste.iron, "scrap_rubber": models_yard.tyres, "mixed_waste": models_waste.sack,
          "organic_waste": models_yard.organic, "scrap_glass": models_yard.glass_crate, "scrap_plastic": models_yard.plastic, "inert_residue": models_yard.residue,
          "tongs": lambda: hung(models_people.tongs()), "rake": rake, "hammer": lambda: join((mallet(), (0, 0, 0), 1, rolled(-.6))),
-         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "gravel": models_yard.gravel,
+         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow,
+         "pump": lambda: join((models_yard.pump(), (0, 0, 0), 1, straight), (models_yard.pump_handle(), (0, models_yard.PIVOT, 0), 1, straight)), "gravel": models_yard.gravel,
          "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(3)}}
 TREES = "birch", "bush", "pine", "spruce", "oak"
 # where the eye is, from the front: turn and height in degrees
 VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "new_game", "turn_place", "give_up", "build", "take_apart"), (-14, 10)),
          **dict.fromkeys(("view_behind", "who", "person0", "person1", "person2", "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)),
-         "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
+         "pump": (-62, 14), "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
 
 
 def model(ui, name):

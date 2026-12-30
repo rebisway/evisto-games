@@ -14,7 +14,7 @@ class StoreWindow(Window):
         y = self.stocks(tr, town.yard, self.heading(tr("materials"), 58, tr("filled", town.yard.total, town.yard.capacity)))
         y = self.tools(tr, game, town, self.heading(tr("tools"), y + 2, tr("tools_help")))
         y = self.seeds(tr, game, town.nature.seeds, self.heading(tr("seeds"), y + 28, tr("seeds_help")))
-        self.text(tr("barrels", 1000 * town.watering.barrels.volume), 10, y + 46)
+        self.text(tr("barrels", 1000 * town.watering.barrels.volume), 10, y + 40)
 
     def stocks(self, tr, yard, y):
         for n, kind in enumerate(PILES):
@@ -38,7 +38,9 @@ class StoreWindow(Window):
             if self.button(name, label, x, y, TOOL, on=bool(agent), badge=agent.name if agent else "") and agent:
                 game.follow(agent)
             x += TOOL + 10
-        for name, free in (("wheelbarrow", town.barrows_left), ("bucket", town.yard.count("bucket") - len(town.watering.targets))):
+        x, y = MARGIN, y + TOOL + 8
+        for name, free in (("wheelbarrow", town.barrows_left), ("bucket", town.yard.count("bucket") - len(town.watering.targets)),
+                           ("pipe", town.pipes.free), ("pump", town.pipes.free_pumps)):
             made = town.yard.count(name)
             self.button(name, tr("tools_left", tr(name), free, made), x, y, TOOL, badge=str(made), dim=not made)
             x += TOOL + 10

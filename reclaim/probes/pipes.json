@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "name": "pipes",
+  "title": "Tuyaux et pompe",
+  "presentation": "..",
+  "probe": "pipes.py",
+  "script": "pipes.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "start",
+      "channel": "reclaim_pipes",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "ordered",
+      "channel": "reclaim_barrels",
+      "op": "lt",
+      "value": 101
+    },
+    {
+      "snapshot": "end",
+      "channel": "reclaim_pipes",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "snapshot": "end",
+      "channel": "reclaim_barrels",
+      "op": "gt",
+      "value": 350
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "shop.png",
+    "drawing.png",
+    "ordered.png",
+    "laying.png",
+    "pumping.png",
+    "end.png"
+  ],
+  "visual_review": true
+}

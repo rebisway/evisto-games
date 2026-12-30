@@ -1,0 +1,26 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 400
+key n
+wait 1300
+channels "{out}/values.txt" high
+key g
+wait 20
+key g
+wait 20
+key g
+wait 20
+key g
+wait 20
+wait 1300
+channels "{out}/values.txt" ultra
+shot {out}/ultra.png
+key g
+wait 1300
+channels "{out}/values.txt" extreme
+shot {out}/extreme.png

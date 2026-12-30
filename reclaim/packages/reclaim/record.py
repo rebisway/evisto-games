@@ -39,7 +39,7 @@ def pack(world, camera):
             "depot": dict(town.depot.held), "places": [pack_place(place) for place in places[1:]],
             "items": [[getattr(item, name) for name in ITEM] for item in town.items], "agents": agents,
             "plants": [[getattr(plant, name) for name in PLANT] for plant in town.plants if plant.kind != "rock"], "seeds": dict(town.nature.seeds),
-            "basins": [basins.pack(basin) for basin in terrain.basins], "barrels": town.watering.barrels.volume,
+            "basins": [basins.pack(basin) for basin in terrain.basins], "pipes": town.pipes.pack(), "barrels": town.watering.barrels.volume,
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots]}
 
 
@@ -98,6 +98,7 @@ def restore(world, saved):
         raise ValueError("Unknown place")
     if town.count_ruins() or saved.get("water") is not None or places[1:] or terrain.basins:
         town.open_ground()
+    town.pipes.restore(saved.get("pipes", ()))
     town.depot.held = dict(saved["depot"])
     for agent, kept in zip(town.agents, saved["agents"], strict=True):
         for name in AGENT:

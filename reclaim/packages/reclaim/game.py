@@ -9,6 +9,7 @@ from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
 from .flight import DoubleClick
 from .model import World
 from .nature_view import NatureView
+from .pipes import SAME
 from .places import PLANS
 from .pond import POND, depth
 from .quality import LEVELS, SAVE_KEY, Quality
@@ -20,7 +21,7 @@ from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, PALE, TEXT, Toolbar
-from .town_panel import BASIN, amounts, describe, draw_town, growing
+from .town_panel import BASIN, PIPE, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 from .workshop import new_place
@@ -37,7 +38,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels")
 
 
 def terrain_water(world):
@@ -69,6 +70,7 @@ class Game:
         self.collecting = False     # the pointer is the brush which marks the waste
         self.planting = None        # kind of the seed in the hand
         self.placing = None         # kind of the place to build
+        self.points = []            # of the pipe which is being drawn, the first one in some water
         self.turn = math.pi         # of this place
         self.refused = None         # why the last one could not be planted, or the place cannot stand there
         self.chosen = None          # ("agent", "item", "ruin" or "place", number)
@@ -91,10 +93,11 @@ class Game:
         camera = self.seen_by
         self.quality.watch(dt)
         hovered = self.hovered
-        brush = (BRUSH if self.collecting else HOLE if self.planting else RADIUS if self.placing == BASIN else 0) if self.aim else 0
+        brush = (BRUSH if self.collecting else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else 0) if self.aim else 0
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
         self.things.planned = self.plan()
+        self.things.laying = [*self.points, self.aim] if self.points and self.aim else self.points
         things = self.things.draws(ui, self.world, camera, self.chosen, dt, brush if self.collecting else 0, self.visit)
         things += self.nature.draws(ui, self.world.settlement, camera, self.quality.level, dt)
         opened = self.opened
@@ -121,6 +124,8 @@ class Game:
             return None
         if self.placing == BASIN:
             self.refused = basins.refusal(self.world.settlement, *self.aim)
+            return None
+        if self.placing == PIPE:
             return None
         place = new_place(self.placing, *self.aim, self.turn)
         self.refused = self.world.settlement.refuses(place)
@@ -216,7 +221,7 @@ class Game:
 
     def clear(self):
         self.selected = self.chosen = self.planting = self.placing = self.refused = None
-        self.collecting = False
+        self.collecting, self.points = False, []
 
     def move_camera(self, ui, dt):
         if self.visit.view:
@@ -257,6 +262,13 @@ class Game:
                     town.stop_digging(*self.aim)
                 else:
                     town.dig(*self.aim)
+        elif self.placing == PIPE:
+            if left and self.aim and not self.left_down:
+                if ui.key_down("ctrl"):
+                    self.points = []
+                    self.world.settlement.take_up(*self.aim)
+                else:
+                    self.draw_pipe(self.aim)
         elif self.placing:
             if left and self.aim and not self.left_down:
                 town = self.world.settlement
@@ -271,6 +283,23 @@ class Game:
         if self.visit.view:         # no cell under the pointer on foot
             self.hovered = None
         self.left_down = left
+
+    def draw_pipe(self, point):
+        """One more click on the way of a pipe. It ends in some water, or where the player clicks twice."""
+        town, points = self.world.settlement, self.points
+        end = town.pipes.vessel(*point)
+        self.refused = None
+        if not points:
+            if end:
+                self.points = [point]
+            else:
+                self.refused = "pipe_source"
+            return
+        again = len(points) > 1 and math.dist(point, points[-1]) < SAME
+        if not again:
+            points.append(point)
+        if end or again:
+            self.refused, self.points = town.lay(points, end), []
 
     def nearest(self):
         """The waste next to the pointer: from afar, a piece is too small to be aimed at."""
@@ -292,6 +321,8 @@ class Game:
             ui.text(tr(self.refused or "plant_help"), color="#E8A33D" if self.refused else None)
         elif self.placing == BASIN:
             ui.text(tr("to_dig", tr(self.refused or "dig_help"), 1000 * town.watering.barrels.volume), color="#E8A33D" if self.refused else None)
+        elif self.placing == PIPE:
+            self.draw_pipe_help(ui, tr, town.pipes)
         elif self.placing:
             ui.text(tr("to_build", tr(self.placing), amounts(tr, PLANS[self.placing].cost), tr(self.refused or "place_help")),
                     color="#E8A33D" if self.refused else None)
@@ -308,6 +339,16 @@ class Game:
             ui.text(tr("not_saved"), color="#E8A33D")
         else:
             ui.text(tr({None: "keys", "fly": "fly_keys"}.get(self.visit.view, "foot_keys")), color="#9BB0B4")
+
+    def draw_pipe_help(self, ui, tr, pipes):
+        """What the pipe in the hand takes, or how to begin one."""
+        points = self.things.laying
+        if len(points) < 2 or math.dist(*points[-2:]) < .1:
+            ui.text(tr("to_lay", tr(self.refused or "pipe_help"), pipes.free, pipes.free_pumps), color="#E8A33D" if self.refused else None)
+            return
+        line = pipes.drawn(points, pipes.vessel(*points[-1]))
+        short = line.pieces > pipes.free or line.pumped and not pipes.free_pumps
+        ui.text(tr("pipe_way", line.long, line.pieces, pipes.free, tr("pipe_climbs" if line.pumped else "pipe_falls"), pipes.free_pumps), color="#E8A33D" if short else None)
 
     def altitude(self, cell):
         terrain = self.world.terrain
@@ -328,6 +369,7 @@ class Game:
                   len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
                   sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places),
                   len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain),
-                  ("", "store", "craft_shop").index(self.windows[self.opened.kind].title if self.opened else ""))
+                  ("", "store", "craft_shop").index(self.windows[self.opened.kind].title if self.opened else ""),
+                  sum(line.done for line in town.pipes.lines), 1000 * town.watering.barrels.volume)
         for name, value in zip(CHANNELS, values):
             ui.shared["reclaim_" + name] = value

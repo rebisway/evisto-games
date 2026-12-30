@@ -258,3 +258,29 @@ def residue():
     shape.loft((0, 0, 0), ((0, .13, .12), (.03, .24, .19), (.12, .27, .21), (.21, .24, .19), (.28, .12, .10), (.32, .05, .05), (.36, .09, .06)),
                "burlap", sides=20, rough=.04, pleats=.06, seed=3, tone=.85)
     return shape.turned((0, .305, 0), ((.052, 0), (.06, .012), (.052, .025)), "rope", sides=10)
+
+
+def pipe():
+    """A metre of pipe along +z, with its joint."""
+    shape = Shape().bar((0, 0, -.02), (0, 0, 1.02), .055, "blue", 10, .95)
+    return shape.bar((0, 0, -.06), (0, 0, .06), .075, "steel", 10, 1.1)
+
+
+PIVOT = .98             # metres of the axis of the handle above the ground
+
+
+def pump():
+    """Hand pump on a wooden base. Who works it stands in front (+z)."""
+    shape = Shape().box((0, .05, 0), (.62, .10, .62), "dark_wood", tone=1.1)
+    shape.turned((0, .10, 0), ((.17, 0), (.17, .03), (.10, .05), (.095, .30), (.12, .32), (.12, .74), (.14, .76), (.14, .80), (.05, .84)), "can", sides=20, tone=1.05)
+    shape.bar((0, .62, -.08), (0, .60, -.30), .045, "can", 12, 1.05)
+    shape.bar((0, .60, -.29), (0, .10, -.30), .04, "steel", 10)
+    shape.box((0, PIVOT - .02, .04), (.07, .20, .06), "steel")
+    return shape.bar((-.06, PIVOT, .04), (.06, PIVOT, .04), .018, "steel", 8, 1.2)
+
+
+def pump_handle():
+    """The same, from its axis."""
+    shape = Shape().beam((0, 0, -.12), (0, .02, .62), .035, "steel")
+    shape.bar((-.11, .02, .62), (.11, .02, .62), .02, "wood", 10, 1.2)
+    return shape.bar((0, -.01, -.10), (0, -.20, -.02), .014, "steel", 8, 1.2)

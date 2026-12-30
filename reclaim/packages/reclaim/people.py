@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import math
 
 from . import models_people, models_waste, models_yard
-from .chores import Craft, Sort, Water
+from .chores import Craft, Pump, Sort, Water
 from .shapes import THING, pointer
 from .turns import moved, pitch, product, yaw
 
@@ -69,6 +69,12 @@ def at_table(time):
     return Pose((-.05, .06), (.06, .04), (-.62 + .16 * beat, -.62 - .16 * beat), (-.75 + .12 * beat, -.75 - .12 * beat), .16, .22, .006)
 
 
+def pumping(time):
+    """Both hands on the handle of a pump, the back following them."""
+    beat = math.sin(3. * time)
+    return Pose((-.10, .10), (.14, .10), (-.80 + .14 * beat, -.80 + .14 * beat), (-.30, -.30), .16 + .08 * beat, .12, .012)
+
+
 POURING = Pose((-.22, .16), (.20, .10), (-.35, -1.05), (-.50, -.45), .22, .16, .02)
 SITTING = Pose((-1.45, -1.42), (1.33, 1.24), (-.45, -.50), (-.95, -.85), .20, .06, HIP - .54)
 LYING = Pose((-.04, -.02), (.06, .03), (.10, .10), (-.35, -.30), 0., 0., HIP - .23)
@@ -83,6 +89,8 @@ def pose_of(town, agent, part, time):
         return pushing(steps) if agent.barrow else steps
     if agent.state == "work" and isinstance(agent.item, Water):
         return POURING
+    if agent.state == "work" and isinstance(agent.item, Pump):
+        return pumping(time)
     if agent.state == "work":
         return at_table(time) if isinstance(agent.item, (Sort, Craft)) else working(time)
     if agent.state == "rest":

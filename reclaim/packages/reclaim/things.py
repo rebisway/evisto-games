@@ -7,9 +7,10 @@ from .basins import RADIUS
 from .camp import BARROWS, DEPOT, FIRE, HUT, RACK, SEATS, TENTS, WATER
 from .light import corner_light
 from .people import draw_person
+from .pipe_view import PipeView
 from .place_view import PlaceView
 from .ruin_view import RuinView
-from .shadows import SHADOW, ground_color, lean, patch, shadow_place
+from .shadows import SHADOW, ground_color, lean, lean_to_end, patch, shadow_place
 from .shapes import THING, lowest, ring, simpler
 from .turns import product, yaw
 
@@ -53,7 +54,8 @@ class Things:
         self.places, self.laid = {}, None   # of each item on the ground, and the ground they lie on
         self.stands, self.held = [], None   # the same for the camp
         self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
-        self.ruins, self.places_built = RuinView(), PlaceView()
+        self.ruins, self.places_built, self.pipes = RuinView(), PlaceView(), PipeView()
+        self.laying = []                    # points of the pipe in the hand
         self.planned = None                 # a place in the hand, and whether it can stand there
         self.busy = False                   # a simpler model was made for this frame
         self.time = 0.
@@ -61,6 +63,7 @@ class Things:
 
     def forget(self):
         """Another world begins: only the meshes are still good."""
+        self.pipes.forget()
         self.seen = self.held = self.laid = self.shaded = None
         self.ruins.forget()
         self.places_built.forget()
@@ -91,7 +94,7 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain) + self.places_built.draws(self, ui, town):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
         if self.planned:
@@ -160,7 +163,7 @@ class Things:
     def shadow(self, ui, terrain, at, name):
         """Shadow of a single thing."""
         return {"mesh": self.mesh(ui, "shadow_" + name, patch, name), "color": ground_color(terrain, at[0], at[2], self.brush),
-                "transforms": array("f", shadow_place(terrain, at[0], at[2])), "params": SHADOW, "pick": False}
+                "transforms": array("f", shadow_place(terrain, at[0], at[2], turn=lean_to_end(terrain, at[0], at[2], name))), "params": SHADOW, "pick": False}
 
     def shade(self, terrain, x, z):
         """Colour and place of a shadow, kept as long as the ground is the same."""

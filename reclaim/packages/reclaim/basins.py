@@ -78,6 +78,10 @@ class Basin:
     def most(self):
         return self.holds(self.brim) if self.stage else 0.
 
+    @property
+    def room(self):
+        return max(0., self.most - self.volume)
+
     def pour(self, volume):
         """Add water, or take some with a volume below 0. True when its level has changed enough to be seen."""
         if volume < 0 and not self.volume:

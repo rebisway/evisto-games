@@ -13,7 +13,7 @@ AWAY = yaw(math.atan2(-SUN[0], -SUN[2]))        # from the sun, along +z
 # half width and height in metres of what makes each shadow
 SIZES = {"sack": (.42, .40), "cartons": (.50, .36), "planks": (.62, .14), "pallet": (.66, .15), "sheets": (.70, .16), "iron": (.55, .22),
          "person": (.27, 1.55), "sitting": (.36, .85), "hut": (2.6, 2.9), "tent": (1.35, 1.2), "depot": (2.6, 2.2), "fireplace": (.85, .2),
-         "storage": (2.1, .9), "sorting": (2.2, 1.9), "craft_shop": (2.7, 2.2), "wheelbarrow": (.36, .55), "board": (.6, .12), "glass_crate": (.35, .28), "plastic": (.36, .38), "tyres": (.33, .5), "organic": (.40, .24),
+         "storage": (2.1, .9), "sorting": (2.2, 1.9), "craft_shop": (2.7, 2.2), "wheelbarrow": (.36, .55), "pump": (.20, .95), "board": (.6, .12), "glass_crate": (.35, .28), "plastic": (.36, .38), "tyres": (.33, .5), "organic": (.40, .24),
          "gravel": (.40, .24), "residue": (.27, .30), "log": (.55, .35), "rack": (.55, 1.2), "water": (.85, .85)}
 
 
@@ -43,12 +43,26 @@ def ground_color(terrain, x, z, brush=0):
 def lean(terrain, x, z):
     """Turn which lays a thing along the slope."""
     y, step = terrain.height(x, z), .4
-    dx, dz = (terrain.height(x + step, z) - y) / step, (terrain.height(x, z + step) - y) / step
+    return tilt((terrain.height(x + step, z) - y) / step, (terrain.height(x, z + step) - y) / step)
+
+
+def tilt(dx, dz):
+    """The same from the slopes along x and z."""
     turn = math.sin(math.atan(dz) / -2), 0., math.sin(math.atan(dx) / 2), 1.
     long = math.sqrt(sum(v * v for v in turn))
     return tuple(v / long for v in turn)
 
 
-def shadow_place(terrain, x, z, scale=1.):
+def lean_to_end(terrain, x, z, name):
+    """The same for a shadow alone, whose end stays on the ground where the slope changes under it, as on a bank."""
+    y, long, step = terrain.height(x, z), sum(SIZES[name]) * SUN_FLAT / SUN[1], .25
+    flat = math.hypot(SUN[0], SUN[2])
+    a, b = -SUN[0] / flat, -SUN[2] / flat
+    ahead = (terrain.height(x + a * long, z + b * long) - y) / long
+    side = (terrain.height(x + b * step, z - a * step) - terrain.height(x - b * step, z + a * step)) / (2 * step)
+    return tilt(a * ahead + b * side, b * ahead - a * side)
+
+
+def shadow_place(terrain, x, z, scale=1., turn=None):
     """The 8 numbers of a copy."""
-    return x, terrain.height(x, z) + LIFT, z, scale, *product(lean(terrain, x, z), AWAY)
+    return x, terrain.height(x, z) + LIFT, z, scale, *product(turn or lean(terrain, x, z), AWAY)
