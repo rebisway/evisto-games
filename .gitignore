@@ -1,10 +1,10 @@
 /AGENTS.md
-/reclaim.ps1
-/reclaim_dev.py
-/Reclaim-Game-Design.md
+/mendlands.ps1
+/mendlands_dev.py
+/Mendlands-Game-Design.md
 /REGLES.md
-/Reclaim-Game-Design.bak.md
+/Mendlands-Game-Design.bak.md
 /dev
-/reclaim/docs/evisto-contract.md
-/reclaim-data
-/.reclaim-dev
+/mendlands/docs/evisto-contract.md
+/mendlands-data
+/.mendlands-dev

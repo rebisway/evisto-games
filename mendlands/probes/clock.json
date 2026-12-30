@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "name": "clock",
+ "title": "Horloge de la présentation MENDLANDS",
+ "presentation": "..",
+ "script": "clock.txt",
+ "checks": [
+  {
+   "snapshot": "running",
+   "channel": "mendlands_tick",
+   "op": "gt",
+   "value": 0
+  },
+  {
+   "snapshot": "running",
+   "channel": "mendlands_speed",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "paused",
+   "channel": "mendlands_paused",
+   "op": "eq",
+   "value": 1
+  },
+  {
+   "snapshot": "held",
+   "channel": "mendlands_tick",
+   "from_snapshot": "paused",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "held",
+   "channel": "mendlands_minutes",
+   "from_snapshot": "paused",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "resumed",
+   "channel": "mendlands_paused",
+   "op": "eq",
+   "value": 0
+  },
+  {
+   "snapshot": "resumed",
+   "channel": "mendlands_speed",
+   "op": "eq",
+   "value": 8
+  },
+  {
+   "snapshot": "resumed",
+   "channel": "mendlands_tick",
+   "from_snapshot": "held",
+   "op": "gt",
+   "value": 0
+  },
+  {
+   "snapshot": "running",
+   "channel": "mendlands_day_seconds",
+   "op": "eq",
+   "value": 300
+  },
+  {
+   "snapshot": "longer",
+   "channel": "mendlands_day_seconds",
+   "op": "eq",
+   "value": 600
+  },
+  {
+   "snapshot": "shorter",
+   "channel": "mendlands_day_seconds",
+   "op": "eq",
+   "value": 120
+  },
+  {
+   "snapshot": "rate",
+   "channel": "mendlands_fps",
+   "op": "gt",
+   "value": 1
+  }
+ ],
+ "artifacts": [
+  "values.txt",
+  "scene.png"
+ ],
+ "visual_review": true
+}

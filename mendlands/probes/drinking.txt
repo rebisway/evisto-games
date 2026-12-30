@@ -1,0 +1,38 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 300
+channels "{out}/values.txt" start
+key h
+wait 60
+shot {out}/shop.png
+move 1640 617
+wait 20
+click 1640 617
+wait 40
+channels "{out}/values.txt" ordered
+shot {out}/ordered.png
+key h
+wait 20
+key j
+wait 260
+shot {out}/charcoal.png
+key k
+wait 260
+shot {out}/filter.png
+key l
+wait 260
+shot {out}/boiling.png
+key m
+wait 260
+shot {out}/drinking.png
+key n
+wait 60
+key i
+wait 60
+channels "{out}/values.txt" end
+shot {out}/store.png

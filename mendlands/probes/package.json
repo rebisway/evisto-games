@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "package-evo",
+  "title": "Création de l'archive de test",
+  "script": "package.txt",
+  "presentation": "..",
+  "slide": 1,
+  "widget": 1,
+  "probe": "import_draw.py",
+  "checks": [
+    {"snapshot": "after", "channel": "mendlands_probe_json", "op": "eq", "value": 73}
+  ],
+  "artifacts": ["values.txt", "mendlands-probe.evo"],
+  "visual_review": false
+}

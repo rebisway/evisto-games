@@ -1,0 +1,45 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 300
+channels "{out}/values.txt" start
+key h
+wait 60
+shot {out}/shop.png
+move 1640 309
+wait 20
+click 1640 309
+wait 40
+channels "{out}/values.txt" ordered
+shot {out}/ordered.png
+move 1355 407
+wait 20
+click 1355 407
+wait 30
+channels "{out}/values.txt" three
+move 1386 735
+wait 30
+shot {out}/cancel.png
+click 1386 735
+wait 30
+channels "{out}/values.txt" cancelled
+move 711 104
+wait 30
+shot {out}/name.png
+key j
+wait 200
+shot {out}/craft.png
+key k
+wait 300
+shot {out}/push.png
+key l
+wait 300
+shot {out}/beside.png
+key m
+wait 300
+channels "{out}/values.txt" end
+shot {out}/end.png

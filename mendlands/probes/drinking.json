@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "name": "drinking",
+  "title": "Soif et filtre à eau",
+  "presentation": "..",
+  "probe": "drinking.py",
+  "script": "drinking.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "start", "channel": "mendlands_filter", "op": "eq", "value": 0},
+    {"snapshot": "ordered", "channel": "mendlands_orders", "op": "eq", "value": 3},
+    {"snapshot": "end", "channel": "mendlands_filter", "op": "gt", "value": 100},
+    {"snapshot": "end", "channel": "mendlands_drinking", "op": "gt", "value": 60}
+  ],
+  "artifacts": ["values.txt", "shop.png", "ordered.png", "charcoal.png", "filter.png", "boiling.png", "drinking.png", "store.png"],
+  "visual_review": true
+}

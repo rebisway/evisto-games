@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "pick-canvas",
+  "title": "Rayon CPU et canvas distinct",
+  "presentation": "..",
+  "probe": "pick_canvas.py",
+  "script": "pick_canvas.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "before", "channel": "mendlands_pick_count", "op": "eq", "value": 0},
+    {"snapshot": "after", "channel": "mendlands_pick_count", "op": "eq", "value": 1}
+  ],
+  "artifacts": ["values.txt", "scene.png"],
+  "visual_review": true
+}

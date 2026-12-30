@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "workshop",
+  "title": "Atelier et brouette",
+  "presentation": "..",
+  "probe": "workshop.py",
+  "script": "workshop.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "start", "channel": "mendlands_orders", "op": "eq", "value": 0},
+    {"snapshot": "ordered", "channel": "mendlands_orders", "op": "eq", "value": 2},
+    {"snapshot": "three", "channel": "mendlands_orders", "op": "eq", "value": 3},
+    {"snapshot": "cancelled", "channel": "mendlands_orders", "op": "eq", "value": 2},
+    {"snapshot": "end", "channel": "mendlands_orders", "op": "eq", "value": 0},
+    {"snapshot": "end", "channel": "mendlands_barrows", "op": "eq", "value": 1},
+    {"snapshot": "end", "channel": "mendlands_boards", "op": "eq", "value": 4}
+  ],
+  "artifacts": ["values.txt", "shop.png", "ordered.png", "cancel.png", "name.png", "craft.png", "push.png", "beside.png", "end.png"],
+  "visual_review": true
+}
