@@ -3,17 +3,23 @@ import math
 
 from .camera import Camera
 from .camp import solids
+from .flight import Approach
 from .people import eyes_of
 from .plants import trunks
 from .walker import RUN, WALK, Walker
 
-VIEWS = None, "eyes", "behind"      # None: the camera above the ground
+VIEWS = None, "eyes", "behind", "fly"       # None: the camera above the ground
+FOLLOWING = {None: "eyes", "eyes": "behind", "behind": None, "fly": None}
 MOUSE = 3.8                 # radians for a move as wide as the picture
 TURN, TILT = 1.9, 1.2       # radians in a second with the keys
 STEEPEST = 1.35
 SHOULDERS = 1.45            # metres above the ground: point looked at from behind
 CLOSE, FAR = 1.8, 14.       # metres behind somebody
 ABOVE = .35                 # metres kept between the eye and the ground
+LOW, TOP = 1., 450.         # metres above the ground a flight keeps between
+SLOW, HASTE = 5., .9        # metres in a second of a flight near the ground, and what each metre above it adds
+BEYOND = 150.               # metres around the map a flight may go to
+SHORT = 9.                  # metres from a place where an approach ends
 SMOOTH = 6.                 # how fast the view turns with an inhabitant
 
 
@@ -47,8 +53,12 @@ class Visit:
         self.facing = 0.            # where this inhabitant looks, without sudden turns
         self.camera = WalkCamera()
         self.captured = False       # the mouse turns the view
+        self.approach = None        # of a place, in flight
 
     def person(self, town):
+        """Whose life is seen; nobody's in flight."""
+        if self.view == "fly":
+            return None
         return self.walker if self.followed is None else town.agents[self.followed]
 
     def follow(self, town, number):
@@ -62,7 +72,8 @@ class Visit:
 
     def next_view(self, town, camera, chosen):
         """From above, to the eyes, to behind, and above again, at the same place."""
-        self.view = VIEWS[(VIEWS.index(self.view) + 1) % len(VIEWS)]
+        former, self.view = self.view, FOLLOWING[self.view]
+        self.approach = None
         if self.view == "eyes":
             self.walker = Walker(camera.x, camera.z, camera.yaw)
             self.walker.settle(town.paths)
@@ -71,9 +82,63 @@ class Visit:
                 self.follow(town, chosen[1])
         elif self.view == "behind":
             self.camera.rise = min(-.12, self.camera.rise)
+        elif former == "fly":
+            camera.x, camera.z, camera.yaw = self.camera.x, self.camera.z, self.camera.yaw
         else:
             person = self.person(town)
             camera.x, camera.z, camera.yaw = person.x, person.z, self.camera.yaw
+
+    def take_off(self, camera):
+        """Fly freely from where the camera above the ground is."""
+        self.view, self.followed, self.approach = "fly", None, None
+        self.camera.place, self.camera.yaw, self.camera.rise = camera.eye, camera.yaw, -camera.pitch
+        self.camera.x, _, self.camera.z = camera.eye
+
+    def fly_to(self, terrain, x, z):
+        """Come quickly near a place, which ends in the middle of the picture."""
+        place, aim = self.camera.place, (x, terrain.height(x, z) + 1, z)
+        way = [a - b for a, b in zip(aim, place)]
+        length = math.hypot(*way) or 1.
+        flat = math.hypot(way[0], way[2])
+        end = [a - v / length * min(SHORT, .6 * length) for a, v in zip(aim, way)]
+        end[1] = max(end[1], terrain.ground(end[0], end[2]) + 2.5)
+        look = [a - b for a, b in zip(aim, end)]
+        yaw = self.camera.yaw
+        if flat > .1:
+            yaw += gap(yaw, math.atan2(way[0], way[2]))
+        self.approach = Approach((*place, self.camera.yaw, self.camera.rise),
+                                 (*end, yaw, max(-STEEPEST, math.atan2(look[1], max(.1, math.hypot(look[0], look[2]))))))
+
+    def ahead(self, terrain):
+        """The place of the ground in the middle of the picture, or None."""
+        (x, y, z), way, step = self.camera.place, self.camera.ahead, 0.
+        while step < 900:
+            step += max(.5, .02 * step)
+            at = x + step * way[0], z + step * way[2]
+            if y + step * way[1] < terrain.ground(*at):
+                return at if all(0 <= v <= terrain.size_m for v in at) else None
+        return None
+
+    def fly(self, ui, terrain, side, ahead, dt):
+        camera = self.camera
+        if side or ahead:
+            self.approach = None        # the player takes over
+        x, y, z = camera.place
+        if self.approach:
+            x, y, z, yaw, camera.rise = self.approach.between(self.approach.step(dt))
+            camera.yaw = yaw % math.tau
+            if self.approach.over:
+                self.approach = None
+        else:
+            above = max(0., y - terrain.ground(x, z))
+            step = (SLOW + HASTE * above) * (3 if ui.key_down("shift") else 1) * dt / (math.hypot(side, ahead) or 1.)
+            forward = camera.ahead
+            x += step * (ahead * forward[0] + side * math.cos(camera.yaw))
+            y += step * ahead * forward[1] + .12 * ui.wheel() * (above + 3)
+            z += step * (ahead * forward[2] - side * math.sin(camera.yaw))
+        x, z = (min(terrain.size_m + BEYOND, max(-BEYOND, v)) for v in (x, z))
+        ground = terrain.ground(x, z)
+        camera.x, camera.z, camera.place = x, z, (x, min(ground + TOP, max(ground + LOW, y)), z)
 
     def next_person(self, town):
         numbers = None, *range(len(town.agents))
@@ -88,6 +153,8 @@ class Visit:
         circles = (*solids(town.gone_ruins), *trunks(town.plants))
         side, ahead = way(("d",), ("a", "q")), way(("up", "w", "z"), ("down", "s"))
         camera.look(TURN * dt * way(("r", "right"), ("e", "left")), TILT * dt * way(("pageup",), ("pagedown",)))
+        if self.view == "fly":
+            return self.fly(ui, terrain, side, ahead, dt)
         camera.distance = min(FAR, max(CLOSE, camera.distance * .87 ** ui.wheel()))
         if self.followed is not None and (side or ahead):       # the visitor goes on from there
             self.follow(town, None)
@@ -122,11 +189,12 @@ class Visit:
             distance *= .85
 
     def look(self, ui, wanted):
-        """A click in the picture has the mouse turn the view, until Escape."""
+        """A click in the picture has the mouse turn the view, until Escape. Tells whether the left button is down meanwhile."""
         moves = ui.capture_mouse(bool(self.view and wanted))
         self.captured = moves is not None
         if moves:
             self.camera.look(MOUSE * moves[0], MOUSE * moves[1])
+        return bool(moves and moves[2])
 
 
 def gap(a, b):
@@ -139,7 +207,11 @@ def draw_visit(game, ui, tr):
     visit, town = game.visit, game.world.settlement
     if ui.button(tr("view_" + (visit.view or "above"))) or ui.key("p"):
         visit.next_view(town, game.camera, game.chosen)
-    if visit.view:
+    if visit.view is None:
+        ui.same_line()
+        if ui.button(tr("fly")):
+            visit.take_off(game.camera)
+    elif visit.view != "fly":
         ui.same_line()
         name = tr("me") if visit.followed is None else town.agents[visit.followed].name
         if ui.button(tr("who", name)) or ui.key("n"):

@@ -198,6 +198,12 @@ class Screen:
     def mesh_release(self, handle):
         pass
 
+    def copies_upload(self, transforms):
+        return 1
+
+    def copies_update(self, handle, transforms):
+        pass
+
 
 class ProgressTest(unittest.TestCase):
     def settle(self, renderer, terrain, level, eye):

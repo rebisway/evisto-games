@@ -4,6 +4,7 @@ import time
 
 from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
+from .flight import DoubleClick
 from .model import World
 from .nature_view import NatureView
 from .pond import POND, depth
@@ -60,6 +61,7 @@ class Game:
         self.hovered = self.selected = None
         self.aim = None
         self.left_down = False
+        self.double = DoubleClick()
 
     def draw(self, ui):
         if not self.begun:
@@ -82,12 +84,25 @@ class Game:
         things += self.nature.draws(ui, self.world.settlement, camera, self.quality.level, dt)
         self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
                                           hovered, self.selected, SCENE_HEIGHT, things, brush, self.nature.mirror))
-        self.visit.look(ui, not self.collecting and not self.planting)
+        turning = self.visit.look(ui, not self.collecting and not self.planting)
+        self.approach(turning or self.left_down)
         if ui.key("escape"):
             self.clear()
         self.draw_footer(ui, translator(ui.lang))
         self.saving.watch(ui, self.world, self.camera, dt, self.when(translator(ui.lang)))
         self.publish(ui)
+
+    def approach(self, left):
+        """A double click brings the camera close to what is under the pointer, from above or in flight."""
+        view = self.visit.view
+        if self.collecting or self.planting or view not in (None, "fly"):
+            return
+        aim = self.aim or (self.visit.ahead(self.world.terrain) if view and left and not self.double.down else None)
+        aim = self.double.press(left, aim, time.perf_counter())
+        if aim and view:
+            self.visit.fly_to(self.world.terrain, *aim)
+        elif aim:
+            self.camera.fly_to(*aim)
 
     @property
     def seen_by(self):
@@ -218,7 +233,7 @@ class Game:
         elif self.saving.failed:
             ui.text(tr("not_saved"), color="#E8A33D")
         else:
-            ui.text(tr("foot_keys" if self.visit.view else "keys"), color="#9BB0B4")
+            ui.text(tr({None: "keys", "fly": "fly_keys"}.get(self.visit.view, "foot_keys")), color="#9BB0B4")
 
     def altitude(self, cell):
         terrain = self.world.terrain

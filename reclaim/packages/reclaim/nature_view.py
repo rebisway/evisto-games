@@ -5,6 +5,7 @@ from random import Random
 import time
 
 from . import models_nature as models
+from .copies import Copies
 from .nature import TILE
 from .plants import KINDS
 from .pond import LEVEL, POND, WIDE, depth
@@ -21,8 +22,7 @@ LIGHTS = 4                  # shades of a clump
 WORK = .004                 # seconds given to a frame
 FINE_WATER = .8             # metres of a square of the water
 WOOD = 32.                  # metres along the side of the squares of plants looked at together
-WIND = .8, .6               # way it blows, along x and z
-SWAY = .011                 # radians a tree leans in a gust
+TREE, LOW = 1, 2            # how the wind moves them, see shader_wind.py
 TALLEST = 14.               # metres from the ground to the top of a tree
 SHORE = 80.                 # metres from the pond where what stands is reflected
 
@@ -33,6 +33,7 @@ class NatureView:
         self.making = None          # name and generator of the one being made
         self.time = 0.
         self.water = None
+        self.copies = Copies()
         self.forget()
 
     def forget(self):
@@ -42,6 +43,7 @@ class NatureView:
         self.grounds = {}           # altitude of the middle of each square
         self.woods, self.grown = {}, None       # plants by square, and the version of the nature they are of
         self.shown, self.meadow = None, []      # squares drawn, and their draws
+        self.groves = {}            # draws of the trees and of their reflections, and what they were made for
         self.bed, self.flood = None, None       # corners of the water, and the level and the shade it was made for
         self.mirror = None          # what the water reflects, None when it is not seen
 
@@ -51,6 +53,7 @@ class NatureView:
         nature, terrain, eye, sees = town.nature, town.terrain, camera.eye, camera.sight()
         if self.nature is not nature:
             self.forget()
+            self.copies.clear(ui)
             self.nature = nature
         if self.known != terrain.version:
             self.known, self.shown, self.bed = terrain.version, None, None
@@ -61,8 +64,8 @@ class NatureView:
             for plant in nature.plants:
                 self.woods.setdefault((int(plant.x // WOOD), int(plant.z // WOOD)), []).append(plant)
         self.wanted = []
-        found = self.trees(eye, sees, level) + self.covers(terrain, eye, sees, level)
-        found += self.pond(ui, terrain, eye, sees, level)
+        found = self.trees(ui, camera, sees, level) + self.covers(ui, terrain, eye, sees, level)
+        found += self.pond(ui, terrain, camera, sees, level)
         self.work(ui, terrain)
         return [(draw, None) for draw in found]
 
@@ -75,9 +78,15 @@ class NatureView:
                 return self.meshes[name, other]
         return None
 
-    def trees(self, eye, sees, level, simpler=0, near=None):
-        """Draws of the plants in the picture, or of those `near` a point, `simpler` by some degrees."""
-        groups = {}
+    def trees(self, ui, camera, sees, level, simpler=0, near=None):
+        """Draws of the plants in the picture, or of those `near` a point, `simpler` by some degrees. They only change with
+        the view, the plants and the models."""
+        eye, moss = camera.eye, float(self.nature.terrain.water > LEVEL - 1)    # the boulders are bare until the pond is back
+        state = eye, None if near else camera.target, level, self.grown, moss, len(self.meshes)
+        known, found = self.groves.get(near, (None, None))
+        if known == state:
+            return found
+        missing, groups = len(self.wanted), {}
         for (i, j), plants in self.woods.items():
             x, z = (i + .5) * WOOD, (j + .5) * WOOD
             if near and math.dist((x, z), near) > SHORE or not sees(x, plants[0].y + TALLEST / 2, z, .71 * WOOD + TALLEST):
@@ -90,15 +99,17 @@ class NatureView:
                     if plant.kind in ("bush", "rock"):
                         away *= 1.7
                     fine = min(3, simpler + sum(away > start for start in NEARER))
-                    groups.setdefault((fine, plant.kind, plant.look), array("f")).extend((plant.x, plant.y, plant.z, size, *swayed(plant, self.time)))
-        found, moss = [], float(self.nature.terrain.water > LEVEL - 1)      # the boulders are bare until the pond is back
+                    groups.setdefault((fine, plant.kind, plant.look), array("f")).extend((plant.x, plant.y, plant.z, size, *yaw(plant.turn)))
+        found = []
         for (fine, kind, look), places in sorted(groups.items()):
             mesh = self.mesh((kind, look), fine)
             if mesh is not None:
-                found.append({"mesh": mesh, "transforms": places, "color": PLANT, "params": (1, moss, 0, 0), "pick": False})
+                found.append({"mesh": mesh, "transforms": self.copies.put(ui, (near, fine, kind, look), places), "color": PLANT,
+                              "params": (1, moss, 0 if kind == "rock" else TREE, 0), "pick": False})
+        self.groves[near] = None if len(self.wanted) > missing else state, found
         return found
 
-    def covers(self, terrain, eye, sees, level):
+    def covers(self, ui, terrain, eye, sees, level):
         """The meadow, put together again when other squares are seen or when it has changed."""
         shown, far = [], FAR * level.plants
         for i, j in self.nature.tiles:
@@ -123,11 +134,13 @@ class NatureView:
             for (fine, cover, light), places in groups.items():
                 mesh = self.mesh(cover, fine)
                 if mesh is not None:
-                    self.meadow.append({"mesh": mesh, "transforms": places, "color": PLANT, "params": ((light + .5) / LIGHTS, 0, 0, 0), "pick": False})
+                    self.meadow.append({"mesh": mesh, "transforms": self.copies.put(ui, (fine, cover, light), places), "color": PLANT,
+                                        "params": ((light + .5) / LIGHTS, 0, 0 if cover == "lilies" else LOW, 0), "pick": False})
         return self.meadow
 
-    def pond(self, ui, terrain, eye, sees, level):
+    def pond(self, ui, terrain, camera, sees, level):
         """The water, once there is some, and what it reflects."""
+        eye = camera.eye
         self.mirror = None
         if terrain.water == -math.inf or not sees(POND[0], terrain.water, POND[1], 2 * WIDE):
             return []
@@ -141,7 +154,7 @@ class NatureView:
             else:
                 ui.mesh_update(self.water, *made)
         if level.close and eye[1] > terrain.water + .1:
-            self.mirror = self.trees(eye, lambda *_: True, level, 1, POND)
+            self.mirror = self.trees(ui, camera, lambda *_: True, level, 1, POND)
         return [{"mesh": self.water, "color": WATER if self.mirror is None else MIRROR, "params": (*eye, self.time % 3600), "pick": False}]
 
     def work(self, ui, terrain):
@@ -168,16 +181,6 @@ class NatureView:
                 self.meshes[key] = ui.mesh_upload(*made)
                 self.making, self.shown = None, None
                 return
-
-
-def swayed(plant, time):
-    """Turn of a plant in the wind: gusts cross the map, and each plant rocks at its own pace. Rocks and seedlings stay still."""
-    turn = yaw(plant.turn)
-    if plant.kind == "rock" or plant.size < .15:
-        return turn
-    gust = .55 + .45 * math.sin(.5 * time - .06 * (WIND[0] * plant.x + WIND[1] * plant.z))
-    lean = SWAY * gust * (.4 + .6 * math.sin((1.9 + .5 * plant.turn) * time + 1.7 * plant.x + plant.z)) / 2
-    return product((WIND[1] * lean, 0., -WIND[0] * lean, 1.), turn)
 
 
 def clumps(terrain, canopy, i, j):

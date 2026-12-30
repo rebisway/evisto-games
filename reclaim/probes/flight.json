@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "name": "flight",
+  "title": "Double clic et vol libre",
+  "presentation": "..",
+  "probe": "flight.py",
+  "script": "flight.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "above",
+      "channel": "reclaim_distance",
+      "op": "eq",
+      "value": 300
+    },
+    {
+      "snapshot": "there",
+      "channel": "reclaim_distance",
+      "op": "lt",
+      "value": 19
+    },
+    {
+      "snapshot": "there",
+      "channel": "reclaim_view",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "flying",
+      "channel": "reclaim_view",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "snapshot": "flying",
+      "channel": "flight_high",
+      "op": "gt",
+      "value": 50
+    },
+    {
+      "snapshot": "near",
+      "channel": "flight_high",
+      "op": "lt",
+      "value": 14
+    },
+    {
+      "snapshot": "near",
+      "channel": "reclaim_view",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "snapshot": "back",
+      "channel": "reclaim_view",
+      "op": "eq",
+      "value": 0
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "above.png",
+    "there.png",
+    "flying.png",
+    "near.png",
+    "back.png"
+  ],
+  "visual_review": true
+}

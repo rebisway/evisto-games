@@ -3,12 +3,14 @@ from array import array
 import math
 import time
 
+from .copies import Copies
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
 from .pond import POND, WIDE
 from .shader import CELLS, GUARD, SHADER, TEXELS
 from .shader_nature import nature
+from .shader_wind import WIND
 from .shadows import SHADOW
 from .shapes import PAINTS
 from .terrain import CHUNK, SUN
@@ -42,6 +44,7 @@ class Renderer:
         self.shown = {}         # number of parts drawn, by chunk
         self.changed = set()    # blocks whose objects are to be gathered again
         self.objects = {}       # transforms by block, then by kind and light
+        self.copies = Copies()  # the same, on the graphics card
         self.sky = self.shader = None
         self.country = None     # mesh of the ground around the map
         self.making = None      # generator at work on it
@@ -111,7 +114,7 @@ class Renderer:
         else:
             self.go_on_with_country(ui, terrain, out_of_time)
         while self.changed and not out_of_time():
-            self.gather(self.changed.pop())
+            self.gather(ui, self.changed.pop())
 
     def top(self, terrain, key, side=BLOCK):
         """Highest point of a square of chunks."""
@@ -148,7 +151,7 @@ class Renderer:
             ui.mesh_release(made.pop(other))
             self.old.discard((key, other))
 
-    def gather(self, block):
+    def gather(self, ui, block):
         """Put together the objects of a block."""
         together = self.objects[block] = {}
         for x in range(block[0] * BLOCK, (block[0] + 1) * BLOCK):
@@ -156,6 +159,8 @@ class Renderer:
                 for found in self.parts.get((x, z), ())[:max(0, self.shown.get((x, z), 0))]:
                     for group, transforms in found.items():
                         together.setdefault(group, array("f")).extend(transforms)
+        for group, transforms in together.items():
+            self.copies.put(ui, (block, group), transforms)
 
     def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0, mirror=None):
         """Draw the map and the things of the game, see things.py. With a brush, its radius in metres, `hovered` is its centre
@@ -194,9 +199,9 @@ class Renderer:
             if not sees(*place, math.hypot(.71 * size, tall)) or camera.hidden(terrain, place[0], self.top(terrain, block) + ABOVE, place[2], .71 * size):
                 continue
             nearest = math.dist(place, eye) - .71 * size
-            for (kind, light), transforms in together.items():
+            for kind, light in together:
                 fine, simple, color = self.shapes[kind]
-                draws.append({"mesh": simple if nearest > PLAIN[kind] else fine, "transforms": transforms, "color": color,
+                draws.append({"mesh": simple if nearest > PLAIN[kind] else fine, "transforms": self.copies.kept[block, (kind, light)][0], "color": color,
                               "params": ((light + .5) / LIGHTS, 0, 0, 0), "pick": False})
         if self.country is not None:
             draws.append({"mesh": self.country, "color": "#000000", "params": (*NOWHERE, *NOWHERE), "pick": False})
@@ -206,10 +211,10 @@ class Renderer:
             under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
             ui.scene3d([*mirror, {"mesh": self.sky, "at": under[0], "scale": 1.2 * HORIZON, "color": "#FFFFFF"}], eye=under[0], target=under[1],
                        fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=.6, height=.6 * height, background=SKY, shader=self.shader,
-                       images=(NOISE, NOISE), name=MIRROR, shown=False)
+                       images=(NOISE, NOISE), vertex=WIND, name=MIRROR, shown=False)
         hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
                          far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,
-                         samples=level.samples)
+                         samples=level.samples, vertex=WIND)
         if not hit:
             return None
         seen = things[hit[0]][1] if hit[0] < len(things) else None
