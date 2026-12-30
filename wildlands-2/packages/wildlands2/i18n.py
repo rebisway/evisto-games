@@ -6,7 +6,7 @@ from pathlib import Path
 import math
 
 from . import view
-from .settings import HIGH, graded
+from .settings import HIGH, SHADOWS, graded
 from .stored import Stored
 from .wind import MOVES
 
@@ -79,9 +79,13 @@ class LocalizedUI:
     def scene3d(self,draws,**kwargs):
         draws = [self.facing(draw,kwargs["eye"]) if isinstance(draw,dict) and "glow" in draw else draw
                  for draw in draws]
+        sun = None
         if kwargs["shader"] in MOVES:
-            kwargs["vertex"] = MOVES[kwargs["shader"]]
-        draws = view.seen(draws,kwargs["eye"],kwargs["target"],kwargs["fov"],kwargs["height"])
+            kwargs["vertex"],sun = MOVES[kwargs["shader"]]
+        ball = view.sunny(self.raw,kwargs["eye"],kwargs["target"],SHADOWS[self.quality]) if sun else None
+        if ball:
+            kwargs["light"],kwargs["shadow"] = sun,ball
+        draws = view.seen(draws,kwargs["eye"],kwargs["target"],kwargs["fov"],kwargs["height"],sun,ball)
         return view.KEEPER.draw(self.raw,draws,**{**kwargs,"shader":graded(kwargs["shader"],self.quality)})
 
     def mesh_upload(self,vertices,*args,**kwargs):

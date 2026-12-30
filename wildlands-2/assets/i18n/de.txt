@@ -1065,6 +1065,7 @@ Sound => Ton
 Muted => Aus
 Quiet => Leise
 Loud => Laut
+Music => Musik
 The Ten Elemental Realms => Die zehn Elementarreiche
 The Drowned Lands => Die versunkenen Lande
 The Mechanical World => Die mechanische Welt

@@ -122,8 +122,35 @@ def bounds(draw):
     return tuple(a+scale*c for a, c in zip(at, centre)), radius*scale
 
 
-def seen(draws, eye, target, fov, height):
-    """The draws in front of the camera, the nearest first."""
+CARD = []                    # whether the graphics card can cast shadows, once known
+
+
+def sunny(ui, eye, target, reach):
+    """Ball where the sun casts shadows: its centre ahead of the eye, its radius, and the pixels of the picture."""
+    if not reach:
+        return None
+    if not CARD:
+        # Evisto has shadows where it has computing buffers: with Vulkan.
+        try:
+            CARD.append(ui.gpu_buffer("wildlands2.shadows", 4) is not None)
+        except (AttributeError, RuntimeError, ValueError):
+            CARD.append(False)
+    if not CARD[0]:
+        return None
+    radius, size = reach
+    share = .6*radius/(math.dist(eye, target) or 1.)
+    return (*(a+share*(b-a) for a, b in zip(eye, target)), radius, size)
+
+
+def casts(middle, radius, sun, ball):
+    """Whether something may cast its shadow in a ball."""
+    x, y, z = (a-b for a, b in zip(middle, ball))
+    high = x*sun[0]+y*sun[1]+z*sun[2]
+    return high > -ball[3]-radius and math.sqrt(max(0., x*x+y*y+z*z-high*high)) < ball[3]+radius
+
+
+def seen(draws, eye, target, fov, height, sun=None, ball=None):
+    """The draws in front of the camera, and those which cast a shadow there, the nearest first."""
     way = [b-a for a, b in zip(eye, target)]
     length = math.hypot(*way) or 1.
     fx, fy, fz = (value/length for value in way)
@@ -148,10 +175,11 @@ def seen(draws, eye, target, fov, height):
         if radius > HUGE:
             kept.append((1000.+radius, rank, draw))
             continue
+        shading = ball and casts(found[0], radius, sun, ball) and not (isinstance(draw, dict) and draw.get("shadow") is False)
         x, y, z = x-ex, y-ey, z-ez
         deep = x*fx+y*fy+z*fz
-        if (deep < -radius or abs(x*rx+z*rz) > deep*wide+radius*lean_wide
-                or abs(x*ux+y*uy+z*uz) > deep*tall+radius*lean_tall):
+        if not shading and (deep < -radius or abs(x*rx+z*rz) > deep*wide+radius*lean_wide
+                            or abs(x*ux+y*uy+z*uz) > deep*tall+radius*lean_tall):
             continue
         kept.append((math.sqrt(x*x+y*y+z*z), rank, draw))
     kept.sort(key=lambda entry: entry[:2])

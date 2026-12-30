@@ -515,7 +515,7 @@ def draw_game(ui, session):
         compact(ui.data)
         screen = LocalizedUI(ui,options["quality"])
         session = draw_localized(screen,session)
-        SOUNDS.frame(screen,session,options["sound"])
+        SOUNDS.frame(screen,session,options["sound"],options["music"])
         return session
     finally:
         LOCALE.reset(locale)

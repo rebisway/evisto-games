@@ -1065,6 +1065,7 @@ Sound => Son
 Muted => Coupé
 Quiet => Faible
 Loud => Fort
+Music => Musique
 The Ten Elemental Realms => Les dix royaumes élémentaires
 The Drowned Lands => Les terres englouties
 The Mechanical World => Le monde mécanique

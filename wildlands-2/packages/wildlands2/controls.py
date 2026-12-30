@@ -160,7 +160,9 @@ class Controls:
         # A little behind the eyes, as under a leaning head.
         base = (x-.16*math.sin(session.yaw), y+self.lift, z-.16*math.cos(session.yaw))
         gait, step = self.pace()
-        return session.finale_meshes.legs(ui, base, gait, session.yaw+math.pi, step)
+        # Without the rest of the body, their shadow would look wrong.
+        return [{**draw, "shadow": False}
+                for draw in session.finale_meshes.legs(ui, base, gait, session.yaw+math.pi, step)]
 
     def avatar(self, ui, session):
         """Scene draws of the player seen from behind, with the equipped tool."""

@@ -1,4 +1,4 @@
-"""Sounds of the game, found by comparing the session with that of the previous frame."""
+"""Sounds and music of the game, found by comparing the session with that of the previous frame."""
 
 import math
 import random
@@ -8,7 +8,7 @@ from .drowned import DECK, MEADOW, TOWER
 from .islands import SkyIslands
 from .mechanical import BALLAST, MOSS, TIMBER
 from .observatory import Observatory
-from .realms import EARTH, FIRE, LAND, LIGHT, METAL, SITES
+from .realms import EARTH, FIRE, LAND, LIGHT, METAL, SITES, realm
 from .sanctuary import Sanctuary
 from .valley_decor import LEAVES
 from .voxels import FLUID, HUMUS, ROAD, SAND, SOIL
@@ -16,6 +16,14 @@ from .world import GRASS, PLANK, WATER
 
 FOLDER = "assets/sounds/"
 GAINS = (0., .4, 1.)         # by position of the setting
+MUSIC = "assets/music/"
+TRACKS = {"wildlands2_builders_world": "valley", "wildlands2_orma_world": "planet", "wildlands2_realms_world": "realms",
+          "wildlands2_drowned_world": "sea", "wildlands2_mechanical_world": "works"}     # by save; "home" elsewhere
+SCORES = (0., .22, .5)       # loudness of the music, by position of the setting
+SWELL = 3.                   # seconds for a piece to come or go
+HUSH = 6.                    # seconds without music after a note of a puzzle, which must be heard
+# Loops of the realms of campaign C, in the order of its sites.
+REALMS = ({}, {"water": .25}, {"fire": .5}, {"gusts": .45}, {"shimmer": .16}, {}, {"hum": .25}, {}, {"clockwork": .28}, {"shimmer": .1})
 FADE = 1.2                   # seconds for an ambience to come or go
 QUICK = {"rover_low": .25, "rover_mid": .25, "rover_high": .25, "screw": .3, "wake": .3, "under": .25, "gravel": .2, "chain": .2, "slide": .12}
 STRIDE = 1.9                 # blocks between two footsteps
@@ -72,13 +80,35 @@ class Sounds:
     def __init__(self):
         self.session = self.last = None
         self.levels = {}     # loops being played: name -> loudness
+        self.scores = {}     # the same for the pieces of music
+        self.hush = 0.       # time until which the music keeps quiet
         self.walked = self.water = 0.
         self.next_call = self.next_shore = self.stored = self.next_chime = self.next_creak = 0.
 
     def effect(self, ui, name, volume=1.):
         ui.sound(FOLDER+name+".wav", volume=volume*self.gain)
 
-    def frame(self, ui, session, setting):
+    def music(self, ui, session, setting, hidden):
+        """Fade the music towards the piece of the scenario, or that of its finale."""
+        name = "home"
+        if session is not None:
+            name = TRACKS.get(session.save_key, "home")
+            if getattr(session, "scene", None) is not None or getattr(session.world, "finale", None) is not None:
+                name = "finale"
+        clock, dt = ui.time(), max(0., min(.1, ui.dt()))
+        if hidden:
+            self.hush = clock+HUSH
+        for piece in {name, *self.scores}:
+            level = self.scores.get(piece, 0.)
+            goal = SCORES[setting] if piece == name and clock >= self.hush else 0.
+            if not level and not goal:
+                continue
+            # It leaves faster before a puzzle.
+            step = SCORES[-1]*dt/(.4 if clock < self.hush else SWELL)
+            self.scores[piece] = level = level+max(-step, min(step, goal-level))
+            ui.sound(MUSIC+piece+".mp3", volume=level, loop=True)
+
+    def frame(self, ui, session, setting, music):
         """Play the sounds of the frame just drawn."""
         self.gain = GAINS[setting]
         notes = self.notes(session, setting)
@@ -88,6 +118,8 @@ class Sounds:
         if self.levels and (started or not setting):
             ui.stop_sound()
             self.levels.clear()
+            self.scores.clear()
+        self.music(ui, session, music, bool(notes))
         if started:
             self.session, self.last, self.walked, self.water = session, None, 0., 0.
             self.next_shore, self.next_call = 0., ui.time()+4
@@ -273,6 +305,11 @@ class Sounds:
             if "heartbeat" in wanted or "heart asleep" in wanted:       # chamber under the ground
                 wanted.update(cave=.35, wind=0., desert=0.)
                 callers = DROPS
+            if session.save_key == "wildlands2_realms_world":
+                site, away = realm(math.floor(session.position[0]), math.floor(session.position[2]))
+                near = max(0., min(1., (50-away)/20))
+                for name, volume in REALMS[site].items():
+                    wanted[name] = max(wanted.get(name, 0.), volume*near)
             if climate < .4 and session.plot.desert > .5:
                 callers = ()
             elif session.plot.clouds(world, session.position) > 3:

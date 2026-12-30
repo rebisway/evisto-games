@@ -7,7 +7,7 @@ params[3]: position of the player from the origin of the model, then awakening (
 from . import mechanical
 from .hotbar import tool_shader
 from .orma_shader import MATERIALS, NOISE
-from .voxels import CANOPY, CROP, TUFTS
+from .voxels import CANOPY, CROP, CROWN, FAR, GLASS, TUFTS
 from .wind import windy
 
 OWN = "".join(f"const int M_{name}={getattr(mechanical, name)};\n" for name in
@@ -212,6 +212,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         ambient=vec3(.86,.76,.64)*(.9+.12*n.y)+vec3(.55,.30,.10)*reach*(.5+.5*beat);
         beam=vec3(.30,.26,.20);
     }
+    if(!deep) sun*=.32+.68*sunlight();
     vec3 lit=color*(ambient+beam*sun)*corner;
     color=mix(lit,color*1.18,glowing);
     vec3 air=haze(awake,dusk);
@@ -220,4 +221,5 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     if(land && p.y<54. && !deep) color=mix(color,air,smoothstep(52.,24.,p.y)*.92);
     return vec4(color,1.);
 }
-""".replace(" || item==M_BARK_", "")), (TUFTS,), (CANOPY,), (CROP,))
+""".replace(" || item==M_BARK_", "")), (TUFTS,), (CANOPY,), (CROP,),
+                          clear=(FAR, CROWN, GLASS))

@@ -7,7 +7,7 @@ params[3]: position of the player from the origin of the model, then harmony (fr
 from . import realms
 from .hotbar import tool_shader
 from .orma_shader import MATERIALS, NOISE
-from .voxels import CANOPY, CROP, TUFTS
+from .voxels import CANOPY, CROP, CROWN, FAR, GLASS, TUFTS
 from .wind import windy
 
 SITES = ",".join(f"vec2({x}.,{z}.)" for x, z in realms.SITES)
@@ -194,7 +194,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     else if(item==16) color=vec3(.24,.42,.44);
     else if(item==17) color=vec3(.72,.50,.36);
     else if(item==18) color=vec3(.88,.84,.70);
-    float sun=max(dot(n,normalize(vec3(-.55,.86,-.42))),0.);
+    float sun=max(dot(n,normalize(vec3(-.55,.86,-.42))),0.)*(.32+.68*sunlight());
     float corner=1.-.17*clamp(uv.y,0.,3.);
     if(item==M_TUFTS || item==M_CROWN) corner=1.;
     float whole=smoothstep(.05,.98,harmony);
@@ -209,4 +209,5 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     if(ground && p.y>10.) color=mix(color,air*(.92+.12*soft(p.xz*.05+param[0].w*.01)),smoothstep(55.,30.,p.y));
     return vec4(color,1.);
 }
-"""), (TUFTS,), (CANOPY, realms.DUSKLEAF, realms.PALELEAF), (CROP,))
+"""), (TUFTS,), (CANOPY, realms.DUSKLEAF, realms.PALELEAF), (CROP,),
+                      clear=(FAR, CROWN, GLASS))
