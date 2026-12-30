@@ -2090,3 +2090,4 @@ slab => losa
 bench => banco
 seat => asiento
 rover => rover
+Press E / Y to take the cable => Pulsa E / Y para tomar el cable

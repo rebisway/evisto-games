@@ -2090,3 +2090,4 @@ slab => laje
 bench => banco
 seat => assento
 rover => rover
+Press E / Y to take the cable => Prima E / Y para usar o cabo

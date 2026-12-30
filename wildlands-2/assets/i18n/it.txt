@@ -2090,3 +2090,4 @@ slab => lastra
 bench => panca
 seat => sedile
 rover => rover
+Press E / Y to take the cable => Premi E / Y per prendere il cavo

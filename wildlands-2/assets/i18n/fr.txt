@@ -2090,3 +2090,4 @@ slab => dalle
 bench => banc
 seat => siège
 rover => rover
+Press E / Y to take the cable => Appuyez sur E / Y pour prendre le câble
