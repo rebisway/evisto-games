@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "name": "detail",
+  "title": "Forêt en détail élevé",
+  "presentation": "..",
+  "probe": "detail.py",
+  "script": "detail.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "high",
+      "channel": "mendlands_quality",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "snapshot": "ultra",
+      "channel": "mendlands_quality",
+      "op": "eq",
+      "value": 3
+    },
+    {
+      "snapshot": "extreme",
+      "channel": "mendlands_quality",
+      "op": "eq",
+      "value": 4
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "ultra.png",
+    "extreme.png"
+  ],
+  "visual_review": true
+}

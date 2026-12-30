@@ -1,0 +1,284 @@
+"""Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
+import math
+
+from mendlands import models_camp, models_nature, models_people, models_waste, models_yard
+from mendlands.game import Game, register
+from mendlands.nature_view import PLANT
+from mendlands.people import LOOKS, NECK
+from mendlands.render import NOISE
+from mendlands.shader_wind import WIND
+from mendlands.shapes import THING, Shape
+from mendlands.toolbar import COLUMNS, ICONS
+
+register(ui)
+game = Game()
+game.quality.watch = lambda dt: None
+WIDE = .0870
+seen, white, meshes = 0, False, {}
+
+
+def slab(points, deep, paint, tone=1.):
+    """A flat outline, its corners counterclockwise seen from the front, given some thickness."""
+    shape = Shape()
+    front, back = [(x, y, deep / 2) for x, y in points], [(x, y, -deep / 2) for x, y in points]
+    middle = sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points)
+    for n in range(len(points)):
+        m = (n + 1) % len(points)
+        shape.face(((*middle, deep / 2), front[n], front[m]), paint, tone)
+        shape.face(((*middle, -deep / 2), back[m], back[n]), paint, tone)
+        shape.face((front[n], back[n], back[m], front[m]), paint, tone * .85)
+    return shape
+
+
+def join(*shapes):
+    """Several models as one: (shape, place, scale, function which turns a point)."""
+    found = Shape()
+    for shape, at, scale, turn in shapes:
+        v = shape.vertices
+        for n in range(0, len(v), 8):
+            x, y, z = turn(v[n:n + 3])
+            found.vertices.extend((at[0] + scale * x, at[1] + scale * y, at[2] + scale * z, *turn(v[n + 3:n + 6]), *v[n + 6:n + 8]))
+    return found
+
+
+def straight(p):
+    return tuple(p)
+
+
+def rolled(angle):
+    s, c = math.sin(angle), math.cos(angle)
+    return lambda p: (p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2])
+
+
+def upright(angle):
+    """A tool, made along z, stood up with its head at the top, then rolled."""
+    roll = rolled(angle)
+    return lambda p: roll((p[0], p[2], -p[1]))
+
+
+def pause():
+    return join(*((slab(((-.13, -.5), (.13, -.5), (.13, .5), (-.13, .5)), .22, "yellow_paint"), (x, 0, 0), 1, straight) for x in (-.27, .27)))
+
+
+def play():
+    return slab(((.4, .52), (-.55, 0), (.4, -.52)), .22, "olive", 1.3)
+
+
+def speed():
+    arrow = slab(((.3, .45), (-.38, 0), (.3, -.45)), .22, "olive", 1.3)
+    return join((arrow, (-.32, 0, 0), 1, straight), (arrow, (.32, 0, 0), 1, straight))
+
+
+def day():
+    """A sun over a hill."""
+    shape = Shape().turned((0, .05, 0), ((.01, -.09), (.36, -.07), (.40, 0), (.36, .07), (.01, .09)), "yellow", (0, math.pi / 2, 0), 32, tone=1.35)
+    for n in range(12):
+        a = n * math.tau / 12
+        shape.beam((.50 * math.sin(a), .05 + .50 * math.cos(a), 0), (.72 * math.sin(a), .05 + .72 * math.cos(a), 0), .09, "yellow", 1.3)
+    return shape
+
+
+def quality():
+    """A framed landscape."""
+    shape = Shape()
+    shape.box((0, 0, -.04), (1.24, .94, .04), "sky", tone=1.35)
+    shape.face(((-.6, -.45, 0), (.6, -.45, 0), (.6, -.10, 0), (.1, -.22, 0), (-.25, .02, 0), (-.6, -.12, 0)), "olive", 1.2)
+    shape.face(((-.1, -.21, -.008), (.62, -.21, -.008), (.30, .30, -.008)), "stone", 1.35)
+    shape.turned((-.32, .24, -.01), ((.12, .0), (.01, .01)), "yellow", (0, math.pi / 2, 0), 20, tone=1.3)
+    for side in (-1, 1):
+        shape.box((side * .66, 0, .02), (.11, 1.09, .13), "wood", tone=1.1)
+        shape.box((0, side * .49, .02), (1.43, .11, .13), "wood", tone=1.2)
+    return shape
+
+
+def boot():
+    shape = Shape()
+    shape.loft((0, 0, 0), ((.05, .15, .20, 0, .0), (.25, .145, .17, 0, -.02), (.5, .15, .165, 0, -.03), (.74, .17, .18, 0, -.03)), "leather", sides=20, tone=1.35)
+    shape.loft((0, 0, .15), ((.03, .16, .36), (.12, .165, .36), (.22, .14, .28, 0, -.05), (.30, .10, .16, 0, -.10)), "leather", sides=20, tone=1.35)
+    shape.loft((0, -.05, .13), ((0, .175, .39), (.09, .175, .39)), "sole", sides=20, tone=1.2)
+    shape.loft((0, .70, -.03), ((0, .185, .195), (.08, .185, .195)), "burlap", sides=20)
+    for n in range(4):
+        shape.bar((-.09, .28 + .10 * n, .20 - .04 * n), (.09, .31 + .10 * n, .19 - .04 * n), .017, "shirt", 6)
+    return shape
+
+
+def eye():
+    shape = Shape().loft((0, 0, 0), ((-.32, .04, .04), (-.24, .34, .16), (0, .60, .24), (.24, .34, .16), (.32, .04, .04)), "shirt", sides=32, tone=1.3)
+    shape.turned((0, 0, .19), ((.23, 0), (.21, .06), (.01, .08)), "blue", (0, math.pi / 2, 0), 28, tone=1.3)
+    return shape.turned((0, 0, .26), ((.11, 0), (.09, .03), (.01, .035)), "eye", (0, math.pi / 2, 0), 24)
+
+
+def person(number):
+    jacket, trousers, skin, hair, style, hat = LOOKS[number]
+    arms = [(models_people.upper_arm(jacket), (side * .19, .445, 0), 1, straight) for side in (-1, 1)]
+    return join((models_people.torso(jacket, trousers, skin), (0, 0, 0), 1, straight),
+                (models_people.head(skin, hair, style, hat), (0, NECK, 0), 1.25, straight), *arms)
+
+
+def back():
+    """Somebody seen from behind."""
+    return join((person(3), (0, 0, 0), 1, lambda p: (-p[0], p[1], -p[2])))
+
+
+def bird():
+    shape = Shape().loft((0, 0, 0), ((-.42, .10, .02), (-.30, .06, .05), (-.05, .15, .13), (.20, .13, .12), (.34, .08, .08)), "shirt", (0, 1.35, 0), 20, 1.35)
+    shape.loft((0, .09, .38), ((-.12, .05, .05), (0, .115, .115), (.12, .05, .05)), "shirt", sides=18, tone=1.35)
+    shape.turned((0, .07, .47), ((.05, 0), (.01, .16)), "yellow", (0, math.pi / 2, 0), 12, tone=1.3)
+    for side in (-1, 1):
+        wing = ((side * .08, .06, .24), (side * .45, .34, .22), (side * .88, .46, -.10), (side * .45, .26, -.20), (side * .08, .04, -.20))
+        for face, up in ((wing, 0), (wing[::-1], .012)):
+            shape.face([(x, y + side * (up - .006), z) for x, y, z in face], "sky", 1.35)
+    return shape
+
+
+def arrow_round(paint, turns=.80):
+    """An arrow which goes round."""
+    shape, last = Shape(), 26
+    points = [(.5 * math.sin(n / last * turns * math.tau), .5 * math.cos(n / last * turns * math.tau), 0) for n in range(last + 1)]
+    for a, b in zip(points, points[1:]):
+        shape.bar(a, b, .10, paint, 12, 1.2)
+    a = turns * math.tau
+    end, way = points[-1], (math.cos(a), -math.sin(a))
+    side = -way[1], way[0]
+    head = [(end[0] + .27 * side[0], end[1] + .27 * side[1]), (end[0] - .27 * side[0], end[1] - .27 * side[1]), (end[0] + .40 * way[0], end[1] + .40 * way[1])]
+    return join((shape, (0, 0, 0), 1, straight), (slab(head, .20, paint, 1.2), (0, 0, 0), 1, straight))
+
+
+def collect():
+    return join((models_waste.sack(), (0, 0, .1), 1, straight), (models_people.tongs(), (-.12, .48, -.25), 1.3, upright(.5)))
+
+
+def sprout():
+    shape = Shape()
+    shape.loft((0, 0, 0), ((0, .40, .38), (.05, .37, .35), (.13, .24, .22), (.18, .05, .05)), "bark", sides=24, rough=.10, seed=3, tone=1.2)
+    shape.bar((0, .12, 0), (.02, .55, 0), .022, "olive", 10, 1.2)
+    for side, high in ((-1, .50), (1, .58)):
+        leaf = [(0, high, 0), (side * .14, high + .20, .07), (side * .36, high + .28, .03), (side * .30, high + .08, .06)]
+        shape.face(leaf if side < 0 else leaf[::-1], "olive", 1.35)
+    return shape
+
+
+def mallet():
+    """A hammer with a larger head than that of the inhabitants, to be known when it is small."""
+    shape = Shape().bar((0, -.55, 0), (0, .45, 0), .055, "wood", 14, 1.2)
+    shape.box((0, .45, 0), (.30, .22, .22), "tin", tone=1.1)
+    shape.box((-.24, .45, 0), (.22, .27, .27), "tin", tone=1.2)
+    return shape.box((.27, .45, 0), (.30, .13, .15), "tin", (0, 0, .1), .95)
+
+
+def saw():
+    teeth = [(.12 + .05 * (n % 2), -.30 + .06 * n) for n in range(15)]
+    blade = slab([(-.13, .56), (-.05, -.32), *teeth, (.0, .58)], .03, "tin", 1.3)
+    return join((blade, (0, 0, 0), 1, straight), (slab(((-.10, -.62), (.14, -.62), (.17, -.28), (-.08, -.28)), .12, "can", 1.2), (0, 0, 0), 1, straight))
+
+
+def hung(shape):
+    return join((shape, (0, 0, 0), 1, upright(-.6)))
+
+
+def rake():
+    """Shorter than that of the inhabitants, as the spade, to be known when they are small."""
+    shape = Shape().bar((0, -.75, 0), (0, .45, 0), .045, "wood", 12, 1.2)
+    shape.box((0, .47, 0), (.85, .09, .09), "tin", tone=1.2)
+    for n in range(7):
+        shape.bar((-.38 + .127 * n, .47, .02), (-.38 + .127 * n, .72, .05), .028, "tin", 8, 1.2, end=.012)
+    return join((shape, (0, 0, 0), 1, rolled(-.6)))
+
+
+def spade():
+    shape = Shape().bar((0, -.70, 0), (0, .20, 0), .045, "wood", 12, 1.2)
+    shape.bar((-.16, -.72, 0), (.16, -.72, 0), .045, "wood", 12, 1.2)
+    blade = slab(((-.22, .15), (.22, .15), (.21, .52), (0, .72), (-.21, .52)), .05, "tin", 1.3)
+    return join((shape, (0, 0, 0), 1, rolled(2.5)), (blade, (0, 0, 0), 1, rolled(2.5)))
+
+
+def tools():
+    return join((mallet(), (0, 0, .14), 1, rolled(.75)), (saw(), (0, 0, -.10), 1.05, rolled(-.75)))
+
+
+def elbow():
+    """Two pipes and their bend."""
+    shape = Shape().bar((-.75, -.25, 0), (.10, -.25, 0), .13, "blue", 18, 1.2)
+    shape.bar((.30, -.05, 0), (.30, .70, 0), .13, "blue", 18, 1.2)
+    shape.bar((.08, -.25, 0), (.30, -.05, 0), .15, "tin", 18, 1.2)
+    shape.bar((.0, -.25, 0), (.14, -.25, 0), .17, "tin", 18, 1.3)
+    return shape.bar((.30, -.12, 0), (.30, .04, 0), .17, "tin", 18, 1.3)
+
+
+def cross():
+    bar = slab(((-.13, -.62), (.13, -.62), (.13, .62), (-.13, .62)), .2, "can", 1.2)
+    return join((bar, (0, 0, 0), 1, rolled(math.pi / 4)), (bar, (0, 0, .01), 1, rolled(-math.pi / 4)))
+
+
+def basin():
+    shape = Shape()
+    shape.turned((0, 0, 0), ((.01, -.10), (.55, -.05), (.68, .12), (.82, .22), (.98, .16), (1.15, -.02)), "carton", sides=40, tone=1.1, rough=.04)
+    shape.turned((0, .03, 0), ((.01, .004), (.66, 0)), "blue", sides=40, tone=1.35)
+    for n in range(9):
+        a = n * 2.4
+        shape.loft((.9 * math.sin(a), .20, .9 * math.cos(a)), ((-.05, .02, .02), (0, .07, .06), (.05, .02, .02)), "stone", sides=8, tone=1.2, rough=.2, seed=n)
+    return shape
+
+
+def boards():
+    shape = Shape()
+    for n, (x, y, turn) in enumerate(((-.17, 0, .03), (.10, 0, -.02), (.36, 0, .01), (-.04, .08, .12), (.24, .08, .06), (.09, .16, -.10))):
+        shape.box((x, y, 0), (.24, .06, 1.5), "wood", (turn, 0, 0), 1.05 + .06 * (n % 3))
+    return shape
+
+
+PAINT = {"pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+         "who": lambda: person(3), "new_game": lambda: arrow_round("yellow_paint"), "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
+         "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
+         "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,
+         "scrap_wood": models_waste.planks, "scrap_metal": models_waste.iron, "scrap_rubber": models_yard.tyres, "mixed_waste": models_waste.sack,
+         "organic_waste": models_yard.organic, "scrap_glass": models_yard.glass_crate, "scrap_plastic": models_yard.plastic, "inert_residue": models_yard.residue,
+         "tongs": lambda: hung(models_people.tongs()), "rake": rake, "hammer": lambda: join((mallet(), (0, 0, 0), 1, rolled(-.6))),
+         "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow, "sand": models_yard.sand, "charcoal": models_yard.charcoal, "filter": models_camp.filter_drum,
+         "pump": lambda: join((models_yard.pump(), (0, 0, 0), 1, straight), (models_yard.pump_handle(), (0, models_yard.PIVOT, 0), 1, straight)), "gravel": models_yard.gravel,
+         "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(3)}}
+TREES = "birch", "bush", "pine", "spruce", "oak"
+# where the eye is, from the front: turn and height in degrees
+VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "new_game", "turn_place", "give_up", "build", "take_apart"), (-14, 10)),
+         **dict.fromkeys(("view_behind", "who", "person0", "person1", "person2", "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)),
+         "pump": (-62, 14), "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
+
+
+def model(ui, name):
+    """(mesh, colour, middle, radius)"""
+    if name not in meshes:
+        if name in TREES:
+            for made in getattr(models_nature, name)(0, 1):
+                if made:
+                    vertices, indices = made
+            handle, color = ui.mesh_upload(vertices, indices), PLANT
+        else:
+            vertices, color = PAINT[name]().vertices, THING
+            handle = ui.mesh_upload(vertices)
+        axes = [vertices[n::8] for n in range(3)]
+        if name.startswith(("person", "who", "view_behind")):       # only the bust
+            axes[1] = [v for v in axes[1] if v > .28]
+        low, high = [min(axis) for axis in axes], [max(axis) for axis in axes]
+        middle = [(a + b) / 2 for a, b in zip(low, high)]
+        meshes[name] = handle, color, middle, max(high[1] - low[1], math.hypot(high[0] - low[0], .6 * (high[2] - low[2])) * .92) / 2
+    return meshes[name]
+
+
+def draw(ui):
+    global seen, white
+    seen += 1
+    white = white or ui.key("m")
+    if seen < 120:
+        game.draw(ui)
+        return
+    background = "#FFFFFF" if white else "#000000"
+    for n, name in enumerate(ICONS):
+        handle, color, middle, radius = model(ui, name)
+        turn, tilt = (math.radians(a) for a in VIEWS.get(name, (-32, 24)))
+        away = 1.2 * radius / math.tan(math.radians(9))
+        eye = [middle[0] + away * math.sin(turn) * math.cos(tilt), middle[1] + away * math.sin(tilt), middle[2] + away * math.cos(turn) * math.cos(tilt)]
+        ui.scene3d([{"mesh": handle, "color": color, "params": (1, 0, 0, 0)}], eye=eye, target=middle, fov=18, near=.1, far=400, width=WIDE / (1 - n % COLUMNS * (WIDE + .006)), height=106,
+                   background=background, shader=game.renderer.shader, images=(NOISE, NOISE), vertex=WIND, samples=8)
+        if n % COLUMNS < COLUMNS - 1:
+            ui.same_line()
+    ui.capture_keys(keys=["m"])

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "closeup",
+  "title": "Modèles de près",
+  "presentation": "..",
+  "probe": "closeup.py",
+  "script": "closeup.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "start",
+      "channel": "mendlands_left",
+      "op": "eq",
+      "value": 1800
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "fire.png",
+    "person.png",
+    "hut.png",
+    "tent.png",
+    "depot.png",
+    "waste.png"
+  ],
+  "visual_review": true
+}

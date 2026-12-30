@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "yard",
+  "title": "Aire de stockage et aire de tri",
+  "presentation": "..",
+  "probe": "yard.py",
+  "script": "yard.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "start", "channel": "mendlands_capacity", "op": "eq", "value": 250},
+    {"snapshot": "placed", "channel": "mendlands_sites", "op": "eq", "value": 1},
+    {"snapshot": "sites", "channel": "mendlands_sites", "op": "eq", "value": 2},
+    {"snapshot": "full", "channel": "mendlands_built", "op": "eq", "value": 2},
+    {"snapshot": "full", "channel": "mendlands_capacity", "op": "eq", "value": 2750},
+    {"snapshot": "full", "channel": "mendlands_stored", "op": "gt", "value": 400}
+  ],
+  "artifacts": ["values.txt", "ghost.png", "placed.png", "rising.png", "work.png", "full.png", "storage.png", "sorting.png"],
+  "visual_review": true
+}
