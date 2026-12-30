@@ -9,7 +9,8 @@ import math
 ASPECT = 1600.               # width of the screen, in the unit of the height of a view
 HUGE = 90.                   # larger meshes (sky, distant relief) come last
 BOUNDS = {}                  # handle -> centre and radius of the mesh
-GROUPS = {}                  # id of still copies -> (copies, centre, radius, largest scale)
+GROUPS = {}                  # id of still copies -> Group
+REST = 600                   # scenes without a group before its memory is given back
 
 
 def sphere(xs, ys, zs):
@@ -26,15 +27,76 @@ def learn(handle, vertices):
         BOUNDS.pop(handle, None)
 
 
+class Group:
+    """Copies which never move: their bounds, and their place in the memory of the graphics card."""
+
+    def __init__(self, copies):
+        self.copies = copies                 # kept, so that their id is not given to others
+        self.middle, self.spread = sphere(copies[0::8], copies[1::8], copies[2::8])
+        self.largest = max(copies[3::8])
+        self.handle = None
+        self.used = 0                        # last scene which drew them
+
+
 def group(copies):
-    """Bounds of copies which never move."""
     known = GROUPS.get(id(copies))
     if known is None:
-        if len(GROUPS) > 3000:
-            GROUPS.clear()
-        # The copies are kept with their bounds, so that their id is not given to others.
-        known = GROUPS[id(copies)] = (copies, *sphere(copies[0::8], copies[1::8], copies[2::8]), max(copies[3::8]))
+        known = GROUPS[id(copies)] = Group(copies)
     return known
+
+
+class Keeper:
+    """Sends still copies once to the graphics card, and forgets those out of use."""
+
+    def __init__(self):
+        self.scene = 0
+        self.able = True                     # Evisto knows how to keep copies
+
+    def ready(self, ui, draws):
+        """The draws as `scene3d` expects them."""
+        self.scene += 1
+        result = []
+        for draw in draws:
+            if isinstance(draw, dict) and "still" in draw:
+                draw = {key: value for key, value in draw.items() if key != "still"}
+                if len(draw["transforms"]):
+                    known = group(draw["transforms"])
+                    known.used = self.scene
+                    if known.handle is None and self.able:
+                        try:
+                            known.handle = ui.copies_upload(known.copies)
+                        except AttributeError:
+                            self.able = False
+                    if known.handle is not None:
+                        draw["transforms"] = known.handle
+            result.append(draw)
+        if self.scene % REST == 0:
+            self.clear(ui, self.scene-REST)
+        return result
+
+    def clear(self, ui, before):
+        """Forget the copies last drawn before a scene."""
+        for key, known in list(GROUPS.items()):
+            if known.used < before:
+                if known.handle is not None:
+                    try:
+                        ui.copies_release(known.handle)
+                    except ValueError:       # Evisto already did, when the script changed
+                        pass
+                del GROUPS[key]
+
+    def draw(self, ui, draws, **kwargs):
+        try:
+            return ui.scene3d(self.ready(ui, draws), **kwargs)
+        except (ValueError, RuntimeError) as error:
+            if "unknown copies" not in str(error):
+                raise
+            # Evisto released them with an earlier script: they are sent again.
+            GROUPS.clear()
+            return ui.scene3d(self.ready(ui, draws), **kwargs)
+
+
+KEEPER = Keeper()
 
 
 def bounds(draw):
@@ -49,8 +111,8 @@ def bounds(draw):
         if not draw.get("still") or not len(copies):
             return None
         # Each copy may be turned in any way: its mesh stays within this distance of its origin.
-        _, middle, spread, largest = group(copies)
-        centre, radius = middle, spread+largest*(math.hypot(*centre)+radius)
+        known = group(copies)
+        centre, radius = known.middle, known.spread+known.largest*(math.hypot(*centre)+radius)
     scale = abs(draw.get("scale", 1.))
     at = draw.get("at", (0., 0., 0.))
     if draw.get("turn"):
@@ -93,5 +155,4 @@ def seen(draws, eye, target, fov, height):
             continue
         kept.append((math.sqrt(x*x+y*y+z*z), rank, draw))
     kept.sort(key=lambda entry: entry[:2])
-    return [{key: value for key, value in draw.items() if key != "still"} if isinstance(draw, dict) and "still" in draw else draw
-            for _, _, draw in kept]
+    return [draw for _, _, draw in kept]

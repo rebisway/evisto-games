@@ -79,7 +79,7 @@ class LocalizedUI:
         draws = [self.facing(draw,kwargs["eye"]) if isinstance(draw,dict) and "glow" in draw else draw
                  for draw in draws]
         draws = view.seen(draws,kwargs["eye"],kwargs["target"],kwargs["fov"],kwargs["height"])
-        return self.raw.scene3d(draws,**{**kwargs,"shader":graded(kwargs["shader"],self.quality)})
+        return view.KEEPER.draw(self.raw,draws,**{**kwargs,"shader":graded(kwargs["shader"],self.quality)})
 
     def mesh_upload(self,vertices,*args,**kwargs):
         handle = self.raw.mesh_upload(vertices,*args,**kwargs)
