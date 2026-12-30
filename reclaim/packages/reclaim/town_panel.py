@@ -47,8 +47,7 @@ def draw_town(game, bar, tr):
     draw_build(game, bar, tr)
     if game.placing or game.planting:       # their choices take the room of the rest
         return
-    if town.yard.workshops:
-        draw_shop(game, bar, tr, town.yard)
+    draw_windows(game, bar, tr, town)
     if game.chosen and game.chosen[0] == "ruin":
         draw_order(bar, tr, town, game.chosen[1])
     if game.chosen and game.chosen[0] == "place" and not town.yard.places[game.chosen[1]].built:
@@ -58,29 +57,19 @@ def draw_town(game, bar, tr):
     bar.gap()
     for agent in town.agents:
         if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id)):
-            game.chosen, game.selected, game.collecting = ("agent", agent.id), None, False
-            game.planting = game.placing = None
-            game.camera.x, game.camera.z, game.camera.approach = agent.x, agent.z, None
-            if game.visit.view == "fly":
-                game.visit.fly_to(town.terrain, agent.x, agent.z)
-            elif game.visit.view:
-                game.visit.follow(town, agent.id)
+            game.follow(agent)
 
 
-def chosen_shop(game):
-    """The workshop which is chosen, or None."""
-    kind, number = game.chosen or (None, 0)
-    place = game.world.settlement.yard.places[number] if kind == "place" else None
-    return place if place in game.world.settlement.yard.workshops else None
-
-
-def draw_shop(game, bar, tr, yard):
-    """The way to the workshop, whose window opens beside the scene, see shop_window.py."""
-    shop = chosen_shop(game)
-    if bar.add("craft_shop", tr("leave_shop" if shop else "craft_shop"), "H", on=bool(shop), badge=str(sum(len(one.orders) for one in yard.workshops) or "")):
-        following = None if shop else ("place", yard.places.index(yard.workshops[0]))
-        game.clear()
-        game.chosen = following
+def draw_windows(game, bar, tr, town):
+    """The ways to the store and to the workshop, whose windows open beside the scene, see window.py."""
+    opened, yard = game.opened, town.yard
+    kind = opened and game.windows[opened.kind].title
+    if bar.add("store", tr("store"), "I", on=kind == "store"):
+        game.open(None if kind == "store" else yard.depot)
+    if yard.workshops:
+        orders = sum(len(shop.orders) for shop in yard.workshops)
+        if bar.add("craft_shop", tr("craft_shop"), "H", on=kind == "craft_shop", badge=str(orders or "")):
+            game.open(None if kind == "craft_shop" else yard.workshops[0])
 
 
 def amounts(tr, kilograms):

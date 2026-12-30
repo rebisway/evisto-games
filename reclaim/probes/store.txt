@@ -1,0 +1,39 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 400
+channels "{out}/values.txt" start
+move 773 104
+wait 20
+click 773 104
+wait 40
+channels "{out}/values.txt" opened
+move 1370 320
+wait 30
+shot {out}/store.png
+move 1770 200
+wait 10
+click 1770 200
+wait 30
+channels "{out}/values.txt" closed
+move 1017 572
+wait 20
+click 1017 572
+wait 40
+channels "{out}/values.txt" clicked
+shot {out}/clicked.png
+key i
+wait 30
+key i
+wait 30
+move 1360 700
+wait 30
+shot {out}/seeds.png
+click 1360 700
+wait 40
+channels "{out}/values.txt" planting
+shot {out}/planting.png
