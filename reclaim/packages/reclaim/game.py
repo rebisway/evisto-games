@@ -7,7 +7,7 @@ from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
 from .flight import DoubleClick
 from .model import World
 from .nature_view import NatureView
-from .places import PLANS, Place
+from .places import PLANS
 from .pond import POND, depth
 from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
@@ -17,9 +17,10 @@ from .texts import translator
 from .things import Things
 from .town_panel import amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
+from .workshop import new_place
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "v", "b", "p", "n", "o", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "v", "b", "p", "n", "o", "h", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "reclaim_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 571
 CAMP = (66., 98.)            # first point looked at
@@ -29,7 +30,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards")
 
 
 def terrain_water(world):
@@ -100,7 +101,7 @@ class Game:
         """The place in the hand where the pointer is, and whether it can stand there."""
         if not self.placing or not self.aim:
             return None
-        place = Place(self.placing, *self.aim, self.turn)
+        place = new_place(self.placing, *self.aim, self.turn)
         self.refused = self.world.settlement.refuses(place)
         return place, not self.refused
 
@@ -272,6 +273,7 @@ class Game:
                   sum(town.holding), sum(item.kg for item in town.items if item.marked and item.ruin is not None),
                   VIEWS.index(self.visit.view), -1 if self.visit.followed is None else self.visit.followed,
                   sum(town.nature.seeds.values()), len(town.spots), town.nature.trees, 100 * town.nature.living, max(0., terrain_water(self.world)),
-                  len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity)
+                  len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
+                  sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places))
         for name, value in zip(CHANNELS, values):
             ui.shared["reclaim_" + name] = value

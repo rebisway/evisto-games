@@ -3,13 +3,14 @@ import math
 
 from .agents import CARRY
 from .camp import HOME, SEATS, BEDS
-from .chores import LOT, STINT, Build, Haul, Sort
+from .chores import LOT, STINT, Build, Craft, Haul, Sort
 from .places import Place, first_depot
 from .pond import in_hollow
+from .workshop import LONGEST, RECIPES, Workshop
 
 STEEP = .22             # steepest ground to build on
 EDGE = 8.               # metres kept from the border of the map
-CROWDED = 100           # kg of room under which a sorting area is emptied before anything else
+CROWDED = 100           # kg of room under which a sorting area or a workshop is emptied before anything else
 PASSAGE = 1.6           # metres kept free around a place where people stand
 
 
@@ -31,6 +32,15 @@ class Yard:
     def stores(self):
         """Where anything can be left, the depot last."""
         return [place for place in self.places if place.built and place.kind == "storage"] + [self.depot]
+
+    @property
+    def workshops(self):
+        return [place for place in self.places if place.built and isinstance(place, Workshop)]
+
+    @property
+    def barrows(self):
+        """How many wheelbarrows were made."""
+        return sum(shop.made["wheelbarrow"] for shop in self.workshops)
 
     @property
     def solid(self):
@@ -67,6 +77,20 @@ class Yard:
         solid = place.solid
         return any(math.dist(point, (x, z)) < radius + margin for point in points for x, z, radius in solid)
 
+    def order(self, shop, name):
+        """Have something made, after the boards it needs when there are not enough of them. Whether it was accepted."""
+        def spare(kind):
+            coming = sum(RECIPES[order].outputs.get(kind, 0) for order in shop.orders)
+            return coming - shop.needed(kind) + shop.free(kind) + sum(place.available(kind) for place in self.places if place is not shop)
+
+        lacking = [kind for kind, kg in RECIPES[name].inputs.items() if kind in RECIPES and spare(kind) < kg]
+        return len(shop.orders) + len(lacking) < LONGEST and all([shop.order(kind) for kind in (*lacking, name)])
+
+    def enough(self, name):
+        """Whether the camp has what a recipe takes, or can make it."""
+        return all(sum(place.held.get(kind, 0) for place in self.places) >= kg or kind in RECIPES and self.enough(kind)
+                   for kind, kg in RECIPES[name].inputs.items())
+
     def add(self, place):
         self.places.append(place)
         self.changes += 1
@@ -78,8 +102,8 @@ class Yard:
     # --- where things go
 
     def rooms(self, kind):
-        """[(place, room)] for what is picked up, the best places first: a sorting area, a site which needs it, a storage area, the depot."""
-        found = [(place, place.room_for(kind)) for place in self.places if place is not self.depot and (place.kind == "sorting" or not place.built)]
+        """[(place, room)] for what is picked up, the best places first: a sorting area, a site or a workshop which needs it, a storage area, the depot."""
+        found = [(place, place.room_for(kind)) for place in self.places if place is not self.depot and (place.kind != "storage" or not place.built)]
         return [pair for pair in found if pair[1] > 0] + [(place, place.room_for(kind)) for place in self.stores]
 
     def store(self, kind, kg, point):
@@ -93,14 +117,14 @@ class Yard:
 
     def source(self, kind, target, places):
         """The haul of a kind to a place, from the place which has most of it, or None."""
-        source = max((place for place in places if place is not target), key=lambda place: place.free(kind), default=None)
-        kg = min(CARRY, target.room_for(kind), source.free(kind)) if source else 0
+        source = max((place for place in places if place is not target), key=lambda place: place.available(kind), default=None)
+        kg = min(CARRY, target.room_for(kind), source.available(kind)) if source else 0
         return Haul(kind, kg, source, target) if kg > 0 else None
 
     # --- work
 
     def urgent(self, tools):
-        """What comes before the waste on the ground: feed the sites, build, sort. `tools` can be taken: name -> tasks."""
+        """What comes before the waste on the ground: feed the sites, build, make, sort. `tools` can be taken: name -> tasks."""
         built = [place for place in self.places if place.built]
         for site in self.sites:
             for kind in site.missing:
@@ -111,10 +135,16 @@ class Yard:
                 if not site.missing and site.done + site.under_way < site.plan.effort:
                     if point := self.beside(site, (site.done + site.under_way) // STINT):
                         return Build(site, *point, min(STINT, site.plan.effort - site.done - site.under_way))
-        areas = [place for place in built if place.kind == "sorting"]
-        for area in areas:
-            if area.room < CROWDED and (haul := self.empty(area)):
+        for shop in self.workshops:
+            if shop.ready:
+                return Craft(shop, shop.ready)
+            for kind in shop.wanted:
+                if haul := self.source(kind, shop, built):
+                    return haul
+        for area in built:
+            if area.kind in ("sorting", "craft_shop") and area.room < CROWDED and (haul := self.empty(area)):
                 return haul
+        areas = [place for place in built if place.kind == "sorting"]
         for area in areas:
             if not area.busy and area.free("mixed_waste") >= LOT:
                 return Sort(area)
@@ -123,20 +153,20 @@ class Yard:
         return None
 
     def spare(self):
-        """What is done when nothing else is: bring the mixed waste to be sorted, finish it, and store what is sorted."""
+        """What is done when nothing else is: bring the mixed waste to be sorted, finish it, and store what is sorted or made."""
         for area in self.places:
             if area.built and area.kind == "sorting":
                 if haul := self.source("mixed_waste", area, self.stores):
                     return haul
                 if not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
                     return Sort(area, area.free("mixed_waste"))
-                if haul := self.empty(area):
-                    return haul
+            if area.built and area.kind in ("sorting", "craft_shop") and (haul := self.empty(area)):
+                return haul
         return None
 
     def empty(self, area):
-        """Bring the largest heap of a sorting area to a storage area."""
-        kinds = sorted((kind for kind in area.held if kind != "mixed_waste"), key=area.free, reverse=True)
+        """Bring the largest heap of a sorting area or a workshop to a storage area."""
+        kinds = sorted((kind for kind in area.held if kind != "mixed_waste"), key=area.available, reverse=True)
         for store in self.stores[:-1]:
             for kind in kinds[:1]:
                 if haul := self.source(kind, store, [area]):
@@ -156,9 +186,9 @@ class Yard:
 
     @property
     def wanting(self):
-        """Whether a site waits for materials which nobody has."""
-        return any(site.room_for(kind) > 0 and not any(place.free(kind) > 0 for place in self.places if place.built)
-                   for site in self.sites for kind in site.missing)
+        """Whether a site or a workshop waits for materials which nobody has."""
+        asked = [(site, kind) for site in self.sites for kind in site.missing] + [(shop, kind) for shop in self.workshops for kind in shop.wanted]
+        return any(place.room_for(kind) > 0 and not any(other.available(kind) > 0 for other in self.places) for place, kind in asked)
 
     @property
     def total(self):

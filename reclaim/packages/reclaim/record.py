@@ -7,9 +7,10 @@ from .clock import SPEEDS
 from .debris import LOOKS, Item
 from .model import World
 from .navigation import Route
-from .places import TO_BUILD, Place
+from .places import TO_BUILD
 from .planting import Spot
 from .ruins import RUINS
+from .workshop import RECIPES, Workshop, new_place
 
 FORMAT = 1                  # grows when an older game cannot be read as it is any more
 CLOCK = "tick", "pending_ticks", "speed", "paused"
@@ -28,17 +29,23 @@ def pack(world, camera):
     """What to write. The people hold the reservations: the room kept in the places and the owners of the tools follow."""
     town, terrain = world.settlement, world.terrain
     places = town.yard.places
-    agents = [{**values(agent, AGENT), "load": dict(agent.load), "item": agent.item.id if isinstance(agent.item, Item) else None,
+    agents = [{**values(agent, AGENT), "barrow": agent.barrow, "load": dict(agent.load), "item": agent.item.id if isinstance(agent.item, Item) else None,
                "chore": chores.pack(agent.item, places) if isinstance(agent.item, chores.Chore) else None,
                "stock": places.index(agent.stock) if agent.stock else None,
                "spot": town.spots.index(agent.item) if agent.item in town.spots else None,
                "route": [agent.route.points, agent.route.short] if agent.route else None} for agent in town.agents]
     return {"format": FORMAT, "scene": world.scene.id, "seed": world.scene.seed, "clock": values(world.clock, CLOCK),
             "camera": values(camera, CAMERA), "relief": [[*corner, terrain.corner(*corner)] for corner in sorted(terrain.moved)],
-            "depot": dict(town.depot.held), "places": [[place.kind, place.x, place.z, place.turn, dict(place.held), place.done] for place in places[1:]],
+            "depot": dict(town.depot.held), "places": [pack_place(place) for place in places[1:]],
             "items": [[getattr(item, name) for name in ITEM] for item in town.items], "agents": agents,
             "plants": [[getattr(plant, name) for name in PLANT] for plant in town.plants if plant.kind != "rock"], "seeds": dict(town.nature.seeds),
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots]}
+
+
+def pack_place(place):
+    """The values new_place() makes it from."""
+    kept = [place.kind, place.x, place.z, place.turn, dict(place.held), place.done]
+    return kept + [list(place.orders), dict(place.made)] if isinstance(place, Workshop) else kept
 
 
 def unpack(saved, camera):
@@ -80,8 +87,8 @@ def restore(world, saved):
         if any(spot.kind not in town.nature.seeds or not terrain.cell(*spot.place) for spot in town.spots):
             raise ValueError("Unknown seed")
     places = town.yard.places
-    places += [Place(*place) for place in saved.get("places", ())]
-    if any(place.kind not in TO_BUILD for place in places[1:]):
+    places += [new_place(*place) for place in saved.get("places", ())]
+    if any(place.kind not in TO_BUILD or isinstance(place, Workshop) and {*place.orders, *place.made} - RECIPES.keys() for place in places[1:]):
         raise ValueError("Unknown place")
     if town.count_ruins() or saved.get("water") is not None or places[1:]:
         town.open_ground()
@@ -89,6 +96,7 @@ def restore(world, saved):
     for agent, kept in zip(town.agents, saved["agents"], strict=True):
         for name in AGENT:
             setattr(agent, name, kept[name])
+        agent.barrow = kept.get("barrow", False)
         agent.goal = agent.goal and tuple(agent.goal)
         if agent.state not in STATES or agent.tool and agent.tool not in TOOLS:
             raise ValueError("Unknown work")

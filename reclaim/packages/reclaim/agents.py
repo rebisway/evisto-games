@@ -7,6 +7,7 @@ from .debris import LOOSE
 NAMES = "Maya", "Noé", "Inès"
 WALK = 100 / 60 * MINUTES_PER_TICK      # metres in a tick
 CARRY = 20                              # kg on the back of a walker
+BARROW = 60                             # kg in a wheelbarrow
 # kg collected or taken apart in an hour, or effort of planting.py, and what for
 TOOLS = {"tongs": (18, ("mixed_waste", "scrap_metal")), "rake": (35, ("mixed_waste", "scrap_metal")),
          "hammer": (25, ("scrap_wood", "ruin", "build")), "saw": (35, ("scrap_wood", "ruin", "build")),
@@ -29,9 +30,15 @@ class Agent:
     item: object = None
     stock: object = None        # the place where the load goes
     tool: str | None = None     # its own until it is brought back
+    barrow: bool = False        # pushes a wheelbarrow
     ready: bool = False         # the tool is in the hand, not at the camp any more
     done: float = 0.            # kg of the item already gathered
     load: dict = field(default_factory=dict)
+
+    @property
+    def limit(self):
+        """Most kg this person can bring back."""
+        return BARROW if self.barrow else CARRY
 
     @property
     def carried(self):

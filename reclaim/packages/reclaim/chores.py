@@ -1,8 +1,9 @@
-"""Work which is not on the ground: carrying from a place to another, building, sorting.
+"""Work which is not on the ground: carrying from a place to another, building, sorting, making.
 Each stands for a piece of waste in what the inhabitants do: the same names tell the same things."""
 import math
 
 from .places import LOT
+from .workshop import RECIPES
 
 STINT = 10              # effort of a building done before looking for something else
 
@@ -75,12 +76,36 @@ class Sort(Chore):
         self.site.sort(self.kg)
 
 
+class Craft(Chore):
+    """An order made at the workshop."""
+
+    def __init__(self, site, name):
+        self.site, self.name, self.kg = site, name, RECIPES[name].effort
+        self.x, self.z = site.front
+
+    def begin(self):
+        for kind, kg in RECIPES[self.name].inputs.items():
+            self.site.promise(kind, kg)
+        self.site.busy, self.site.making = True, self.name
+
+    def give_up(self):
+        for kind, kg in RECIPES[self.name].inputs.items():
+            self.site.keep(kind, kg)
+        self.site.busy, self.site.making = False, None
+
+    def finish(self):
+        self.site.busy, self.site.making = False, None
+        self.site.make(self.name)
+
+
 def pack(chore, places):
     """A chore as a list of names and numbers."""
     if isinstance(chore, Haul):
         return ["haul", chore.kind, chore.kg, places.index(chore.source), places.index(chore.target)]
     if isinstance(chore, Build):
         return ["build", places.index(chore.site), chore.x, chore.z, chore.kg]
+    if isinstance(chore, Craft):
+        return ["craft", places.index(chore.site), chore.name]
     return ["sort", places.index(chore.site), chore.kg]
 
 
@@ -89,7 +114,7 @@ def unpack(saved, places):
     if name == "haul":
         kind, kg, source, target = values
         return Haul(kind, kg, places[source], places[target])
-    return {"build": Build, "sort": Sort}[name](places[values[0]], *values[1:])
+    return {"build": Build, "sort": Sort, "craft": Craft}[name](places[values[0]], *values[1:])
 
 
 def facing(chore):

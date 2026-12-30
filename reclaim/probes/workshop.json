@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "workshop",
+  "title": "Atelier et brouette",
+  "presentation": "..",
+  "probe": "workshop.py",
+  "script": "workshop.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {"snapshot": "start", "channel": "reclaim_orders", "op": "eq", "value": 0},
+    {"snapshot": "ordered", "channel": "reclaim_orders", "op": "eq", "value": 2},
+    {"snapshot": "end", "channel": "reclaim_orders", "op": "eq", "value": 0},
+    {"snapshot": "end", "channel": "reclaim_barrows", "op": "eq", "value": 1},
+    {"snapshot": "end", "channel": "reclaim_boards", "op": "eq", "value": 4}
+  ],
+  "artifacts": ["values.txt", "shop.png", "ordered.png", "craft.png", "push.png", "beside.png", "end.png"],
+  "visual_review": true
+}

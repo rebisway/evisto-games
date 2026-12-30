@@ -1,7 +1,7 @@
 """Models of what the player builds in the camp, and of the materials which come from the sorting."""
 import math
 
-from .shapes import Shape
+from .shapes import Shape, wavy
 
 FLOOR = .17             # metres of the floor of a storage area above the ground
 FEET = -.7              # metres down to which the posts go, on a slope
@@ -26,6 +26,10 @@ def stakes_storage():
 
 
 def stakes_sorting():
+    return stakes(3., 2.)
+
+
+def stakes_craft_shop():
     return stakes(3., 2.)
 
 
@@ -101,6 +105,93 @@ def sorting():
         return -1.65 + 3.3 * u, 2.27 + .44 * (1 - v) - sag, 2.25 - 2.95 * v
     shape.sheet(cloth, 24, 12, "canvas", 1.05, inner=.7)
     shape.sheet(lambda u, v: (-1.65 + 3.3 * u, 2.71 - .15 * v - .02 * math.sin(40 * u) * v, 2.25 + .02 * math.sin(30 * u) * v), 36, 2, "canvas", .95)
+    return shape
+
+
+def craft_shop():
+    """Open shed: a wall of planks where the tools hang, an iron roof, a workbench with its vice, trestles and a rack for the boards."""
+    shape = Shape()
+    for x in (-2.8, 0, 2.8):
+        shape.box((x, .55, -1.8), (.13, 2.5, .13), "dark_wood", tone=1.1)
+    for x in (-2.8, 2.8):
+        shape.box((x, .85, 1.3), (.13, 3.1, .13), "dark_wood", tone=1.1)
+        shape.beam((x, 1.83, -2.1), (x, 2.42, 1.7), .10, "dark_wood", 1.05)
+        shape.beam((x, 1.75, .75), (x, 2.33, 1.28), .07, "wood")
+    for n in range(12):         # wall
+        shape.box((.01 * (n % 3 - 1), .16 + .145 * n, -1.72), (5.75, .138, .028), "old_wood", (0, 0, .002 * (n % 3 - 1)), .82 + .05 * (n * 5 % 7))
+    for z in (-1.9, -.2, 1.5):
+        shape.box((0, 1.88 + .155 * (z + 2.1), z), (5.9, .07, .09), "dark_wood")
+    for n in range(5):          # roof
+        x = -3.1 + 1.24 * n
+        shape.sheet(wavy((x, 1.90 + .012 * (n % 2), -2.25), (0, .62, 4.1), (1.30, 0, 0), (0, .99, -.15), 9, .016), 36, 2, "rust" if n == 3 else "tin", (.95, 1.05, 1., .9, 1.02)[n])
+    # workbench
+    for x in (-.85, 1.15):
+        for z in (.72, 1.34):
+            shape.box((x, .1, z), (.10, 1.5, .10), "wood", tone=.9)
+        shape.box((x, .28, 1.03), (.08, .09, .6), "wood", tone=.9)
+    for n in range(3):
+        shape.box((.15, .87, .74 + .29 * n), (2.5, .07, .28), "wood", tone=.96 + .07 * n)
+    shape.box((.15, .32, 1.03), (2.0, .025, .5), "old_wood")
+    shape.box((-.80, .97, 1.36), (.16, .13, .14), "steel", tone=.8)
+    shape.box((-.80, .97, 1.56), (.16, .13, .05), "steel", tone=.9)
+    shape.bar((-.80, .96, 1.4), (-.80, .96, 1.70), .016, "steel", 8)
+    shape.bar((-.90, .96, 1.70), (-.70, .96, 1.70), .009, "steel", 6)
+    shape.box((.45, .925, 1.02), (.9, .03, .16), "wood", (.10, 0, 0), 1.2)       # board being planed
+    shape.box((.62, .98, 1.02), (.24, .07, .065), "dark_wood", (.10, 0, 0), 1.3)
+    shape.turned((1.05, .905, .85), ((.05, 0), (.055, .10), (.05, .10), (.045, .01)), "can", sides=14)
+    for n in range(9):          # shavings
+        a = n * 2.4
+        shape.turned((.4 + .5 * math.sin(a), .02, 1.35 + .35 * math.cos(a)), ((.022, 0), (.026, .02), (.022, .03)), "wood", (a, 1.2, 0), 8, tone=1.25, ends=False)
+    # tools on the wall
+    shape.box((.1, 1.36, -1.69), (2.6, .09, .03), "wood")
+    for n in range(4):
+        x = -.95 + .55 * n
+        if n % 2:
+            shape.box((x, 1.12, -1.66), (.03, .40, .03), "wood")
+            shape.box((x, 1.30, -1.65), (.17, .055, .05), "steel")
+        else:
+            shape.box((x, 1.26, -1.66), (.10, .12, .025), "wood", tone=1.1)
+            shape.box((x, 1.02, -1.66), (.09, .40, .005), "tin", (0, 0, .05), narrow=.6)
+    shape.turned((1.25, 1.12, -1.66), ((.10, 0), (.13, .03), (.10, .05)), "rope", (0, 1.57, 0), 16, ends=False)
+    # trestles, on the left
+    for x in (-2.3, -1.45):
+        for side in (-1, 1):
+            shape.beam((x, .62, .95), (x + .05 * side, 0, .95 + .26 * side), .05, "wood", .92)
+    shape.box((-1.88, .65, .95), (1.3, .06, .09), "wood", tone=1.05)
+    # rack for the boards, on the right
+    for x in (1.75, 2.55):
+        for y in (.10, .75):
+            shape.box((x, y, -1.05), (.07, .06, 1.2), "dark_wood")
+        shape.box((x, .45, -.50), (.07, 1.2, .07), "dark_wood", tone=1.1)
+    return shape
+
+
+def board():
+    """A neat pile of three sawn boards."""
+    shape = Shape()
+    for n in range(3):
+        shape.box((.012 * (n - 1), .018 + .036 * n, .02 * (n % 2)), (.30, .03, 1.5), "wood", (.01 * (n - 1), 0, 0), 1.08 + .06 * n)
+    return shape
+
+
+def wheelbarrow():
+    """Wheel in front (+z), legs and handles behind. The middle is between the legs and the wheel."""
+    shape = Shape()
+    shape.turned((-.04, .19, .55), ((.125, 0), (.18, .005), (.19, .02), (.19, .06), (.18, .075), (.125, .08), (.125, 0)), "sole", (0, 0, -math.pi / 2), 24, tone=1.2, ends=False)
+    shape.turned((-.015, .19, .55), ((.03, 0), (.13, .005), (.13, .025), (.03, .03)), "steel", (0, 0, -math.pi / 2), 18)
+    shape.bar((-.13, .19, .55), (.13, .19, .55), .013, "steel", 8)
+    for side in (-1, 1):
+        shape.beam((side * .11, .20, .62), (side * .27, .60, -.95), .042, "wood", 1.05)
+        shape.bar((side * .262, .588, -.90), (side * .285, .635, -1.10), .022, "wood", 10, 1.2)
+        shape.beam((side * .215, .42, -.28), (side * .24, .0, -.40), .038, "dark_wood", 1.1)
+    shape.bar((-.235, .13, -.36), (.235, .13, -.36), .010, "steel", 6)
+    # box, wider at its top
+    for n in range(4):
+        shape.box((-.195 + .13 * n, .43, .06), (.125, .022, .72), "wood", (0, .13, 0), .95 + .05 * (n % 3))
+    for side in (-1, 1):
+        shape.box((side * .30, .57, .06), (.022, .27, .80), "wood", (0, .13, -side * .22), 1.02)
+    shape.box((0, .56, -.33), (.58, .28, .022), "wood", (0, -.10, 0), .97)
+    shape.box((0, .50, .45), (.58, .30, .022), "wood", (0, .42, 0), 1.06)
     return shape
 
 

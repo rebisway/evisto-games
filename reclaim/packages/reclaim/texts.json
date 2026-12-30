@@ -120,7 +120,7 @@
     "sorting_waste": "sorting",
     "carrying": "going to the stock",
     "tool_back": "taking the tool back",
-    "wanting": "A site waits for materials: collect some, or take ruins apart.",
+    "wanting": "A site or the workshop waits for materials: collect some, or take ruins apart.",
     "steep_place": "Too steep to build here.",
     "waste_there": "Waste lies here: have it collected first.",
     "person_there": "Somebody is standing here.",
@@ -129,7 +129,17 @@
     "scrap_plastic": "Plastic",
     "scrap_rubber": "Rubber",
     "gravel": "Gravel",
-    "inert_residue": "Residue"
+    "inert_residue": "Residue",
+    "craft_shop": "Workshop",
+    "leave_shop": "Leave the workshop",
+    "make": "+ {0} ({1})",
+    "board": "Boards",
+    "wheelbarrow": "Wheelbarrow",
+    "crafting": "making",
+    "ordered": "{0} ×{1}",
+    "no_order": "nothing ordered",
+    "lacking": " · lacking (kg): {0}",
+    "shop": "{0} · {1}{2} · there (kg): {3}"
   },
   "fr": {
     "paused": "Pause",
@@ -252,7 +262,7 @@
     "sorting_waste": "trie",
     "carrying": "va au stock",
     "tool_back": "range l’outil",
-    "wanting": "Un chantier attend des matériaux : collectez-en, ou démontez des ruines.",
+    "wanting": "Un chantier ou l’atelier attend des matériaux : collectez-en, ou démontez des ruines.",
     "steep_place": "Trop pentu pour construire ici.",
     "waste_there": "Des déchets sont là : faites-les collecter d’abord.",
     "person_there": "Quelqu’un se tient ici.",
@@ -261,6 +271,16 @@
     "scrap_plastic": "Plastique",
     "scrap_rubber": "Caoutchouc",
     "gravel": "Granulats",
-    "inert_residue": "Résidu"
+    "inert_residue": "Résidu",
+    "craft_shop": "Atelier",
+    "leave_shop": "Quitter l’atelier",
+    "make": "+ {0} ({1})",
+    "board": "Planches",
+    "wheelbarrow": "Brouette",
+    "crafting": "fabrique",
+    "ordered": "{0} ×{1}",
+    "no_order": "rien de commandé",
+    "lacking": " · manque (kg) : {0}",
+    "shop": "{0} · {1}{2} · sur place (kg) : {3}"
   }
 }

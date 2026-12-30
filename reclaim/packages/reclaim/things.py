@@ -3,7 +3,7 @@ from array import array
 import math
 
 from . import models_camp, models_waste, models_yard
-from .camp import DEPOT, FIRE, HUT, RACK, SEATS, TENTS, WATER
+from .camp import BARROWS, DEPOT, FIRE, HUT, RACK, SEATS, TENTS, WATER
 from .light import corner_light
 from .people import draw_person
 from .place_view import PlaceView
@@ -18,7 +18,7 @@ SIMPLER = ((90., .05), (220., .12))
 REACH = 6.          # metres around the place of a thing which hold all of it and its shadow
 WASTE = {"mixed_waste": (models_waste.sack, models_waste.cartons), "scrap_wood": (models_waste.planks, models_waste.pallet),
          "scrap_metal": (models_waste.sheets, models_waste.iron), "gravel": (models_yard.gravel,), "organic_waste": (models_yard.organic,),
-         "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,)}
+         "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,), "board": (models_yard.board,)}
 # height and width in metres of a piece of each kind in the depot
 PILES = {"mixed_waste": (.34, .62), "scrap_wood": (.17, .55), "scrap_metal": (.12, .55)}
 
@@ -203,11 +203,12 @@ class Things:
         return self.places[key]
 
     def camp(self, ui, town, terrain):
-        state = dict(town.depot.held), terrain.version, self.brush
+        state = dict(town.depot.held), town.barrows_left, terrain.version, self.brush
         if self.held != state:
             self.held = state
             stands = [(models_camp.hut, *HUT), (models_camp.depot, *DEPOT, 0.), (models_camp.fireplace, *FIRE, 0.),
-                      (models_camp.rack, *RACK), (models_camp.water, *WATER), *((models_camp.tent, *tent) for tent in TENTS)]
+                      (models_camp.rack, *RACK), (models_camp.water, *WATER), *((models_camp.tent, *tent) for tent in TENTS),
+                      *((models_yard.wheelbarrow, *place) for place in BARROWS[:town.barrows_left])]
             groups = {}
             for make, x, z, turn in stands:
                 groups.setdefault(make, array("f")).extend((x, terrain.height(x, z), z, 1., *yaw(turn)))

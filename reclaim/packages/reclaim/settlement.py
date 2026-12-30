@@ -11,10 +11,10 @@ from .clock import MINUTES_PER_TICK
 from .debris import Item, scatter_debris
 from .nature import Nature
 from .navigation import Paths
-from .places import Place
 from .planting import Spot
 from .ruins import RUINS
 from .salvage import pieces
+from .workshop import new_place
 from .yard import Yard
 
 NEARBY = 40.                            # metres to the next piece of a same trip
@@ -112,7 +112,7 @@ class Settlement:
 
     def build(self, kind, x, z, turn):
         """Open a site. Why it cannot be, or None."""
-        place = Place(kind, x, z, turn)
+        place = new_place(kind, x, z, turn)
         refusal = self.refuses(place)
         if refusal:
             return refusal
@@ -259,6 +259,8 @@ class Settlement:
             self.go(agent, "deliver", haul.target.front)
         elif agent.state == "fetch":
             agent.ready = True
+            if isinstance(agent.item, Item) and agent.item.loose and self.barrows_left:
+                agent.barrow = True
             self.go(agent, "walk", (agent.item.x, agent.item.z))
         elif agent.state == "walk":
             agent.state, agent.done = "work", 0.
@@ -268,7 +270,7 @@ class Settlement:
                 agent.stock.receive(agent.load)
             if agent.stock in (None, self.depot) and agent.tool:
                 self.tools[agent.tool] = None
-                agent.tool, agent.ready = None, False
+                agent.tool, agent.ready, agent.barrow = None, False, False
             agent.load, agent.stock = {}, None
             self.choose(agent)
         else:
@@ -369,7 +371,7 @@ class Settlement:
                 continue
             if item.loose:
                 if item.kind not in rooms:
-                    rooms[item.kind] = min(CARRY - agent.carried, self.room(item.kind, agent.stock))
+                    rooms[item.kind] = min(agent.limit - agent.carried, self.room(item.kind, agent.stock))
                 if item.kg > rooms[item.kind]:
                     continue
             tool = next((t for t in tools if item.task in TOOLS[t][1]), None)
@@ -423,6 +425,11 @@ class Settlement:
     @property
     def depot(self):
         return self.yard.depot
+
+    @property
+    def barrows_left(self):
+        """Wheelbarrows nobody uses."""
+        return self.yard.barrows - sum(agent.barrow for agent in self.agents)
 
     @property
     def plants(self):

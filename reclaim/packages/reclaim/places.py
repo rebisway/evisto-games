@@ -23,7 +23,8 @@ class Plan:
 
 PLANS = {"depot": Plan({}, 0, 250, (), 0, (3.2, 1.7)),
          "storage": Plan({"scrap_wood": 15, "gravel": 12}, 50, 2000, tuple((x, z, 1.3) for x in (-1, 1) for z in (-1, 1)), 3.6, (2.1, 2.1)),
-         "sorting": Plan({"scrap_wood": 40, "scrap_metal": 20}, 200, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.))}
+         "sorting": Plan({"scrap_wood": 40, "scrap_metal": 20}, 200, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.)),
+         "craft_shop": Plan({"scrap_wood": 60, "scrap_metal": 20}, 300, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.))}
 TO_BUILD = tuple(kind for kind, plan in PLANS.items() if plan.cost)
 
 
@@ -33,7 +34,7 @@ class Place(Stock):
         self.plan = PLANS[kind]
         super().__init__(self.plan.capacity, held)
         self.under_way = 0      # effort of those who are building it
-        self.busy = False       # somebody is sorting here
+        self.busy = False       # somebody is sorting or making something here
 
     def at(self, x, z):
         """Point of the map for a point given from the middle."""
@@ -61,6 +62,10 @@ class Place(Stock):
     def missing(self):
         """kg of each kind the site has not received yet."""
         return {} if self.built else {kind: kg - self.held.get(kind, 0) for kind, kg in self.plan.cost.items() if kg > self.held.get(kind, 0)}
+
+    def available(self, kind):
+        """kg which can be taken to another place."""
+        return self.free(kind) if self.built else 0
 
     def room_for(self, kind):
         if not self.built:

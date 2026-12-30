@@ -1,12 +1,13 @@
 """What the header and the footer tell about the depot, the inhabitants and the waste."""
 import math
 
-from .agents import CARRY, TOOLS
-from .chores import Build, Haul, Sort
+from .agents import TOOLS
+from .chores import Build, Craft, Haul, Sort
 from .places import TO_BUILD
 from .planting import Spot
 from .ruins import RUINS
 from .salvage import KEPT
+from .workshop import RECIPES, Workshop
 
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
@@ -16,6 +17,8 @@ def doing(tr, town, agent):
         return tr("sleep")
     if agent.state == "work" and isinstance(agent.item, Spot):
         return tr("planting")
+    if agent.state == "work" and isinstance(agent.item, Craft):
+        return tr("crafting")
     if agent.state == "work" and isinstance(agent.item, (Build, Sort)):
         return tr("building" if isinstance(agent.item, Build) else "sorting_waste")
     if agent.state == "fetch" and isinstance(agent.item, Haul):
@@ -30,6 +33,9 @@ def doing(tr, town, agent):
 def draw_town(game, ui, tr):
     """Collecting, the depot, and a button for each inhabitant."""
     town = game.world.settlement
+    if chosen_shop(game):       # it takes the whole width
+        draw_shop(game, ui, tr, town.yard)
+        return
     if ui.button(tr("collecting" if game.collecting else "collect")) or ui.key("c"):
         game.collecting, game.planting, game.placing = not game.collecting, None, None
         game.selected = game.chosen = None
@@ -46,6 +52,9 @@ def draw_town(game, ui, tr):
         if ui.button(tr("give_up")) or ui.key("x"):
             town.give_up(town.yard.places[game.chosen[1]])
             game.chosen = None
+    if town.yard.workshops:
+        ui.same_line()
+        draw_shop(game, ui, tr, town.yard)
     ui.same_line()
     ui.text(tr("depot", town.yard.total, town.yard.capacity, town.left))
     for agent in town.agents:
@@ -58,6 +67,34 @@ def draw_town(game, ui, tr):
                 game.visit.fly_to(town.terrain, agent.x, agent.z)
             elif game.visit.view:
                 game.visit.follow(town, agent.id)
+
+
+def chosen_shop(game):
+    """The workshop which is chosen, or None."""
+    kind, number = game.chosen or (None, 0)
+    place = game.world.settlement.yard.places[number] if kind == "place" else None
+    return place if place in game.world.settlement.yard.workshops else None
+
+
+def draw_shop(game, ui, tr, yard):
+    """The way to the workshop, then what can be made there with what it takes, in orange when the camp has not enough of it."""
+    shop = chosen_shop(game)
+    if ui.button(tr("leave_shop" if shop else "craft_shop") + " (H)") or ui.key("h"):
+        following = None if shop else ("place", yard.places.index(yard.workshops[0]))
+        game.clear()
+        game.chosen = following
+    if not shop:
+        return
+    for name, recipe in RECIPES.items():
+        ui.same_line()
+        if ui.button(tr("make", tr(name), shop.orders.count(name))):
+            yard.order(shop, name)
+        if shop.orders.count(name):
+            ui.same_line()
+            if ui.button("−##" + name):
+                shop.cancel(name)
+        ui.same_line()
+        ui.text(amounts(tr, recipe.inputs), color="#9BC48A" if yard.enough(name) else "#E8A33D")
 
 
 def amounts(tr, kilograms):
@@ -123,7 +160,7 @@ def describe(tr, town, chosen):
     if kind == "agent":
         agent = town.agents[number]
         tool = tr("with_tool", tr(agent.tool)) if agent.ready else ""
-        return tr("agent", agent.name, doing(tr, town, agent), tool, agent.carried, CARRY)
+        return tr("agent", agent.name, doing(tr, town, agent), tool, agent.carried, agent.limit)
     if kind == "ruin":
         name = tr(RUINS[number].kind)
         if not town.whole[number]:
@@ -136,6 +173,10 @@ def describe(tr, town, chosen):
 
 
 def describe_place(tr, place):
+    if place.built and isinstance(place, Workshop):
+        orders = ", ".join(tr("ordered", tr(name), place.orders.count(name)) for name in dict.fromkeys(place.orders)) or tr("no_order")
+        lacking = tr("lacking", amounts(tr, {kind: place.lacking(kind) for kind in place.wanted})) if place.wanted else ""
+        return tr("shop", tr(place.kind), orders, lacking, amounts(tr, place.held) or tr("nothing"))
     if place.built:
         return tr("holds", tr(place.kind if place.kind != "depot" else "first_depot"), place.total, place.capacity, amounts(tr, place.held) or tr("nothing"))
     if place.missing:

@@ -3,7 +3,7 @@ from array import array
 import math
 
 from . import models_waste, models_yard
-from .places import PLANS
+from .places import PLANS, SORTED
 from .shapes import THING
 from .turns import yaw
 
@@ -13,7 +13,9 @@ TINT = .55              # of what is pointed at, see things.py
 # model, height of a layer, distance between two pieces of a layer
 PILES = {"mixed_waste": (models_waste.sack, .34, .5), "scrap_wood": (models_waste.planks, .17, .3), "scrap_metal": (models_waste.sheets, .12, .3),
          "gravel": (models_yard.gravel, .22, .46), "organic_waste": (models_yard.organic, .22, .46), "scrap_glass": (models_yard.glass_crate, .28, .5),
-         "scrap_plastic": (models_yard.plastic, .36, .5), "scrap_rubber": (models_yard.tyres, .5, .5), "inert_residue": (models_yard.residue, .26, .46)}
+         "scrap_plastic": (models_yard.plastic, .36, .5), "scrap_rubber": (models_yard.tyres, .5, .5), "inert_residue": (models_yard.residue, .26, .46),
+         "board": (models_yard.board, .11, .34)}
+LONG = "scrap_wood", "scrap_metal", "board"     # laid side by side, by two
 BAY = 12                # pieces of one kind in a bay of a storage area
 MAKERS = {kind: getattr(models_yard, kind) for kind in PLANS if hasattr(models_yard, kind)}
 STAKES = {kind: getattr(models_yard, "stakes_" + kind) for kind in MAKERS}
@@ -32,8 +34,8 @@ def storage_pieces(held):
         while left:
             column, row, above = bay % 3, bay // 3 % 3, bay // 9
             for n in range(min(left, BAY)):
-                layer, side = divmod(n, 2) if kind in ("scrap_wood", "scrap_metal") else divmod(n, 4)
-                x, z = (0, side - .5) if kind in ("scrap_wood", "scrap_metal") else (side % 2 - .5, side // 2 - .5)
+                layer, side = divmod(n, 2) if kind in LONG else divmod(n, 4)
+                x, z = (0, side - .5) if kind in LONG else (side % 2 - .5, side // 2 - .5)
                 yield (kind, -1.28 + 1.28 * column + x * wide, models_yard.FLOOR + high * layer + 1.1 * above, -1.25 + 1.2 * row + z * wide, .35 * (n * 7 % 5 - 2) if wide > .4 else math.pi / 2 + .05 * (n * 7 % 5 - 2), .78)
             left -= min(left, BAY)
             bay += 1
@@ -44,10 +46,20 @@ def sorting_pieces(held):
     for n in range(math.ceil(held.get("mixed_waste", 0) / 10)):
         layer, column = divmod(n, 7)
         yield "mixed_waste", -2.6 + .56 * column + .2 * (layer % 2), .30 * layer, -.55 + .18 * (column % 2), n * 1.7, .85
-    kinds = [kind for kind in PILES if kind != "mixed_waste"]
+    kinds = [kind for kind in PILES if kind in SORTED]
     for kind, (x, z) in zip(kinds, models_yard.BINS):
         for n in range(min(4, math.ceil(held.get(kind, 0) / 10))):
             yield kind, x, .08 + .6 * PILES[kind][1] * n, z, n * 1.3, .8 if kind in ("gravel", "organic_waste", "scrap_rubber", "inert_residue") else .55
+
+
+def shop_pieces(held):
+    """The same in a workshop: the boards on their rack, the rest along the wall."""
+    for n in range(min(8, math.ceil(held.get("board", 0) / 8))):
+        yield "board", 2.15 + .16 * (n % 2 * 2 - 1), .14 + .65 * (n // 6) + .11 * (n % 6 // 2), -1.05, 0., .74
+    for column, kind in enumerate(kind for kind in held if kind != "board"):
+        _, high, _ = PILES[kind]
+        for n in range(min(8, math.ceil(held[kind] / 10))):
+            yield kind, -2.2 + 1.15 * column, high * .8 * n, -1.0, math.pi / 2 + .06 * (n % 3) if kind in LONG else n * 1.3, .72
 
 
 def site_pieces(held):
@@ -83,7 +95,7 @@ class PlaceView:
         for name, make, share in looks(place):
             self.kept.append((element(name, make, share, place, floor), what))
         groups = {}
-        pieces = {"storage": storage_pieces, "sorting": sorting_pieces}[place.kind] if place.built else site_pieces
+        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces}[place.kind] if place.built else site_pieces
         for kind, x, y, z, turn, scale in pieces(place.held):
             groups.setdefault(PILES[kind][0], array("f")).extend((*spot(place, x, floor + y, z), scale, *yaw(place.turn + turn)))
         for make, spots in groups.items():
