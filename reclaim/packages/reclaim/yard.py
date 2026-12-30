@@ -2,8 +2,9 @@
 import math
 
 from .agents import CARRY
+from .basins import REACH
 from .camp import HOME, SEATS, BEDS
-from .chores import LOT, STINT, Build, Craft, Haul, Sort
+from .chores import LOT, STINT, Build, Craft, Dig, Haul, Sort
 from .places import Place, first_depot
 from .pond import in_hollow
 from .workshop import LONGEST, RECIPES, Workshop
@@ -11,6 +12,7 @@ from .workshop import LONGEST, RECIPES, Workshop
 STEEP = .22             # steepest ground to build on
 EDGE = 8.               # metres kept from the border of the map
 CROWDED = 100           # kg of room under which a sorting area or a workshop is emptied before anything else
+DIGGING = 3.2           # metres from the middle of a basin to somebody who digs it
 PASSAGE = 1.6           # metres kept free around a place where people stand
 
 
@@ -39,8 +41,11 @@ class Yard:
 
     @property
     def barrows(self):
-        """How many wheelbarrows were made."""
-        return sum(shop.made["wheelbarrow"] for shop in self.workshops)
+        return self.count("wheelbarrow")
+
+    def count(self, tool):
+        """How many of a tool were made."""
+        return sum(shop.made[tool] for shop in self.workshops)
 
     @property
     def solid(self):
@@ -53,6 +58,8 @@ class Yard:
         terrain = self.terrain
         if any(not EDGE < v < terrain.size_m - EDGE for point in (*place.corners, place.front) for v in point):
             return "outside"
+        if any(math.dist(point, (basin.x, basin.z)) < REACH for basin in terrain.basins for point in (*place.corners, place.front)):
+            return "taken"
         if any(terrain.slope(terrain.cell(*point)) > STEEP for point in place.corners):
             return "steep_place"
         if in_hollow(terrain, place.x, place.z):
@@ -135,6 +142,11 @@ class Yard:
                 if not site.missing and site.done + site.under_way < site.plan.effort:
                     if point := self.beside(site, (site.done + site.under_way) // STINT):
                         return Build(site, *point, min(STINT, site.plan.effort - site.done - site.under_way))
+        if any("dig" in tasks for tasks in tools.values()):
+            for basin in self.terrain.basins:
+                if basin.done + basin.under_way < basin.effort:
+                    if point := self.beside(basin, (basin.done + basin.under_way) // STINT, DIGGING):
+                        return Dig(basin, *point, min(STINT, basin.effort - basin.done - basin.under_way))
         for shop in self.workshops:
             if shop.ready:
                 return Craft(shop, shop.ready)
@@ -173,12 +185,12 @@ class Yard:
                     return haul
         return None
 
-    def beside(self, site, number):
+    def beside(self, site, number, nearest=2.4):
         """The point of the next stint: each is done a little further around the site."""
         for turn in range(8):
             angle = (number * 3 + turn) * math.tau / 8
             for k in range(9):
-                away = 2.4 + .3 * k
+                away = nearest + .3 * k
                 point = site.at(away * math.sin(angle), away * math.cos(angle))
                 if self.paths.far(point) < math.inf:
                     return point

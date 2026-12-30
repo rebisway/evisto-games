@@ -5,6 +5,7 @@ from random import Random
 import time
 
 from . import models_nature as models
+from .basin_view import BasinView, surface
 from .copies import Copies
 from .nature import TILE
 from .plants import KINDS, shadow
@@ -33,12 +34,14 @@ class NatureView:
         self.making = None          # name and generator of the one being made
         self.time = 0.
         self.water = None
+        self.basins = BasinView()
         self.copies = Copies()
         self.forget()
 
     def forget(self):
         """Another game begins: only the models are still good."""
         self.nature = self.known = self.cast = None
+        self.basins.forget()
         self.tiles = {}             # clumps of each square: (number of its last change, {(cover, light): transforms})
         self.grounds = {}           # altitude of the middle of each square
         self.woods, self.grown = {}, None       # plants by square, and the version of the nature they are of
@@ -66,6 +69,9 @@ class NatureView:
         self.wanted = []
         found = self.trees(ui, camera, sees, level) + self.covers(ui, terrain, eye, sees, level)
         found += self.pond(ui, terrain, camera, sees, level)
+        found += self.basins.draws(ui, terrain, eye, sees, self.time)
+        if town.rain:
+            found.append(self.basins.shower(ui, eye, self.time))
         self.work(ui, terrain)
         return [(draw, None) for draw in found]
 
@@ -148,7 +154,7 @@ class NatureView:
             self.bed, self.flood = corners(terrain), None
         if self.flood != (terrain.water, terrain.canopy):
             self.flood = terrain.water, terrain.canopy
-            made = surface(terrain, self.bed)
+            made = surface(self.bed, terrain.water, (lambda *_: 1.) if terrain.cast else terrain.canopy.light)
             if self.water is None:
                 self.water = ui.mesh_upload(*made)
             else:
@@ -204,9 +210,9 @@ def clumps(terrain, canopy, i, j):
         size *= .45 + .55 * min(1., 1.4 * alive) if wet <= 0 else 1.
         if wet > 0:
             if wet < .55 and patches(x + 40, z) > .1 and pick < .75:
-                cover, y = "reeds", terrain.water
+                cover, y = "reeds", y + wet
             elif .5 < wet < 1.5 and patches(x, z + 70) > .35 and pick < .30:
-                cover, y = "lilies", terrain.water
+                cover, y = "lilies", y + wet
             else:
                 continue
         else:
@@ -238,16 +244,3 @@ def corners(terrain):
     wide, high = int(5 * WIDE / FINE_WATER), int(3.6 * WIDE / FINE_WATER)
     places = [(POND[0] + (i - wide / 2) * FINE_WATER, POND[1] + (j - high / 2) * FINE_WATER) for j in range(high + 1) for i in range(wide + 1)]
     return wide + 1, [(x, z, terrain.height(x, z)) for x, z in places]
-
-
-def surface(terrain, bed):
-    """The water: the grid of the pond, with the depth and the light of each corner."""
-    row, places = bed
-    vertices, indices, level, light = array("f"), array("I"), terrain.water, (lambda *_: 1.) if terrain.cast else terrain.canopy.light
-    wet = [level - ground > -.02 for *_, ground in places]
-    for x, z, ground in places:
-        vertices.extend((x, level, z, 0, 1, 0, level - ground, light(x, level, z)))
-    for a in range(len(places) - row):
-        if (a + 1) % row and any(wet[n] for n in (a, a + 1, a + row, a + row + 1)):
-            indices.extend((a, a + row, a + 1, a + 1, a + row, a + row + 1))
-    return vertices, indices

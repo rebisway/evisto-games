@@ -19,7 +19,8 @@ class Recipe:
 
 
 RECIPES = {"board": Recipe({"scrap_wood": 20}, {"board": 16, "organic_waste": 4}, 60),
-           "wheelbarrow": Recipe({"board": 12, "scrap_metal": 8, "scrap_rubber": 2}, {}, 120)}
+           "wheelbarrow": Recipe({"board": 12, "scrap_metal": 8, "scrap_rubber": 2}, {}, 120),
+           "bucket": Recipe({"scrap_metal": 3}, {}, 40)}
 
 
 class Workshop(Place):

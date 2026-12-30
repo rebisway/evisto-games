@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import math
 
 from . import models_people, models_waste, models_yard
-from .chores import Craft, Sort
+from .chores import Craft, Sort, Water
 from .shapes import THING, pointer
 from .turns import moved, pitch, product, yaw
 
@@ -69,6 +69,7 @@ def at_table(time):
     return Pose((-.05, .06), (.06, .04), (-.62 + .16 * beat, -.62 - .16 * beat), (-.75 + .12 * beat, -.75 - .12 * beat), .16, .22, .006)
 
 
+POURING = Pose((-.22, .16), (.20, .10), (-.35, -1.05), (-.50, -.45), .22, .16, .02)
 SITTING = Pose((-1.45, -1.42), (1.33, 1.24), (-.45, -.50), (-.95, -.85), .20, .06, HIP - .54)
 LYING = Pose((-.04, -.02), (.06, .03), (.10, .10), (-.35, -.30), 0., 0., HIP - .23)
 STANDING = Pose((-.03, .03), (.04, .04), low=.004)
@@ -80,6 +81,8 @@ def pose_of(town, agent, part, time):
     if agent.route and agent.along != agent.before:
         steps = walking(agent.before + (agent.along - agent.before) * part, bool(agent.load))
         return pushing(steps) if agent.barrow else steps
+    if agent.state == "work" and isinstance(agent.item, Water):
+        return POURING
     if agent.state == "work":
         return at_table(time) if isinstance(agent.item, (Sort, Craft)) else working(time)
     if agent.state == "rest":
@@ -168,6 +171,9 @@ def draw_person(things, ui, town, agent, at, heading, part, away, chosen, inside
         limb(f"forearm{n}", models_people.forearm, (jacket, skin), elbow, bent)
         if side > 0 and agent.ready and not (agent.barrow and agent.route):
             limb(agent.tool, getattr(models_people, agent.tool), (), after(elbow, bent, HAND), pitch(.55 if agent.state == "work" else .20))
+        if side > 0 and isinstance(agent.item, Water):
+            full, pouring = agent.item.full, agent.state == "work"
+            limb(f"bucket{full}", models_people.bucket, (full,), after(elbow, bent, HAND), pitch(-1.5 if pouring else 0.))
     if agent.barrow:
         found += draw_barrow(things, ui, town.terrain, agent, at, heading, light, what)
     elif agent.load:

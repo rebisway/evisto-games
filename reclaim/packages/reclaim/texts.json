@@ -139,7 +139,21 @@
     "ordered": "{0} ×{1}",
     "no_order": "nothing ordered",
     "lacking": " · lacking (kg): {0}",
-    "shop": "{0} · {1}{2} · there (kg): {3}"
+    "shop": "{0} · {1}{2} · there (kg): {3}",
+    "basin": "Hollow",
+    "bucket": "Bucket",
+    "dig_help": "Click where to dig a hollow: the rain will fill it. With Ctrl: take the order back. Right-click: finish.",
+    "to_dig": "{0} · Barrels of the camp: {1:.0f} l",
+    "steep_basin": "Too steep: the hollow would not hold water.",
+    "in_basin": "In a hollow dug to hold water.",
+    "digging": "digging",
+    "watering": "watering",
+    "to_water": "going for water",
+    "basin_holds": " · hollow, {0:.1f} m³ of water out of {1:.0f}",
+    "basin_rises": " · hollow, dug at {0:.0f} %",
+    "watered": ", watered",
+    "thirsty": ", thirsty",
+    "raining": " · rain"
   },
   "fr": {
     "paused": "Pause",
@@ -281,6 +295,20 @@
     "ordered": "{0} ×{1}",
     "no_order": "rien de commandé",
     "lacking": " · manque (kg) : {0}",
-    "shop": "{0} · {1}{2} · sur place (kg) : {3}"
+    "shop": "{0} · {1}{2} · sur place (kg) : {3}",
+    "basin": "Cuvette",
+    "bucket": "Seau",
+    "dig_help": "Cliquez là où creuser une cuvette : la pluie la remplira. Avec Ctrl : reprendre l’ordre. Clic droit : finir.",
+    "to_dig": "{0} · Tonneaux du camp : {1:.0f} l",
+    "steep_basin": "Trop pentu : la cuvette ne retiendrait pas l’eau.",
+    "in_basin": "Dans une cuvette creusée pour l’eau.",
+    "digging": "creuse",
+    "watering": "arrose",
+    "to_water": "va chercher de l’eau",
+    "basin_holds": " · cuvette, {0:.1f} m³ d’eau sur {1:.0f}",
+    "basin_rises": " · cuvette creusée à {0:.0f} %",
+    "watered": ", arrosé",
+    "thirsty": ", a soif",
+    "raining": " · pluie"
   }
 }

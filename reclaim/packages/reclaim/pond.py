@@ -38,15 +38,17 @@ def in_hollow(terrain, x, z):
 
 def depth(terrain, x, z):
     """Metres of water at a point, below 0 when it is dry."""
-    return terrain.water - terrain.height(x, z) if near_pond(x, z) else -math.inf
+    pond = terrain.water - terrain.height(x, z) if near_pond(x, z) else -math.inf
+    return max(pond, *(basin.depth(x, z) for basin in terrain.basins)) if terrain.basins else pond
 
 
 def moisture(terrain, x, z):
     """Water within the reach of the roots, from 0, far from any, to 1 on the shore."""
+    around = max((basin.moisture(x, z) for basin in terrain.basins), default=0.)
     if terrain.water == -math.inf:
-        return 0.
+        return around
     away = math.hypot((x - POND[0]) / LONG, z - POND[1]) - WIDE
-    return 1 - smooth(0, MOIST, away)
+    return max(around, 1 - smooth(0, MOIST, away))
 
 
 def level_for(life):
@@ -58,6 +60,10 @@ def level_for(life):
 
 def flooded_cells(terrain):
     size, found = terrain.cell_m, set()
+    for basin in terrain.basins:
+        if basin.level > -math.inf:
+            found.update((i, j) for i in range(basin.i - 3, basin.i + 3) for j in range(basin.j - 3, basin.j + 3)
+                         if basin.depth((i + .5) * size, (j + .5) * size) > FLOODED)
     if terrain.water == -math.inf:
         return found
     for j in range(int((POND[1] - 2 * WIDE) / size), int((POND[1] + 2 * WIDE) / size)):

@@ -11,7 +11,7 @@ BARROW = 60                             # kg in a wheelbarrow
 # kg collected or taken apart in an hour, or effort of planting.py, and what for
 TOOLS = {"tongs": (18, ("mixed_waste", "scrap_metal")), "rake": (35, ("mixed_waste", "scrap_metal")),
          "hammer": (25, ("scrap_wood", "ruin", "build")), "saw": (35, ("scrap_wood", "ruin", "build")),
-         "spade": (20, ("plant", *LOOSE))}
+         "spade": (20, ("plant", "dig", *LOOSE))}
 HANDS = 80                              # kg sorted in an hour, without a tool
 
 

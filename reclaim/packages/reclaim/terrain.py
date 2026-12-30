@@ -46,6 +46,7 @@ class Terrain:
         self.canopy = None      # what shades the ground, see plants.py
         self.cast = False       # the picture has true shadows: that of the canopy is not worked out in the meshes
         self.water = -math.inf  # altitude of the pond, see pond.py
+        self.basins = []        # hollows dug by the inhabitants, see basins.py
         self.version = 0        # grows with every change of the heights
 
     def chunks(self):

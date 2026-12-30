@@ -25,6 +25,7 @@ class Walker:
     tool: object = None
     ready: bool = False
     barrow: bool = False
+    item: object = None
     load: dict = field(default_factory=dict)
 
     def settle(self, paths):

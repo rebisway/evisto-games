@@ -2,6 +2,8 @@
 import math
 import time
 
+from . import basins
+from .basins import RADIUS
 from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
 from .flight import DoubleClick
@@ -15,7 +17,7 @@ from .render import Renderer
 from .saving import Saving
 from .texts import translator
 from .things import Things
-from .town_panel import amounts, describe, draw_town, growing
+from .town_panel import BASIN, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .workshop import new_place
 
@@ -30,7 +32,7 @@ ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain")
 
 
 def terrain_water(world):
@@ -81,7 +83,7 @@ class Game:
         camera = self.seen_by
         self.quality.watch(dt)
         hovered = self.hovered
-        brush = (BRUSH if self.collecting else HOLE if self.planting else 0) if self.aim else 0
+        brush = (BRUSH if self.collecting else HOLE if self.planting else RADIUS if self.placing == BASIN else 0) if self.aim else 0
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
         self.things.planned = self.plan()
@@ -100,6 +102,9 @@ class Game:
     def plan(self):
         """The place in the hand where the pointer is, and whether it can stand there."""
         if not self.placing or not self.aim:
+            return None
+        if self.placing == BASIN:
+            self.refused = basins.refusal(self.world.settlement, *self.aim)
             return None
         place = new_place(self.placing, *self.aim, self.turn)
         self.refused = self.world.settlement.refuses(place)
@@ -124,7 +129,7 @@ class Game:
 
     def when(self, tr):
         day, minute = divmod(self.world.clock.minutes, 1440)
-        return tr("when", day + 1, *divmod(minute, 60))
+        return tr("when", day + 1, *divmod(minute, 60)) + (tr("raining") if self.world.settlement.rain else "")
 
     def restart(self):
         """A new game. The former one stays among the saved versions."""
@@ -207,6 +212,13 @@ class Game:
                     self.refused = town.leave_bare(*self.aim, HOLE)
                 else:
                     self.refused = town.sow(self.planting, *self.aim)
+        elif self.placing == BASIN:
+            if left and self.aim and not self.left_down:
+                town = self.world.settlement
+                if ui.key_down("ctrl"):
+                    town.stop_digging(*self.aim)
+                else:
+                    town.dig(*self.aim)
         elif self.placing:
             if left and self.aim and not self.left_down:
                 town = self.world.settlement
@@ -240,6 +252,8 @@ class Game:
             ui.text(tr("brush"))
         elif self.planting:
             ui.text(tr(self.refused or "plant_help"), color="#E8A33D" if self.refused else None)
+        elif self.placing == BASIN:
+            ui.text(tr("to_dig", tr(self.refused or "dig_help"), 1000 * town.watering.barrels.volume), color="#E8A33D" if self.refused else None)
         elif self.placing:
             ui.text(tr("to_build", tr(self.placing), amounts(tr, PLANS[self.placing].cost), tr(self.refused or "place_help")),
                     color="#E8A33D" if self.refused else None)
@@ -274,6 +288,7 @@ class Game:
                   VIEWS.index(self.visit.view), -1 if self.visit.followed is None else self.visit.followed,
                   sum(town.nature.seeds.values()), len(town.spots), town.nature.trees, 100 * town.nature.living, max(0., terrain_water(self.world)),
                   len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
-                  sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places))
+                  sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places),
+                  len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain))
         for name, value in zip(CHANNELS, values):
             ui.shared["reclaim_" + name] = value

@@ -3,6 +3,7 @@ from array import array
 import math
 
 from . import models_camp, models_waste, models_yard
+from .basins import RADIUS
 from .camp import BARROWS, DEPOT, FIRE, HUT, RACK, SEATS, TENTS, WATER
 from .light import corner_light
 from .people import draw_person
@@ -110,6 +111,10 @@ class Things:
             at = spot.x, terrain.height(spot.x, spot.z), spot.z
             if sees(*at, 2):
                 found.append((self.mark(ui, at, .45), None))
+        for basin in terrain.basins:
+            if not basin.stage and sees(basin.x, terrain.height(basin.x, basin.z), basin.z, 5):
+                height = max(terrain.height(*basin.at(a, b)) for a, b in ((0, 4), (4, 0), (0, -4), (-4, 0)))
+                found.append(({**self.mark(ui, (basin.x, height, basin.z), RADIUS), "mesh": self.mesh(ui, "wide_ring", ring, .97)}, None))
         if chosen and chosen[0] == "place":
             place = town.yard.places[chosen[1]]
             found.append((self.mark(ui, (place.x, max(terrain.height(*point) for point in place.corners), place.z), 1.3 * max(place.plan.half)), None))

@@ -2,13 +2,16 @@
 import math
 
 from .agents import TOOLS
-from .chores import Build, Craft, Haul, Sort
+from .basins import RADIUS
+from .chores import Build, Craft, Dig, Haul, Sort, Water
 from .places import TO_BUILD
 from .planting import Spot
 from .ruins import RUINS
 from .salvage import KEPT
+from .watering import THIRSTY
 from .workshop import RECIPES, Workshop
 
+BASIN = "basin"             # what is in the hand when a hollow is to be dug
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
@@ -19,6 +22,10 @@ def doing(tr, town, agent):
         return tr("planting")
     if agent.state == "work" and isinstance(agent.item, Craft):
         return tr("crafting")
+    if isinstance(agent.item, Water):
+        return tr("watering" if agent.item.full else "to_water")
+    if agent.state == "work" and isinstance(agent.item, Dig):
+        return tr("digging")
     if agent.state == "work" and isinstance(agent.item, (Build, Sort)):
         return tr("building" if isinstance(agent.item, Build) else "sorting_waste")
     if agent.state == "fetch" and isinstance(agent.item, Haul):
@@ -109,10 +116,12 @@ def draw_build(game, ui, tr):
         game.clear()
         game.placing = kind
     if game.placing:
-        for kind in TO_BUILD:
+        for kind in (*TO_BUILD, BASIN):
             ui.same_line()
             if ui.button(("» " if kind == game.placing else "") + tr(kind)):
                 game.placing = kind
+        if game.placing == BASIN:
+            return
         ui.same_line()
         if ui.button(tr("turn_place")) or ui.key("x"):
             game.turn = (game.turn + EIGHTH) % math.tau
@@ -146,12 +155,16 @@ def draw_order(ui, tr, town, ruin):
 
 
 def growing(tr, town, x, z):
-    """What grows at a place, in a few words, or nothing."""
+    """The water or the plant of a place, in a few words, or nothing."""
+    for basin in town.terrain.basins:
+        if math.dist((basin.x, basin.z), (x, z)) < RADIUS:
+            return tr("basin_holds", basin.volume, basin.most) if basin.dug else tr("basin_rises", 100 * basin.done / basin.effort)
     near = min((plant for plant in town.plants if plant.kind != "rock"), key=lambda plant: math.dist((plant.x, plant.z), (x, z)), default=None)
     if near is None or math.dist((near.x, near.z), (x, z)) > 2.5:
         return ""
     stage = "ripe" if near.ripe else "young" if near.grown > .3 else "seedling"
-    return tr("growing", tr(near.kind), tr(stage), 100 * near.grown)
+    water = "" if near.wet < 0 or near.ripe else tr("thirsty" if town.watering.thirsty(near) else "watered")
+    return tr("growing", tr(near.kind), tr(stage), 100 * near.grown) + water
 
 
 def describe(tr, town, chosen):

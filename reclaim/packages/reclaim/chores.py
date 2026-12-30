@@ -1,8 +1,9 @@
-"""Work which is not on the ground: carrying from a place to another, building, sorting, making.
+"""Work which is not on the ground: carrying from a place to another, building, digging, sorting, making, watering.
 Each stands for a piece of waste in what the inhabitants do: the same names tell the same things."""
 import math
 
 from .places import LOT
+from .watering import BUCKET
 from .workshop import RECIPES
 
 STINT = 10              # effort of a building done before looking for something else
@@ -56,6 +57,37 @@ class Build(Chore):
         self.site.build(self.kg)
 
 
+class Dig(Build):
+    """The same on a basin."""
+    tool_for = "dig"
+
+
+class Water(Chore):
+    """A bucket to fill at a place, then to pour at another."""
+    kg = 8              # of what hands sort in the same time
+
+    def __init__(self, watering, source, shore, place, full=False):
+        self.watering, self.source, self.shore, self.full = watering, source, tuple(shore), full
+        self.x, self.z = place
+
+    def begin(self):
+        self.watering.targets.append(self.place)
+
+    def fill(self):
+        self.source.pour(-BUCKET)
+        self.full = True
+
+    def give_up(self):
+        """The water goes back where it comes from."""
+        if self.full:
+            self.source.pour(BUCKET)
+        self.watering.targets.remove(self.place)
+
+    def finish(self):
+        self.watering.targets.remove(self.place)
+        self.watering.soak(self.place)
+
+
 class Sort(Chore):
     """A lot of mixed waste to sort by hand."""
 
@@ -98,8 +130,13 @@ class Craft(Chore):
         self.site.make(self.name)
 
 
-def pack(chore, places):
+def pack(chore, town):
     """A chore as a list of names and numbers."""
+    places = town.yard.places
+    if isinstance(chore, Water):
+        return ["water", town.watering.sources.index(chore.source), chore.shore, chore.place, chore.full]
+    if isinstance(chore, Dig):
+        return ["dig", town.terrain.basins.index(chore.site), chore.x, chore.z, chore.kg]
     if isinstance(chore, Haul):
         return ["haul", chore.kind, chore.kg, places.index(chore.source), places.index(chore.target)]
     if isinstance(chore, Build):
@@ -109,8 +146,13 @@ def pack(chore, places):
     return ["sort", places.index(chore.site), chore.kg]
 
 
-def unpack(saved, places):
+def unpack(saved, town):
+    places = town.yard.places
     name, *values = saved
+    if name == "water":
+        return Water(town.watering, town.watering.sources[values[0]], *values[1:])
+    if name == "dig":
+        return Dig(town.terrain.basins[values[0]], *values[1:])
     if name == "haul":
         kind, kg, source, target = values
         return Haul(kind, kg, places[source], places[target])

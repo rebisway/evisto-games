@@ -4,6 +4,7 @@ from array import array
 import math
 from random import Random
 
+from .basins import RADIUS as BASIN, REACH
 from .plants import DAYS, KINDS, LOOKS, TURN, Canopy, Plant, boulders, shadow
 from .pond import LEVEL, POND, in_hollow, level_for, moisture
 from .terrain import CHUNK, noise, smooth
@@ -56,6 +57,8 @@ class Nature:
             return "steep"
         if in_hollow(terrain, x, z):
             return "hollow"
+        if any(math.dist((x, z), (basin.x, basin.z)) < BASIN for basin in terrain.basins):
+            return "in_basin"
         radius = KINDS[kind][1]
         for i in range(int(x // TILE) - 1, int(x // TILE) + 2):
             for j in range(int(z // TILE) - 1, int(z // TILE) + 2):
@@ -66,8 +69,8 @@ class Nature:
             return "close"
         return None
 
-    def plant(self, kind, x, z, rng, age=0.):
-        plant = Plant(kind, rng.randrange(LOOKS), x, z, rng.uniform(.7, 1.2), rng.uniform(-TURN, TURN), age, self.terrain.height(x, z))
+    def plant(self, kind, x, z, rng, age=0., wet=-1.):
+        plant = Plant(kind, rng.randrange(LOOKS), x, z, rng.uniform(.7, 1.2), rng.uniform(-TURN, TURN), age, self.terrain.height(x, z), wet)
         self.plants.append(plant)
         self.places.setdefault((int(x // TILE), int(z // TILE)), []).append(plant)
         self.version += 1
@@ -81,7 +84,10 @@ class Nature:
             return False
         for plant in self.plants:
             if plant.kind in DAYS:
-                plant.age += STEP / 1440 * (DRY + (WET - DRY) * moisture(self.terrain, plant.x, plant.z))
+                water = 1. if plant.wet > 0 else moisture(self.terrain, plant.x, plant.z)
+                plant.age += STEP / 1440 * (DRY + (WET - DRY) * water)
+                if plant.wet > 0:
+                    plant.wet = max(0., plant.wet - STEP / 1440)
                 plant.follow_age()
         if minutes % 1440 == DAWN:
             self.sow(minutes // 1440, closed)
@@ -160,14 +166,30 @@ class Nature:
         self.touch(*POND, AROUND)
         return True
 
+    def dig(self, basin):
+        """The ground of a basin is bare again, but for what the plants around bring back."""
+        terrain, size = self.terrain, self.terrain.cell_m
+        for j in range(basin.j - 3, basin.j + 4):
+            for i in range(basin.i - 3, basin.i + 4):
+                n, away = j * terrain.side + i, size * math.hypot(i - basin.i, j - basin.j)
+                self.first[n] = max(self.first[n], .85 * (1 - smooth(3, REACH, away)))
+                terrain.bare[n] = self.first[n] * (1 - self.life[n]) - self.life[n]
+        self.freshen(basin)
+
+    def freshen(self, basin):
+        """The meadow around a basin is to be made again."""
+        for tile in [(i, j) for i, j in self.tiles if math.dist(((i + .5) * TILE, (j + .5) * TILE), (basin.x, basin.z)) < REACH + TILE]:
+            self.changes += 1
+            self.tiles[tile] = self.changes
+
     # --- saved games
 
     def restore(self, plants, seeds, water):
         """The plants of a saved game: [kind, look, x, z, full size, turn, age]."""
-        for kind, look, x, z, full, turn, age in plants:
+        for kind, look, x, z, full, turn, age, *wet in plants:
             if kind not in DAYS or not 0 <= look < LOOKS or not self.terrain.cell(x, z):
                 raise ValueError("Unknown plant")
-            self.plants.append(Plant(kind, look, x, z, full, turn, age, self.terrain.height(x, z)))
+            self.plants.append(Plant(kind, look, x, z, full, turn, age, self.terrain.height(x, z), *wet))
         self.seeds = {kind: int(seeds.get(kind, 0)) for kind in SEEDS}
         if water is not None:
             self.terrain.water = water

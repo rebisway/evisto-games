@@ -1,7 +1,7 @@
 """A game as numbers, texts, lists and dictionaries, and back. Nothing of the picture is kept: it is made again."""
 import math
 
-from . import chores
+from . import basins, chores
 from .agents import TOOLS
 from .clock import SPEEDS
 from .debris import LOOKS, Item
@@ -17,7 +17,7 @@ CLOCK = "tick", "pending_ticks", "speed", "paused"
 CAMERA = "x", "y", "z", "yaw", "pitch", "distance", "wanted"
 ITEM = "kind", "look", "x", "z", "turn", "kg", "marked", "gone", "ruin"
 AGENT = "x", "z", "heading", "state", "along", "before", "goal", "tool", "ready", "done", "load"
-PLANT = "kind", "look", "x", "z", "full", "turn", "age"
+PLANT = "kind", "look", "x", "z", "full", "turn", "age", "wet"
 STATES = "rest", "home", "fetch", "walk", "work", "deliver", "stuck"
 
 
@@ -30,7 +30,7 @@ def pack(world, camera):
     town, terrain = world.settlement, world.terrain
     places = town.yard.places
     agents = [{**values(agent, AGENT), "barrow": agent.barrow, "load": dict(agent.load), "item": agent.item.id if isinstance(agent.item, Item) else None,
-               "chore": chores.pack(agent.item, places) if isinstance(agent.item, chores.Chore) else None,
+               "chore": chores.pack(agent.item, town) if isinstance(agent.item, chores.Chore) else None,
                "stock": places.index(agent.stock) if agent.stock else None,
                "spot": town.spots.index(agent.item) if agent.item in town.spots else None,
                "route": [agent.route.points, agent.route.short] if agent.route else None} for agent in town.agents]
@@ -39,6 +39,7 @@ def pack(world, camera):
             "depot": dict(town.depot.held), "places": [pack_place(place) for place in places[1:]],
             "items": [[getattr(item, name) for name in ITEM] for item in town.items], "agents": agents,
             "plants": [[getattr(plant, name) for name in PLANT] for plant in town.plants if plant.kind != "rock"], "seeds": dict(town.nature.seeds),
+            "basins": [basins.pack(basin) for basin in terrain.basins], "barrels": town.watering.barrels.volume,
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots]}
 
 
@@ -70,6 +71,11 @@ def restore(world, saved):
         raise ValueError("Unknown time")
     for i, j, height in saved["relief"]:
         terrain.raise_corner(i, j, height - terrain.corner(i, j))
+    terrain.basins += [basins.Basin(terrain, *basin) for basin in saved.get("basins", ())]
+    for basin in terrain.basins:
+        if basin.stage:
+            town.nature.dig(basin)
+    town.watering.barrels.volume = saved.get("barrels", town.watering.barrels.volume)
     if saved["relief"]:
         town.paths.update()
     town.minutes = clock.minutes
@@ -90,7 +96,7 @@ def restore(world, saved):
     places += [new_place(*place) for place in saved.get("places", ())]
     if any(place.kind not in TO_BUILD or isinstance(place, Workshop) and {*place.orders, *place.made} - RECIPES.keys() for place in places[1:]):
         raise ValueError("Unknown place")
-    if town.count_ruins() or saved.get("water") is not None or places[1:]:
+    if town.count_ruins() or saved.get("water") is not None or places[1:] or terrain.basins:
         town.open_ground()
     town.depot.held = dict(saved["depot"])
     for agent, kept in zip(town.agents, saved["agents"], strict=True):
@@ -121,7 +127,7 @@ def restore(world, saved):
             agent.item = town.spots[kept["spot"]]
             agent.item.agent = agent.id
         elif kept.get("chore"):
-            agent.item = chores.unpack(kept["chore"], places)
+            agent.item = chores.unpack(kept["chore"], town)
             agent.item.agent = agent.id
             agent.item.begin()
     town.free_waste()

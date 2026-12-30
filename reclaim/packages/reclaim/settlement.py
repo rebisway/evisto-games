@@ -4,9 +4,10 @@ import math
 from itertools import chain
 from random import Random
 
+from . import basins
 from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
 from .camp import BEDS, HOME, SEATS, closed_cells, solids
-from .chores import Chore, Haul, facing
+from .chores import Chore, Dig, Haul, Water, facing
 from .clock import MINUTES_PER_TICK
 from .debris import Item, scatter_debris
 from .nature import Nature
@@ -14,6 +15,8 @@ from .navigation import Paths
 from .planting import Spot
 from .ruins import RUINS
 from .salvage import pieces
+from .watering import Watering
+from .weather import BARREL, CAUGHT, LONG, LOST, raining
 from .workshop import new_place
 from .yard import Yard
 
@@ -38,6 +41,7 @@ class Settlement:
         self.count_ruins()
         self.whole = tuple(self.holding)        # the same when nothing is taken apart
         self.yard = Yard(terrain, self.paths, START_STOCK)
+        self.watering = Watering(terrain, self.paths, self.nature, self.yard)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES)]
         self.minutes = 0
@@ -108,7 +112,7 @@ class Settlement:
 
     def refuses(self, place):
         """Why this place cannot be built, or None."""
-        return self.yard.refusal(place, self.items, self.plants, self.agents)
+        return self.yard.refusal(place, self.items, self.plants + self.spots, self.agents)
 
     def build(self, kind, x, z, turn):
         """Open a site. Why it cannot be, or None."""
@@ -120,6 +124,33 @@ class Settlement:
         self.open_ground()
         self.reason = self.why()
         return None
+
+    def dig(self, x, z):
+        """Ask for a basin. Why it cannot be dug, or None."""
+        refusal = basins.refusal(self, x, z)
+        if not refusal:
+            self.terrain.basins.append(basins.Basin(self.terrain, x, z))
+            self.reason = self.why()
+        return refusal
+
+    def stop_digging(self, x, z):
+        """Take back the order to dig there. What is begun stays as it is."""
+        for basin in [basin for basin in self.terrain.basins if not basin.dug and math.dist((basin.x, basin.z), (x, z)) < basins.RADIUS]:
+            for agent in self.agents:
+                if getattr(agent.item, "site", None) is basin:
+                    self.release(agent)
+                    agent.route, agent.state = None, "stuck"        # chooses again at the next tick
+            basin.effort = basin.done
+            # the numbers of the others are only used in the saved games
+            if not basin.stage:
+                self.terrain.basins.remove(basin)
+
+    @property
+    def standing(self):
+        """(metres to keep, points) of what no ground may move under."""
+        fronts = HOME, *(place.front for place in self.yard.places), *(seat[:2] for seat in SEATS), *(bed[:2] for bed in BEDS)
+        return ((basins.REACH, fronts), (basins.REACH, [(plant.x, plant.z) for plant in self.plants]), (basins.REACH, [spot.place for spot in self.spots]),
+                (2 * basins.REACH, [(basin.x, basin.z) for basin in self.terrain.basins]))
 
     def give_up(self, site):
         """Take back the order to build. What had been brought is left there, to be collected."""
@@ -177,6 +208,24 @@ class Settlement:
         self.paths.closed = frozenset(closed_cells(self.terrain, self.gone_ruins, self.yard.solid))
         self.follow_relief()
 
+    def soak(self):
+        """The rain, and what the basins lose in a tick. The ways change when somebody can no longer walk through one."""
+        rain = raining(self.nature.seed, self.minutes)
+        if rain:
+            self.watering.rain(BARREL * MINUTES_PER_TICK / LONG)
+        change = CAUGHT * MINUTES_PER_TICK / LONG if rain else -LOST * MINUTES_PER_TICK / 1440
+        moved = [basin.pour(change) for basin in self.terrain.basins if basin.stage]
+        for basin in self.terrain.basins:
+            if abs(basin.level - basin.seen) > .1:
+                basin.seen = basin.level
+                self.nature.freshen(basin)
+        if any(moved) and frozenset(closed_cells(self.terrain, self.gone_ruins, self.yard.solid)) != self.paths.closed:
+            self.open_ground()
+
+    @property
+    def rain(self):
+        return raining(self.nature.seed, self.minutes)
+
     @property
     def solids(self):
         """(x, z, radius) of all that stands on the map."""
@@ -226,6 +275,7 @@ class Settlement:
         self.minutes = minutes
         if self.paths.version != self.terrain.version:
             self.follow_relief()
+        self.soak()
         if self.nature.step(minutes, self.paths.closed):
             self.open_ground()
         for agent in self.agents:
@@ -257,6 +307,9 @@ class Settlement:
             haul.source.take(haul.kind, haul.kg)
             agent.load, agent.stock = {haul.kind: haul.kg}, haul.target
             self.go(agent, "deliver", haul.target.front)
+        elif agent.state == "fetch" and isinstance(agent.item, Water):
+            agent.item.fill()
+            self.go(agent, "walk", agent.item.place)
         elif agent.state == "fetch":
             agent.ready = True
             if isinstance(agent.item, Item) and agent.item.loose and self.barrows_left:
@@ -282,11 +335,13 @@ class Settlement:
         item, agent.item = agent.item, None
         if isinstance(item, Spot):
             self.spots.remove(item)
-            self.nature.plant(item.kind, item.x, item.z, Random(self.minutes * 7 + agent.id))
+            self.nature.plant(item.kind, item.x, item.z, Random(self.minutes * 7 + agent.id), wet=0.)
             self.choose(agent)
             return
         if isinstance(item, Chore):
             item.finish()
+            if isinstance(item, Dig) and item.site.stage:
+                self.nature.dig(item.site)
             self.choose(agent)
             return
         if item.ruin is not None:
@@ -318,6 +373,8 @@ class Settlement:
         """Next thing to do for somebody free, wherever they stand."""
         if self.busy(agent):
             chore = None if agent.load else self.yard.urgent(self.tools_for(agent))
+            if not chore and not agent.load and not agent.tool and (walk := self.watering.next()):
+                chore = Water(self.watering, *walk)
             if chore and agent.tool and agent.tool not in self.able(chore):
                 self.go(agent, "deliver", HOME)         # give the tool back first
                 return
@@ -330,7 +387,8 @@ class Settlement:
                 if isinstance(agent.item, Chore):
                     agent.item.begin()
                     if not tool:
-                        self.go(agent, "fetch" if isinstance(agent.item, Haul) else "walk", agent.item.place)
+                        water = isinstance(agent.item, Water)
+                        self.go(agent, "fetch" if water or isinstance(agent.item, Haul) else "walk", agent.item.shore if water else agent.item.place)
                         return
                 elif agent.item.loose:
                     agent.stock = agent.stock or self.yard.store(agent.item.kind, agent.item.kg, (agent.item.x, agent.item.z))
@@ -391,7 +449,7 @@ class Settlement:
         route = self.paths.route((agent.x, agent.z), place[:2])
         agent.goal = place
         if route:
-            route.short = ARM if state == "walk" and not isinstance(agent.item, Chore) else 0.
+            route.short = ARM if state == "walk" and (not isinstance(agent.item, Chore) or isinstance(agent.item, Water)) else 0.
             agent.state, agent.route, agent.along, agent.before = state, route, 0., 0.
         else:
             self.release(agent)

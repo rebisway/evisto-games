@@ -27,6 +27,7 @@ class Plant:
     turn: float
     age: float = 0.         # days, longer or shorter than those of the game
     y: float = 0.           # of the ground
+    wet: float = -1.        # days left to live on the water of a bucket or of a shower; below 0 when nobody waters it
     size: float = 0.        # now
 
     def __post_init__(self):

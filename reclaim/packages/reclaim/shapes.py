@@ -225,11 +225,11 @@ def pointer():
     return Shape().turned((0, 0, 0), ((.01, 0), (.5, .8), (.01, 1.1)), "white", sides=6)
 
 
-def ring():
+def ring(inner=.9):
     """Flat ring on the ground around what is chosen."""
     shape = Shape()
     for n in range(32):
         a, b = (2 * math.pi * k / 32 for k in (n, n + 1))
-        shape.face(((.9 * math.sin(a), 0, .9 * math.cos(a)), (.9 * math.sin(b), 0, .9 * math.cos(b)),
+        shape.face(((inner * math.sin(a), 0, inner * math.cos(a)), (inner * math.sin(b), 0, inner * math.cos(b)),
                     (math.sin(b), 0, math.cos(b)), (math.sin(a), 0, math.cos(a))), "gold")
     return shape
