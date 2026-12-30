@@ -22,6 +22,7 @@ from .observatory import BIRD, FAINT, Observatory
 from .orma_plot import OrmaPlot
 from .realms_plot import RealmsPlot
 from .drowned_plot import DrownedPlot
+from .lighthouse_plot import LighthousePlot
 from .mechanical_plot import MechanicalPlot
 from .progress import progress
 from .power_grid import FREQUENCIES, PowerGrid
@@ -58,11 +59,12 @@ def save_key(scenario):
 
 
 # One button per scenario on the start screen: (title, first mission, or None while it is not playable).
-PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot, "drowned": DrownedPlot, "mechanical": MechanicalPlot}
-BANNER = "assets/images/banner.png"        # views of the five worlds, 2600 x 350
+PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot, "drowned": DrownedPlot, "mechanical": MechanicalPlot,
+         "lighthouse": LighthousePlot}
+BANNER = "assets/images/banner.png"        # views of the six worlds, 2600 x 350
 MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (OrmaPlot.title, "orma"),
                 (RealmsPlot.title, "realms"), (DrownedPlot.title, "drowned"), (MechanicalPlot.title, "mechanical"),
-                ("The Last Lighthouse", None), ("Free mode", FREE))
+                (LighthousePlot.title, "lighthouse"), ("Free mode", FREE))
 
 
 def saved_scenarios():

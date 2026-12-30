@@ -12,7 +12,9 @@ from .mechanical import MOSS as LAWN, RUST as OXIDE
 from .hints import objective
 from .i18n import tr, translate
 from .realms import BARK, CHAR, DUSKLEAF, EMBER, ESSENCE, LAND, LAVA, PALELEAF, QUARTZ
-from .secrets import DROWNED, MECHANICAL, ORMA, REACH, REALMS, VALLEY
+from .lighthouse import (BEAM, CRAG, CRYSTAL, GILT, LAKE, LANTERN, PANE, PLASTER, SCARLET, SLATE, SNOW, THORN, TILE, TURF, WHITE)
+from .lighthouse import STONE as RUBBLE
+from .secrets import DROWNED, LIGHTHOUSE, MECHANICAL, ORMA, REACH, REALMS, VALLEY
 from .valley_decor import LEAVES, MASONRY, MOSS
 from .voxels import (BRONZE, DARK, FLUID, FRAME, GLASS, GREEN, HULL, RELIC, ROAD, ROCK, SAND, SOIL, SOLAR, VIOLET,
                      HUMUS)
@@ -20,7 +22,7 @@ from .world import ACTIVE, COPPER, GRASS, IRON, LIT, PLANK, STATION, STONE, WATE
 
 TILE = 16                    # blocks on the side of a tile, explored as a whole
 SECRETS = {"wildlands2_orma_world": ORMA, "wildlands2_realms_world": REALMS, "wildlands2_drowned_world": DROWNED,
-           "wildlands2_mechanical_world": MECHANICAL}
+           "wildlands2_mechanical_world": MECHANICAL, "wildlands2_lighthouse_world": LIGHTHOUSE}
 MARKS = 8                    # markers of the player
 SPANS = (100, 200, 400, 800) # blocks across the map
 COLUMNS, ROWS = 200, 136
@@ -41,7 +43,9 @@ CLASSES.update((material, CLASSES[close]) for material, close in (
     (TOWER, STONE), (ROOFTOP, MOSS), (DECK, PLANK), (CANVAS, HULL), (PAVE, MASONRY), (RUST, ROCK), (WEED, LEAVES), (YELLOW, STATION),
     (PASTURE, GRASS), (CORAL, EMBER), (LAMP, LIT), (GLOW, RELIC),
     (PLATE, STONE), (OXIDE, SAND), (STEEL, FRAME), (GRATE, FRAME), (BRICK, ROCK), (TIMBER, PLANK), (BRASS, STATION), (TEAL, RELIC),
-    (WINDOW, LIT), (COAL, CHAR), (SEAM, LAVA), (KEEL, IRON), (BALLAST, MASONRY), (SHUTTER, FRAME), (LAWN, GRASS), (VEIN, ACTIVE)))
+    (WINDOW, LIT), (COAL, CHAR), (SEAM, LAVA), (KEEL, IRON), (BALLAST, MASONRY), (SHUTTER, FRAME), (LAWN, GRASS), (VEIN, ACTIVE),
+    (TURF, LEAVES), (RUBBLE, STONE), (CRAG, STONE), (SNOW, HULL), (LAKE, WATER), (BEAM, PLANK), (PLASTER, QUARTZ), (TILE, ROCK),
+    (PANE, LIT), (LANTERN, LIT), (CRYSTAL, GLASS), (WHITE, HULL), (SCARLET, EMBER), (GILT, STATION), (THORN, LEAVES), (SLATE, FRAME)))
 MEADOW = len(COLORS)         # sand once the planet is green
 UNKNOWN = "#16262a"
 

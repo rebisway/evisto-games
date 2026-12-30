@@ -172,7 +172,7 @@ class Guide(Help):
             return None
         task = story.current
         text = (task.clue, "Go to the golden beam.", task.solution or DEFAULT)[self.level-1]
-        return text, task.target(story, session.position) if self.level > 1 else None
+        return text, session.route(task.target(story, session.position), session.position) if self.level > 1 else None
 
 
 class Stores(Workshop):
@@ -266,6 +266,10 @@ class Expedition:
         self.hoists.release(ui)
         for owner in (self.mesh, self.finale_meshes, self.scenery, self.hotbar):
             owner.release(ui)
+
+    def route(self, target, place):
+        """Where to walk first to reach a target."""
+        return target
 
     # Actions.
     def move(self, dx, dz):
@@ -651,7 +655,7 @@ class Expedition:
                 parts.append(translate("R  Replay the finale"))
         elif task.guided:
             place = story.drone or self.position
-            target = task.target(story, place)
+            target = self.route(task.target(story, place), place)
             dx, dz = target[0]+.5-place[0], target[2]+.5-place[2]
             distance = math.hypot(dx, dz)
             angle = math.remainder(math.atan2(dx, dz)-self.yaw, math.tau)

@@ -267,6 +267,9 @@ class Models(FinaleMeshes):
     def __init__(self):
         super().__init__()
         self.heard = set()   # names drawn since the last frame, read by the sounds
+        self.loops = {}      # loops wanted by the scene of the frame: name -> loudness
+        self.calls = {}      # sounds to play once: name -> loudness
+        self.beats = {}      # last beat of each rhythm, and its time
 
     def mesh(self, ui, name, extent=None):
         build = CATALOG.get(name) if isinstance(name, str) else name[-1]
@@ -303,6 +306,24 @@ class Brush:
         self.ui, self.models, self.hotbar = ui, models, hotbar
         self.position, self.params, self.clock = position, params, clock
         self.draws = []
+
+    def loop(self, name, at, volume, reach):
+        """Keep a loop playing, louder close to its source."""
+        volume *= max(0., 1-math.dist(at, self.position)/reach)
+        self.models.loops[name] = max(volume, self.models.loops.get(name, 0.))
+
+    def call(self, name, volume):
+        """Play a sound once."""
+        self.models.calls[name] = max(volume, self.models.calls.get(name, 0.))
+
+    def beat(self, key, count):
+        """Whether a rhythm, given by the number of its last beat, has just struck."""
+        former = self.models.beats.get(key)
+        if former is None or former[0] != count:
+            # Coming back to a rhythm is not a beat.
+            fresh = former is not None and count == former[0]+1
+            self.models.beats[key] = former = count, self.clock if fresh else -1.
+        return former[1] == self.clock
 
     def add(self, name, at, scale=1., turn=(0, 0, 0), color=None, params=None):
         if math.hypot(at[0]-self.position[0], at[2]-self.position[2]) > 150:
