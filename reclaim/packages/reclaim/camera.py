@@ -1,22 +1,51 @@
 """Camera turning around a point of the ground."""
 import math
 
+from .flight import Approach
+from .horizon import Horizon
+
 NEAREST, FARTHEST = 6., 620.
-FOV = 36        # degrees, from bottom to top
 WIDEST = 2.4    # width of the picture for a height of 1, or a little more
 LOWEST, HIGHEST = math.radians(5), math.radians(80)
 MARGIN = 1.4    # metres kept between the eye and the ground
+ARRIVED, LEVELLED = 18., math.radians(20)  # distance and pitch at the end of an approach
 
 
 class Camera:
+    fov = 36        # degrees, from bottom to top
+
     def __init__(self, x, z):
         self.x, self.z = x, z
         self.y = None
         self.yaw, self.pitch = math.radians(35), math.radians(38)
         self.distance = self.wanted = 300.
+        self.horizon = Horizon()
+        self.approach = None
+
+    def fly_to(self, x, z):
+        """Come quickly to a place; from nearby, closer still."""
+        near = max(NEAREST, min(ARRIVED, .4 * self.distance))
+        self.approach = Approach((self.x, self.z, math.log(self.distance), self.pitch), (x, z, math.log(near), min(self.pitch, LEVELLED)))
+
+    def fly(self, dt):
+        """Go on with an approach."""
+        part = self.approach.step(dt)
+        x, z, distance, self.pitch = self.approach.between(part)
+        self.distance = self.wanted = math.exp(distance)
+        # the place aimed at stays on the same line of the picture while it grows
+        first, last = (math.exp(way[2]) for way in (self.approach.start, self.approach.end))
+        if first > 1.2 * last:
+            x, z, *_ = self.approach.between((first - self.distance) / (first - last))
+        self.x, self.z = x, z
+        if self.approach.over:
+            self.approach = None
 
     def update(self, terrain, dt, side=0, ahead=0, turn=0, tilt=0, notches=0, aim=None):
         """Apply the inputs of a frame; `aim` is the (x, z) point which the zoom comes closer to."""
+        if side or ahead or turn or tilt or notches:
+            self.approach = None        # the player takes over
+        if self.approach:
+            self.fly(dt)
         sin, cos = math.sin(self.yaw), math.cos(self.yaw)
         length = math.hypot(side, ahead) or 1.
         step = .7 * self.distance * dt / length
@@ -57,6 +86,14 @@ class Camera:
                 max(self.floor, self.y + self.distance * math.sin(self.pitch)),
                 self.z - flat * math.cos(self.yaw))
 
+    def look_around(self, terrain):
+        """Find a part of what the relief hides, once a frame."""
+        self.horizon.update(terrain, self.eye)
+
+    def hidden(self, terrain, x, y, z, radius):
+        """Whether the relief hides a ball whose top is at the height `y`."""
+        return self.horizon.hides(terrain, self.eye, x, y, z, radius)
+
     def sight(self):
         """A function which tells whether a ball (x, y, z, radius) may be in the picture."""
         eye = self.eye
@@ -66,7 +103,7 @@ class Camera:
         flat = math.hypot(ax, az)
         rx, rz = az / flat, -ax / flat
         ux, uy, uz = -ay * ax / flat, flat, -ay * az / flat
-        high = math.tan(math.radians(FOV / 2))
+        high = math.tan(math.radians(self.fov / 2))
         wide = high * WIDEST
         # A ball touches the picture when it goes past none of the slanted sides
         beyond_high, beyond_wide = math.hypot(1, high), math.hypot(1, wide)

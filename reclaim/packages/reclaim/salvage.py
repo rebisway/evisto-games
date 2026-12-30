@@ -1,0 +1,33 @@
+"""What a ruin gives when it is taken apart: pieces which hold to it at first, then lie next to it like other waste."""
+import math
+from random import Random
+
+from .debris import FLAT, KINDS, Item, masses
+from .ruins import RUINS, SOLID
+
+# kg of scrap metal of each kind of ruin; the others stay, with the text which tells why
+YIELD = {"conveyor": 150, "wreck": 110, "truck": 190, "rolls": 60, "wagon": 70, "drums": 120, "silos": 160}
+KEPT = {"bucket_wheel": "monument", "loader": "to_repair", "excavator": "to_repair", "crusher": "too_heavy",
+        "office": "too_heavy", "workshop": "too_heavy", "heap": "gravel_later"}
+LIGHTEST, HEAVIEST = 8, 16  # kg of a piece, which one person carries
+ASIDE = .8, 2.4             # metres between the ruin and its pieces
+
+
+def pieces(terrain, paths, seed, first):
+    """All the pieces, numbered from `first`, each where somebody can come and take it."""
+    rng, items = Random(seed + 11), []
+    for number, ruin in enumerate(RUINS):
+        for kg in masses(YIELD.get(ruin.kind, 0), LIGHTEST, HEAVIEST, rng):
+            x, z = beside(terrain, paths, ruin, rng)
+            items.append(Item(first + len(items), "scrap_metal", rng.randrange(KINDS["scrap_metal"][3]), x, z,
+                              rng.uniform(0, math.tau), kg, ruin=number))
+    return items
+
+
+def beside(terrain, paths, ruin, rng):
+    while True:
+        x, z, radius = rng.choice(SOLID[ruin.kind])
+        away, turn = radius + rng.uniform(*ASIDE) / ruin.scale, rng.uniform(0, math.tau)
+        x, z = ruin.place(x + away * math.sin(turn), z + away * math.cos(turn))
+        if paths.far((x, z)) < math.inf and terrain.slope(terrain.cell(x, z)) < FLAT:
+            return x, z

@@ -8,14 +8,16 @@ from .shapes import THING, pointer
 from .turns import moved, pitch, product, yaw
 
 LANE = .55          # metres between two people on the same way
-# jacket, trousers, skin, hair, its style, hat of each inhabitant
+# jacket, trousers, skin, hair, its style, hat of each inhabitant, then of the visitor
 LOOKS = (("ochre", "denim", "skin2", "brown_hair", "tail", None), ("sky", "khaki", "skin1", "fair_hair", "beard", "straw"),
-         ("olive", "grey", "skin3", "black_hair", "bun", "yellow"))
+         ("olive", "grey", "skin3", "black_hair", "bun", "yellow"),
+         ("shirt", "denim", "skin2", "black_hair", "short", None))
 # metres: height of the hips, from the hips to the neck and to the shoulders, half width of the hips and of the shoulders, bones
 HIP, NECK, SHOULDER = .92, .60, .445
 HIPS, SHOULDERS = .088, .190
 THIGH, UPPER_ARM, HAND = .44, .30, .33
 STRIDE = 1.5        # metres of two steps
+EYES = 0., .115, .10 # metres from the neck to the eyes
 FAR = 45.           # metres of the eye from which a mark shows the people
 
 
@@ -55,6 +57,8 @@ STANDING = Pose((-.03, .03), (.04, .04), low=.004)
 
 
 def pose_of(town, agent, part, time):
+    if agent.state == "visit":
+        return walking(agent.along, False) if agent.moving else STANDING
     if agent.route and agent.along != agent.before:
         return walking(agent.before + (agent.along - agent.before) * part, bool(agent.load))
     if agent.state == "work":
@@ -64,25 +68,40 @@ def pose_of(town, agent, part, time):
     return STANDING
 
 
-def draw_person(things, ui, town, agent, at, heading, part, away, chosen):
-    """Somebody, limb by limb: [(element of scene3d, what its copies are)]."""
-    jacket, trousers, skin, hair, style, hat = LOOKS[agent.id]
-    pose = pose_of(town, agent, part, things.time)
+def stance(town, agent, at, heading, part, time):
+    """The pose of somebody, the turn of the whole body, the point of the ground under it and the place of its hips."""
+    pose = pose_of(town, agent, part, time)
     whole = yaw(heading)
     if agent.route:         # side by side on the way, back in line at both ends
         apart = (agent.id - 1) * LANE * min(1., agent.along / 3, (agent.route.length - agent.along) / 3)
         at = (at[0] + apart * math.cos(heading), at[1], at[2] - apart * math.sin(heading))
-    light = things.light(town.terrain, at[0], at[2])
     hips = at[0], at[1] + HIP - pose.low, at[2]
     if pose is LYING:       # the head at the back of the tent
         hips = tuple(a + b for a, b in zip(hips, moved(whole, (0, 0, -.95))))
         whole = product(whole, pitch(-math.pi / 2))
+    return pose, whole, at, hips
+
+
+def eyes_of(town, agent, at, heading, part, time):
+    """Where the eyes of somebody are. The steps do not shake them."""
+    pose, whole, _, hips = stance(town, agent, at, heading, part, time)
+    x, y, z = moved(pitch(pose.back), (0, NECK, 0))
+    neck = x, y + (pose.low if pose.low < .05 else 0), z
+    return tuple(a + b for a, b in zip(hips, moved(whole, tuple(a + b for a, b in zip(neck, EYES)))))
+
+
+def draw_person(things, ui, town, agent, at, heading, part, away, chosen, inside=False):
+    """Somebody, limb by limb: [(element of scene3d, what its copies are)]. Seen from `inside`, the head is not drawn."""
+    jacket, trousers, skin, hair, style, hat = LOOKS[agent.id]
+    pose, whole, at, hips = stance(town, agent, at, heading, part, things.time)
+    light = things.light(town.terrain, at[0], at[2])
+    what = None if inside or agent.state == "visit" else ("agent", [agent.id])
     found = []
 
     def limb(name, make, values, joint, turn):
         found.append(({"mesh": things.mesh(ui, name, make, *values), "color": THING, "params": (light, 0, 0, 0),
-                       "transforms": array("f", (*(a + b for a, b in zip(hips, moved(whole, joint))), 1., *product(whole, turn)))},
-                      ("agent", [agent.id])))
+                       "pick": what is not None, "transforms": array("f", (*(a + b for a, b in zip(hips, moved(whole, joint))), 1., *product(whole, turn)))},
+                      what))
 
     def after(joint, turn, bone):
         """End of a bone which hangs from a joint."""
@@ -92,7 +111,8 @@ def draw_person(things, ui, town, agent, at, heading, part, away, chosen):
     limb(f"torso{n}", models_people.torso, (jacket, trousers, skin), (0, 0, 0), back)
     if pose is LYING:
         hat = None
-    limb(f"head{n}{hat}", models_people.head, (skin, hair, style, hat), moved(back, (0, NECK, 0)), pitch(pose.back + pose.head))
+    if not inside:
+        limb(f"head{n}{hat}", models_people.head, (skin, hair, style, hat), moved(back, (0, NECK, 0)), pitch(pose.back + pose.head))
     for k, side in enumerate((-1, 1)):
         joint, turn = (side * HIPS, -.02, 0), pitch(pose.thighs[k])
         limb(f"thigh{n}", models_people.thigh, (trousers,), joint, turn)

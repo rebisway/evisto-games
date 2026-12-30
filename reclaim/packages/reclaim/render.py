@@ -3,19 +3,26 @@ from array import array
 import math
 import time
 
-from .camera import FOV
+from .copies import Copies
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
-from .shader import SHADER
+from .pond import POND, WIDE
+from .shader import CELLS, GUARD, SHADER, TEXELS
+from .shader_nature import nature
+from .shader_wind import WIND
+from .shadows import SHADOW
 from .shapes import PAINTS
 from .terrain import CHUNK, SUN
-from .things import SHADOW
 
 WORK = .005         # seconds given to the relief in a frame; a piece of work is never cut
-BLOCK = 4           # chunks along the side of a block, whose objects are drawn together
+BLOCK = 2           # chunks along the side of a block, whose objects are drawn together
+PLAIN = {STONE: 230., TUFT: 75.}    # metres from the eye where simple stones and tufts are enough
+ABOVE = 1.          # metres of what stands on the relief of a block
 LATER = 60.         # metres: the objects of a chunk come with the relief this much further
 NOWHERE = (-9e5, -9e5)
+NOISE = "assets/noise.png"
+MIRROR = "reclaim_mirror"           # pass of what the pond reflects
 SKY = "#B9C7CC"
 # param[3]: cell under the pointer, then selected cell
 
@@ -37,10 +44,12 @@ class Renderer:
         self.shown = {}         # number of parts drawn, by chunk
         self.changed = set()    # blocks whose objects are to be gathered again
         self.objects = {}       # transforms by block, then by kind and light
+        self.copies = Copies()  # the same, on the graphics card
         self.sky = self.shader = None
         self.country = None     # mesh of the ground around the map
         self.making = None      # generator at work on it
         self.shapes = {}
+        self.tops, self.measured = {}, None     # highest points of the squares, and the relief they are of
         self.level = None
         self.uploads = 0
 
@@ -105,7 +114,17 @@ class Renderer:
         else:
             self.go_on_with_country(ui, terrain, out_of_time)
         while self.changed and not out_of_time():
-            self.gather(self.changed.pop())
+            self.gather(ui, self.changed.pop())
+
+    def top(self, terrain, key, side=BLOCK):
+        """Highest point of a square of chunks."""
+        if self.measured != terrain.version:
+            self.measured = terrain.version
+            self.tops.clear()
+        if (key, side) not in self.tops:
+            x, z, cells = key[0] * side * CHUNK, key[1] * side * CHUNK, side * CHUNK
+            self.tops[key, side] = max(max(terrain.heights[j * terrain.side + x:j * terrain.side + x + cells + 1]) for j in range(z, z + cells + 1))
+        return self.tops[key, side]
 
     def go_on_with_country(self, ui, terrain, out_of_time):
         """The country around never changes: it is made once, a few rows at a time."""
@@ -132,7 +151,7 @@ class Renderer:
             ui.mesh_release(made.pop(other))
             self.old.discard((key, other))
 
-    def gather(self, block):
+    def gather(self, ui, block):
         """Put together the objects of a block."""
         together = self.objects[block] = {}
         for x in range(block[0] * BLOCK, (block[0] + 1) * BLOCK):
@@ -140,49 +159,62 @@ class Renderer:
                 for found in self.parts.get((x, z), ())[:max(0, self.shown.get((x, z), 0))]:
                     for group, transforms in found.items():
                         together.setdefault(group, array("f")).extend(transforms)
+        for group, transforms in together.items():
+            self.copies.put(ui, (block, group), transforms)
 
-    def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0):
+    def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0, mirror=None):
         """Draw the map and the things of the game, see things.py. With a brush, its radius in metres, `hovered` is its centre
-        in cells. Returns the point, the buttons and the thing under the pointer, or None."""
+        in cells. `mirror` holds what the pond reflects, when it is seen. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER % (*SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9)) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()))
         eye = camera.eye
         self.update_ground(ui, terrain, level, eye)
+        camera.look_around(terrain)
         if self.sky is None:
             self.sky = ui.mesh_upload(*dome())
-            self.shapes = {STONE: (ui.mesh_upload(stone()), "#808080"), TUFT: (ui.mesh_upload(tuft()), "#C0C0C0")}
+            self.shapes = {STONE: (ui.mesh_upload(stone()), ui.mesh_upload(stone(True)), "#808080"),
+                           TUFT: (ui.mesh_upload(tuft()), ui.mesh_upload(tuft(5, .07)), "#C0C0C0")}
         marks = (*(hovered or NOWHERE), *(selected or NOWHERE))
         sees = camera.sight()
         size, tall = CHUNK * terrain.cell_m, (terrain.highest - terrain.lowest) / 2
         near = []
         for key, made in self.meshes.items():
             place = middle(terrain, key)
-            if sees(*place, math.hypot(.71 * size, tall)):
+            if sees(*place, math.hypot(.71 * size, tall)) and not camera.hidden(terrain, place[0], self.top(terrain, key, 1), place[2], .71 * size):
                 near.append((math.dist(place, eye), made))
         # the nearest first: what they hide is not worked out
         near.sort(key=lambda chunk: chunk[0])
         draws = [{**draw, "params": marks} if draw["params"] == SHADOW else draw for draw, _ in things]
-        relief = f"#00{round(10 * brush):02X}00"
+        water = round((terrain.water - 25) * 25.4) + 1 if terrain.water > 25 else 0
+        relief = f"#00{round(10 * brush):02X}{water:02X}"
         for away, made in near:
             fine, _ = self.wanted(away, level)
             handle = made.get(fine) or made[max(made)]      # the best one until it comes
             draws.append({"mesh": handle, "color": relief, "params": marks})
         size *= BLOCK
         for block, together in self.objects.items():
-            if not sees(*middle(terrain, block, CHUNK * BLOCK), math.hypot(.71 * size, tall)):
+            place = middle(terrain, block, CHUNK * BLOCK)
+            if not sees(*place, math.hypot(.71 * size, tall)) or camera.hidden(terrain, place[0], self.top(terrain, block) + ABOVE, place[2], .71 * size):
                 continue
-            for (kind, light), transforms in together.items():
-                mesh, color = self.shapes[kind]
-                draws.append({"mesh": mesh, "transforms": transforms, "color": color,
+            nearest = math.dist(place, eye) - .71 * size
+            for kind, light in together:
+                fine, simple, color = self.shapes[kind]
+                draws.append({"mesh": simple if nearest > PLAIN[kind] else fine, "transforms": self.copies.kept[block, (kind, light)][0], "color": color,
                               "params": ((light + .5) / LIGHTS, 0, 0, 0), "pick": False})
         if self.country is not None:
             draws.append({"mesh": self.country, "color": "#000000", "params": (*NOWHERE, *NOWHERE), "pick": False})
         draws.append({"mesh": self.sky, "at": eye, "scale": 1.2 * HORIZON, "color": "#FFFFFF", "pick": False})
-        hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=FOV, near=camera.nearest,
-                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, hover=True,
-                         samples=level.samples)
+        if mirror is not None:
+            # seen from under the water, the picture is the reflection upside down
+            under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
+            ui.scene3d([*mirror, {"mesh": self.sky, "at": under[0], "scale": 1.2 * HORIZON, "color": "#FFFFFF"}], eye=under[0], target=under[1],
+                       fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=.6, height=.6 * height, background=SKY, shader=self.shader,
+                       images=(NOISE, NOISE), vertex=WIND, name=MIRROR, shown=False)
+        hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
+                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,
+                         samples=level.samples, vertex=WIND)
         if not hit:
             return None
         seen = things[hit[0]][1] if hit[0] < len(things) else None

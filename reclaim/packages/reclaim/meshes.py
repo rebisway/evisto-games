@@ -1,5 +1,5 @@
 """Vertices of the relief: position, normal and light (sun, sky), 8 float32 each.
-The length of the normal tells the ground: 1 grass, 2 dug ground."""
+The length of the normal tells the ground: 1 alive, 2 desert, 3 dug ground."""
 from array import array
 from functools import lru_cache
 import math
@@ -39,7 +39,7 @@ def surface(terrain, cx, cz, fine):
     rows = [[corner(left + i, near + j) for i in range(-1, CHUNK + 3)] for j in range(-1, CHUNK + 3)]
     light = [[(*corner_light(terrain, min(terrain.cells, left + i), min(terrain.cells, near + j)), terrain.soil(left + i, near + j))
               for i in range(CHUNK + 2)] for j in range(CHUNK + 2)]
-    vertices = array("f")
+    vertices, canopy = array("f"), terrain.canopy
     for j, v in places:
         four = list(zip(*rows[j:j + 4]))
         a, b, c, d = weights(v)
@@ -57,9 +57,11 @@ def surface(terrain, cx, cz, fine):
             a, b, c, d = climbs[k]
             nx = -(p * a + q * b + r * c + s * d) / size
             (sun, sky, bare), (sun1, sky1, bare1) = shade[i], shade[i + 1]
-            up = (1 + bare + (bare1 - bare) * u) / math.sqrt(nx * nx + 1 + nz * nz)
-            vertices.extend(((left + i + u) * size, y, z, nx * up, up, nz * up,
-                             sun + (sun1 - sun) * u, sky + (sky1 - sky) * u))
+            up = (2 + bare + (bare1 - bare) * u) / math.sqrt(nx * nx + 1 + nz * nz)
+            x, lit = (left + i + u) * size, sun + (sun1 - sun) * u
+            if canopy and canopy.over(x, z):
+                lit *= canopy.light(x, y, z)
+            vertices.extend((x, y, z, nx * up, up, nz * up, lit, sky + (sky1 - sky) * u))
     return vertices
 
 
@@ -87,7 +89,7 @@ def rough_chunk(terrain, cx, cz):
         for i in range(cx * CHUNK, (cx + 1) * CHUNK + 1, ROUGH):
             nx = (terrain.corner(i - 2, j) - terrain.corner(i + 2, j)) / (4 * size)
             nz = (terrain.corner(i, j - 2) - terrain.corner(i, j + 2)) / (4 * size)
-            up = (1 + terrain.soil(i, j)) / math.sqrt(nx * nx + 1 + nz * nz)
+            up = (2 + terrain.soil(i, j)) / math.sqrt(nx * nx + 1 + nz * nz)
             vertices.extend((i * size, terrain.corner(i, j), j * size, nx * up, up, nz * up, 1, .85))
     for j in range(side - 1):
         for i in range(side - 1):
@@ -122,7 +124,7 @@ def around(terrain):
                 nx = (rows[j][left] - rows[j][right]) / (lines[right] - lines[left])
                 nz = (rows[up][i] - rows[down][i]) / (lines[down] - lines[up])
             length = math.sqrt(nx * nx + 1 + nz * nz)
-            vertices.extend((x, rows[j][i], z, nx / length, 1 / length, nz / length, 1, .95))
+            vertices.extend((x, rows[j][i], z, 2 * nx / length, 2 / length, 2 * nz / length, 1, .95))
         if j % 8 == 0:
             yield None
     for j in range(side - 1):

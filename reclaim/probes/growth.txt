@@ -1,0 +1,34 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 700
+channels "{out}/values.txt" desert
+shot {out}/desert.png
+key v
+wait 30
+move 960 700
+wait 20
+click 960 700
+wait 40
+channels "{out}/values.txt" planted
+shot {out}/planted.png
+key n
+wait 1300
+channels "{out}/values.txt" day5
+shot {out}/day5.png
+key n
+wait 1300
+channels "{out}/values.txt" day16
+shot {out}/day16.png
+key n
+wait 1300
+channels "{out}/values.txt" day30
+shot {out}/day30.png
+key n
+wait 1300
+channels "{out}/values.txt" day45
+shot {out}/day45.png

@@ -1,0 +1,32 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 200
+key m
+wait 5
+key 4
+wait 500
+key space
+wait 5
+key k
+wait 10
+channels "{out}/values.txt" played
+shot {out}/played.png
+key o
+wait 200
+channels "{out}/values.txt" resumed
+shot {out}/resumed.png
+key n
+wait 60
+key k
+wait 10
+channels "{out}/values.txt" new
+wait 900
+shot {out}/new.png
+key o
+wait 900
+channels "{out}/values.txt" again

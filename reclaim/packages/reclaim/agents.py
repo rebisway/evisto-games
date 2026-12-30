@@ -6,9 +6,10 @@ from .clock import MINUTES_PER_TICK
 NAMES = "Maya", "Noé", "Inès"
 WALK = 100 / 60 * MINUTES_PER_TICK      # metres in a tick
 CARRY = 20                              # kg on the back of a walker
-# kg collected in an hour, and what for
+# kg collected or taken apart in an hour, or effort of planting.py, and what for
 TOOLS = {"tongs": (18, ("mixed_waste", "scrap_metal")), "rake": (35, ("mixed_waste", "scrap_metal")),
-         "hammer": (25, ("scrap_wood",)), "saw": (35, ("scrap_wood",))}
+         "hammer": (25, ("scrap_wood", "ruin")), "saw": (35, ("scrap_wood", "ruin")),
+         "spade": (20, ("plant",))}
 
 
 @dataclass

@@ -43,7 +43,7 @@ class SettlementTest(unittest.TestCase):
 
     def test_waste_of_the_scenario(self):
         kinds = {}
-        for item in self.town.items:
+        for item in filter(lambda item: item.loose, self.town.items):
             kinds[item.kind] = kinds.get(item.kind, 0) + item.kg
             self.assertLessEqual(item.kg, CARRY)
         self.assertEqual(kinds, {"mixed_waste": 1380, "scrap_wood": 200, "scrap_metal": 220})
@@ -88,7 +88,7 @@ class SettlementTest(unittest.TestCase):
     def test_ways_avoid_walls_and_buildings(self):
         paths, terrain = self.town.paths, self.world.terrain
         shut = closed_cells(terrain)
-        for item in self.town.items[::9]:
+        for item in [item for item in self.town.items if item.loose][::9]:
             route = paths.route(HOME, (item.x, item.z))
             for k in range(int(route.length)):
                 cell = terrain.cell(*route.at(k)[:2])

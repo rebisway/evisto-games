@@ -9,7 +9,7 @@ PLAIN, WOOD, METAL, CLOTH, PLASTIC, SKIN = range(6)
 # paint: red, green, blue, matter
 PAINTS = {
     "wood": (.62, .48, .33, WOOD), "old_wood": (.55, .50, .43, WOOD), "dark_wood": (.38, .29, .21, WOOD), "bark": (.36, .29, .23, WOOD),
-    "steel": (.55, .57, .58, METAL), "rust": (.50, .30, .19, METAL), "tin": (.64, .66, .65, METAL), "soot": (.17, .16, .15, PLAIN),
+    "steel": (.55, .57, .58, METAL), "rust": (.42, .27, .19, METAL), "tin": (.64, .66, .65, METAL), "soot": (.17, .16, .15, PLAIN),
     "canvas": (.68, .63, .49, CLOTH), "awning": (.34, .45, .43, CLOTH), "blanket": (.42, .30, .27, CLOTH), "burlap": (.63, .55, .40, CLOTH),
     "rope": (.62, .54, .40, PLAIN), "stone": (.52, .50, .47, PLAIN), "glass": (.18, .24, .27, PLASTIC), "bag": (.17, .19, .20, PLASTIC),
     "carton": (.66, .52, .37, PLAIN), "tape": (.74, .63, .44, PLASTIC), "bottle": (.38, .55, .47, PLASTIC), "can": (.63, .26, .21, METAL),
@@ -18,6 +18,7 @@ PAINTS = {
     "black_hair": (.09, .08, .08, PLAIN), "leather": (.29, .21, .16, PLAIN), "sole": (.13, .12, .11, PLAIN), "denim": (.27, .34, .44, CLOTH),
     "khaki": (.47, .42, .32, CLOTH), "grey": (.32, .32, .34, CLOTH), "ochre": (.68, .42, .20, CLOTH), "sky": (.27, .42, .50, CLOTH),
     "olive": (.42, .48, .29, CLOTH), "shirt": (.76, .73, .65, CLOTH), "straw": (.74, .65, .44, CLOTH), "yellow": (.80, .60, .16, PLASTIC),
+    "concrete": (.60, .58, .54, PLAIN), "gravel": (.63, .59, .52, PLAIN), "yellow_paint": (.74, .55, .17, METAL), "green_paint": (.33, .43, .37, METAL),
     "fire": (1., .60, .16, PLAIN), "ember": (1., .82, .38, PLAIN), "gold": (1., .72, .25, PLAIN), "white": (1., 1., 1., PLAIN)}
 NUMBERS = {name: n for n, name in enumerate(PAINTS)}
 TONES = 16                  # tones of a paint, from 0.6 to 1.35 times its colour
@@ -49,8 +50,11 @@ def between(a, b):
 
 
 class Shape:
+    finest = 0.         # metres: what is thinner is left out, and the curves have no smaller steps, see simpler()
+
     def __init__(self):
         self.vertices = array("f")
+        self.parts = []         # where each solid or sheet begins in the vertices
 
     def add(self, point, normal, paint, tone, s, t):
         self.vertices.extend((*point, *normal, NUMBERS[paint] + .02 + .96 * s, tone + .02 + .96 * t))
@@ -67,7 +71,10 @@ class Shape:
 
     def box(self, at, size, paint, turn=(0., 0., 0.), tone=1., narrow=1.):
         """Box around a point, turned by yaw, pitch and roll; `narrow` is the size of its top."""
+        if sorted(size)[1] < self.finest:
+            return self
         place = turned(at, turn)
+        self.parts.append(len(self.vertices))
         x, y, z = (v / 2 for v in size)
         low = [place(p) for p in ((-x, -y, -z), (x, -y, -z), (x, -y, z), (-x, -y, z))]
         x, z = x * narrow, z * narrow
@@ -79,9 +86,16 @@ class Shape:
             self.face((low[k], top[k], top[m], low[m]), paint, tone)
         return self
 
-    def loft(self, at, rings, paint, turn=(0., 0., 0.), sides=14, tone=1., square=1., rough=0., pleats=0., seed=1):
+    def loft(self, at, rings, paint, turn=(0., 0., 0.), sides=14, tone=1., square=1., rough=0., pleats=0., seed=1, ends=True):
         """Smooth solid through ovals: (height, half width, half depth, shift in x, shift in z), the last two 0 when left out.
-        `square` below 1 makes them squarer, `rough` dents them, `pleats` folds them, the most at the ends."""
+        `square` below 1 makes them squarer, `rough` dents them, `pleats` folds them, the most at the ends;
+        without `ends` it is left open."""
+        if self.finest:
+            widest = 2 * max(max(ring[1:3]) for ring in rings)
+            if widest < self.finest:
+                return self
+            sides = min(sides, max(5, round(math.pi * widest / (3 * self.finest))))
+        self.parts.append(len(self.vertices))
         place, rng = turned(at, turn), Random(seed)
         count, points = len(rings), []
         for n, ring in enumerate(rings):
@@ -109,6 +123,8 @@ class Shape:
                 m = (k + 1) % sides
                 for j, i, side in ((n, k, k), (n, m, k + 1), (n + 1, m, k + 1), (n, k, k), (n + 1, m, k + 1), (n + 1, k, k)):
                     self.add(points[j][i], normals[j][i], paint, tone, abs(2 * side / sides - 1), marks[j] / marks[-1])
+        if not ends:
+            return self
         axis = across(between(points[0][0], points[0][sides // 4]), between(points[0][0], points[0][sides // 2]))
         for row, near in ((points[0], points[1]), (points[-1], points[-2])):
             way = axis if sum(v * w for v, w in zip(axis, between(near[0], row[0]))) > 0 else tuple(-v for v in axis)
@@ -129,9 +145,20 @@ class Shape:
         end = radius if end is None else end
         return self.loft(a, ((0, radius, radius), (long, end, end)), paint, turn, sides, tone)
 
+    def beam(self, a, b, thick, paint, tone=1.):
+        """Square bar between two points."""
+        d = between(a, b)
+        long = math.sqrt(sum(v * v for v in d))
+        middle = tuple((p + q) / 2 for p, q in zip(a, b))
+        return self.box(middle, (thick, thick, long), paint, (math.atan2(d[0], d[2]), -math.asin(d[1] / long), 0.), tone)
+
     def sheet(self, surface, columns, rows, paint, tone=1., thick=.008, inner=.75):
         """Thin sheet with two faces: `surface(u, v)` gives the point for u and v from 0 to 1."""
+        if self.finest:
+            columns = self.fewer(columns, [surface(i / columns, .5) for i in range(columns + 1)])
+            rows = self.fewer(rows, [surface(.5, j / rows) for j in range(rows + 1)])
         grid = [[surface(i / columns, j / rows) for i in range(columns + 1)] for j in range(rows + 1)]
+        self.parts.append(len(self.vertices))
         normals = [[across(between(grid[max(0, j - 1)][i], grid[min(rows, j + 1)][i]),
                            between(grid[j][max(0, i - 1)], grid[j][min(columns, i + 1)])) for i in range(columns + 1)] for j in range(rows + 1)]
         for side in (0, 1):
@@ -145,6 +172,40 @@ class Shape:
                             normal = tuple(-n for n in normal)
                         self.add(point, normal, paint, shade, (i + a) / columns, (j + b) / rows)
         return self
+
+
+    def fewer(self, count, line):
+        """Steps enough for a line of a sheet: half as many while they stay too small to see."""
+        step = sum(math.dist(a, b) for a, b in zip(line, line[1:])) / count
+        while count > 3 and count % 2 == 0 and step < 3 * self.finest:
+            count, step = count // 2, 2 * step
+        return count
+
+
+def simpler(make, finest, *values):
+    """The same model for the eye far away, without what is smaller than `finest` metres."""
+    Shape.finest = finest
+    try:
+        return make(*values)
+    finally:
+        Shape.finest = 0.
+
+
+SMALL = .6          # metres: size of the parts which go first when a model is taken apart
+
+
+def lowest(shape, share):
+    """The vertices of what is left of a model when it is taken apart from its top: a share of its parts, without the small ones."""
+    if share >= 1:
+        return shape.vertices
+    marks = sorted({0, *shape.parts, len(shape.vertices)})
+    parts = [shape.vertices[a:b] for a, b in zip(marks, marks[1:])]
+    parts = [part for part in parts if max(max(part[k::8]) - min(part[k::8]) for k in range(3)) > SMALL] or parts
+    order = sorted(range(len(parts)), key=lambda n: sum(parts[n][1::8]) / (len(parts[n]) // 8))
+    left = array("f")
+    for n in sorted(order[:max(1, math.ceil(share * len(parts)))]):
+        left.extend(parts[n])
+    return left
 
 
 def level(tone):

@@ -1,6 +1,9 @@
 """The first camp of the quarry: what stands there, in metres, turned by an angle (0 looks towards +z)."""
 import math
 
+from .pond import flooded_cells
+from .ruins import solid_circles
+
 DEPOT = (73., 82.)
 HOME = (72., 88.)           # in front of the depot: tools and loads are taken and left there
 FIRE = (55., 97.)
@@ -14,10 +17,16 @@ BEDS = tuple((x + 1.2 * math.sin(turn), z + 1.2 * math.cos(turn), turn) for x, z
 SOLID = ((*HUT[:2], 3.2), (*DEPOT, 3.6), (*FIRE, .9), (*RACK[:2], .9), (*WATER[:2], 1.2))
 
 
-def closed_cells(terrain):
+def solids(gone=()):
+    """(x, z, radius) of all that stands on the map, without the ruins which are `gone`."""
+    return *SOLID, *solid_circles(gone)
+
+
+def closed_cells(terrain, gone=()):
+    """Cells under the camp, the deep water and the ruins, except those which are `gone`."""
     size = terrain.cell_m
-    found = set()
-    for x, z, radius in SOLID:
+    found = flooded_cells(terrain)
+    for x, z, radius in solids(gone):
         for j in range(int((z - radius) / size), int((z + radius) / size) + 1):
             for i in range(int((x - radius) / size), int((x + radius) / size) + 1):
                 if math.hypot((i + .5) * size - x, (j + .5) * size - z) < radius:

@@ -4,13 +4,17 @@ import math
 import time
 
 from reclaim.game import Game, register
+from reclaim.nature import flourish
 from reclaim.quality import LEVELS
+from reclaim.visit import WalkCamera
 
 COPIES = 5
-FRAMES = 30         # timed, once the relief and its objects are there
+FRAMES = 18         # timed, once the relief and its objects are there
 VIEWS = {"whole": (262, 262, 35, 45, 560), "start": (262, 262, 35, 38, 300), "low": (200, 330, 200, 18, 130),
          "horizon": (262, 262, 250, 7, 170), "near": (425, 150, 60, 22, 34),
-         "camp": (58, 97, 200, 14, 10), "waste": (91, 119, 200, 16, 12)}
+         "camp": (58, 97, 200, 14, 10), "giant": (194, 312, 115, 14, 62),
+         "plant": (412, 200, -20, None, 0), "grass": (92, 112, 40, None, 0),
+         "pond": (142, 70, 118, None, 0), "grove": (190, 72, -55, None, 0)}      # the last ones on foot
 CASES = [(level, view) for level in LEVELS for view in VIEWS]
 
 register(ui)
@@ -19,6 +23,7 @@ for level, view in CASES:
     for name in ("ms", "python", "load", "objects"):
         ui.register(f"cost_{level.name}_{view}_{name}", "out", kind="number")
 game = Game()
+flourish(game.world.settlement)
 case = 0
 since = None
 times, costs = [], []
@@ -32,9 +37,12 @@ def draw(ui):
     level, view = CASES[case]
     x, z, yaw, pitch, distance = VIEWS[view]
     terrain, camera, renderer = game.world.terrain, game.camera, game.renderer
-    camera.x, camera.z, camera.yaw, camera.pitch = x, z, math.radians(yaw), math.radians(pitch)
+    camera.x, camera.z, camera.yaw, camera.pitch = x, z, math.radians(yaw), math.radians(pitch or 0)
     camera.distance = camera.wanted = distance
     camera.update(terrain, 1)
+    if pitch is None:
+        camera = WalkCamera()
+        camera.yaw, camera.place = math.radians(yaw), (x, terrain.height(x, z) + 1.65, z)
     now = time.perf_counter()
     since = since or now
     if renderer.waiting(terrain, level, camera.eye) or renderer.changed or renderer.level != level:
@@ -43,9 +51,12 @@ def draw(ui):
     name = f"cost_{level.name}_{view}_"
     if not times:
         ui.shared[name + "load"] = now - since
-    things = game.things.draws(ui, game.world, camera, None, 0)
+    things = game.things.draws(ui, game.world, camera, None, 0) + game.nature.draws(ui, game.world.settlement, camera, level, 0)
+    if game.nature.missing or game.nature.wanted or game.nature.making:       # some plants are still to be made
+        renderer.draw(ui, terrain, camera, level, None, None, 604, things, 0, game.nature.mirror)
+        return
     for _ in range(COPIES):
-        renderer.draw(ui, terrain, camera, level, None, None, 604, things)
+        renderer.draw(ui, terrain, camera, level, None, None, 604, things, 0, game.nature.mirror)
     times.append(now)
     if len(times) == FRAMES + 8:
         ui.shared[name + "ms"] = 1000 * (times[-1] - times[8]) / (FRAMES - 1) / COPIES

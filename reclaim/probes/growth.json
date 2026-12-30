@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "name": "growth",
+  "title": "Du désert à la forêt",
+  "presentation": "..",
+  "probe": "growth.py",
+  "script": "growth.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "desert",
+      "channel": "reclaim_trees",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "desert",
+      "channel": "reclaim_living",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "desert",
+      "channel": "reclaim_water",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "desert",
+      "channel": "reclaim_seeds",
+      "op": "eq",
+      "value": 40
+    },
+    {
+      "snapshot": "planted",
+      "channel": "reclaim_seeds",
+      "op": "eq",
+      "value": 39
+    },
+    {
+      "snapshot": "planted",
+      "channel": "reclaim_spots",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "day5",
+      "channel": "reclaim_seeds",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "day5",
+      "channel": "reclaim_spots",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "day5",
+      "channel": "reclaim_trees",
+      "op": "ge",
+      "value": 28
+    },
+    {
+      "snapshot": "day45",
+      "channel": "reclaim_trees",
+      "op": "ge",
+      "value": 60
+    },
+    {
+      "snapshot": "day45",
+      "channel": "reclaim_water",
+      "op": "gt",
+      "value": 0
+    },
+    {
+      "snapshot": "day45",
+      "channel": "nature_left",
+      "op": "eq",
+      "value": 0
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "desert.png",
+    "planted.png",
+    "day5.png",
+    "day16.png",
+    "day30.png",
+    "day45.png"
+  ],
+  "visual_review": true
+}
