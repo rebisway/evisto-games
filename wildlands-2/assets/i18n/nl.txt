@@ -2090,3 +2090,4 @@ slab => plaat
 bench => bank
 seat => stoel
 rover => rover
+Press E / Y to take the cable => Druk op E / Y om de kabel te nemen

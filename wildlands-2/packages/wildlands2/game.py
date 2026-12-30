@@ -792,6 +792,8 @@ def draw_localized(ui, session):
     hint_line = ""
     if sanctuary and world.stage==10 and not session.overlook:
         hint_line = "R  Replay the finale"
+    elif islands and world.cable(session.local_position()) and not session.overlook:
+        hint_line = translate("Press E / Y to take the cable")
     elif completed_closure(session) and not session.overlook:
         hint_line = "R  Replay the mission ending"
     elif session.overlook:

@@ -10,7 +10,7 @@ from .campaign import (ARCHIVES, AWAKENING, DEPTHS, FORGE, GRID, ISLANDS, OBSERV
 from .depths import ROUTE, Depths
 from .finale import CLOAK, CLOTH, cuboid
 from .forge import ALLOY, GEAR_TEETH, AncientForge
-from .islands import RING_TARGETS, SkyIslands
+from .islands import CABLE, RING_TARGETS, SkyIslands
 from .observatory import BIRD, FAINT, LAMP, MIRRORS, Observatory
 from .power_grid import CIRCUIT, FREQUENCIES, PowerGrid
 from .sanctuary import ANGLES, Sanctuary
@@ -229,6 +229,16 @@ def aircraft(parts):
         yield from group
 
 
+def rope():
+    """Cable from its low end, in short level pieces."""
+    top, foot = CABLE
+    run = [a-b for a, b in zip(top, foot)]
+    count = abs(run[2])*5
+    for index in range(count):
+        share = (index+.5)/count
+        yield tuple(part*share for part in run), (.06, .1, abs(run[2])/count), STONE
+
+
 def journey_draws(ui, session):
     """Secrets in sight and markers placed on the map."""
     meshes, position = session.finale_meshes, session.position
@@ -272,6 +282,8 @@ def mission_draws(ui, session):
         show(region, (x+dx/away*.9, y, z+dz/away*.9), height, handle,
              math.atan2(-dx, -dz)/math.tau)
 
+    if isinstance(world, SkyIslands) and world.stage >= 8:
+        show(ISLANDS, CABLE[1], 4.2, upload(ui, meshes, "cable", rope))
     if isinstance(world, PowerGrid) and world.generator and not world.online:
         relays = world.layout["relays"]
         for index, target in enumerate(FREQUENCIES):

@@ -2090,3 +2090,4 @@ slab => Platte
 bench => Bank
 seat => Sitz
 rover => Rover
+Press E / Y to take the cable => E / Y drücken, um das Seil zu nehmen

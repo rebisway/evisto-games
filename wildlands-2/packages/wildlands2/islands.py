@@ -9,6 +9,7 @@ from .world import ACTIVE, COPPER, LIT, PLANK, STONE, World
 
 RING_TARGETS = (0,90,180)
 AIRCRAFT_PARTS = ("Frame","Sail","Cores","Rudder")
+CABLE = (14,29,80),(10,0,12) # pads of the way back to the valley: last island, foot of the lift
 GOALS = (
     "Gather six pieces of lightstone from the two outcrops",
     "Assemble the grappling hook at the bench",
@@ -56,6 +57,10 @@ class SkyIslands(World):
                     self.platforms[x,z] = y
                     for dy in range(min(7,edge+2+(x*7+z*13)%3)):
                         self.blocks[x,y-dy,z] = MOSS if dy==0 else STONE
+        x,y,z = CABLE[0]
+        self.platforms[x,z] = y
+        for pad in CABLE:
+            self.put(pad,PLANK)
         for index,cell in enumerate(self.layout["stone"]):
             if index not in self.stone:
                 self.put(cell,LIT)
@@ -216,7 +221,21 @@ class SkyIslands(World):
         self.travel = start,end,elapsed,duration,mode
         return position,False
 
+    def cable(self,position):
+        """Other end of the cable when the player stands near a pad, or None. It opens with the sanctuary."""
+        if self.stage<8 or self.travel:
+            return None
+        for (x,y,z),(a,b,c) in (CABLE,CABLE[::-1]):
+            if math.dist(position,(x+.5,y+1,z+.5))<1.3:
+                return [a+.5,b+1,c+.5]
+        return None
+
     def interact(self,position,choice=None):
+        end = self.cable(position)
+        if end:
+            start = CABLE[end[1]>2]
+            self.travel = ([start[0]+.5,start[1]+1,start[2]+.5],end,0.,7.,"cable")
+            return True
         if self.stage==self.RIG:
             return self.rig.take(position)
         target = self.next_action(position)
@@ -277,6 +296,11 @@ def islands_architecture(layout):
     for x,z in ((21,19),(26,31)):
         for y in range((23 if x==21 else 25)+1,(23 if x==21 else 25)+4):
             blocks[x+1,y,z] = MASONRY
+    # A lantern on a post marks both ends of the cable.
+    for x,y,z in CABLE:
+        for dy in (1,2,3):
+            blocks[x+1,y+dy,z] = MASONRY
+        blocks[x+1,y+4,z] = LIT
     for bx,by,bz in layout["beacons"]:
         x,y,z = math.floor(bx),math.floor(by),math.floor(bz)
         for dx in (-2,-1,0,1,2):
