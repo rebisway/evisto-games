@@ -114,10 +114,10 @@ class Things:
         for basin in terrain.basins:
             if not basin.stage and sees(basin.x, terrain.height(basin.x, basin.z), basin.z, 5):
                 height = max(terrain.height(*basin.at(a, b)) for a, b in ((0, 4), (4, 0), (0, -4), (-4, 0)))
-                found.append(({**self.mark(ui, (basin.x, height, basin.z), RADIUS), "mesh": self.mesh(ui, "wide_ring", ring, .97)}, None))
+                found.append((self.wide_mark(ui, (basin.x, height, basin.z), RADIUS), None))
         if chosen and chosen[0] == "place":
             place = town.yard.places[chosen[1]]
-            found.append((self.mark(ui, (place.x, max(terrain.height(*point) for point in place.corners), place.z), 1.3 * max(place.plan.half)), None))
+            found.append((self.wide_mark(ui, (place.x, max(terrain.height(*point) for point in place.corners), place.z), 1.3 * max(place.plan.half)), None))
         if chosen and chosen[0] == "item" and not town.items[chosen[1]].gone:
             item = town.items[chosen[1]]
             found.append((self.mark(ui, (item.x, terrain.height(item.x, item.z), item.z), 1.1), None))
@@ -147,6 +147,10 @@ class Things:
     def mark(self, ui, at, size):
         return {"mesh": self.mesh(ui, "ring", ring), "at": (at[0], at[1] + .12, at[2]), "scale": size,
                 "color": THING, "params": (1, 2, 0, 0), "pick": False}
+
+    def wide_mark(self, ui, at, size):
+        """The same around something large, with a thinner line."""
+        return {**self.mark(ui, at, size), "mesh": self.mesh(ui, "wide_ring", ring, .97)}
 
     def light(self, terrain, x, z):
         size = terrain.cell_m

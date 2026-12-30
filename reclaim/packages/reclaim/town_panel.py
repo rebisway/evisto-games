@@ -4,12 +4,12 @@ import math
 from .agents import TOOLS
 from .basins import RADIUS
 from .chores import Build, Craft, Dig, Haul, Sort, Water
-from .places import TO_BUILD
+from .places import PLANS, TO_BUILD
 from .planting import Spot
 from .ruins import RUINS
 from .salvage import KEPT
 from .watering import THIRSTY
-from .workshop import RECIPES, Workshop
+from .workshop import Workshop
 
 BASIN = "basin"             # what is in the hand when a hollow is to be dug
 EIGHTH = math.tau / 8       # turn of a place in the hand
@@ -37,36 +37,27 @@ def doing(tr, town, agent):
     return tr(agent.state)
 
 
-def draw_town(game, ui, tr):
-    """Collecting, the depot, and a button for each inhabitant."""
+def draw_town(game, bar, tr):
+    """Collecting, planting, building, the workshop, then a portrait for each inhabitant."""
     town = game.world.settlement
-    if chosen_shop(game):       # it takes the whole width
-        draw_shop(game, ui, tr, town.yard)
-        return
-    if ui.button(tr("collecting" if game.collecting else "collect")) or ui.key("c"):
+    if bar.add("collect", tr("collecting" if game.collecting else "collect"), "C", on=game.collecting):
         game.collecting, game.planting, game.placing = not game.collecting, None, None
         game.selected = game.chosen = None
-    ui.same_line()
-    draw_seeds(game, ui, tr)
-    ui.same_line()
-    draw_build(game, ui, tr)
-    if game.placing:            # no width left for the rest
+    draw_seeds(game, bar, tr)
+    draw_build(game, bar, tr)
+    if game.placing or game.planting:       # their choices take the room of the rest
         return
+    if town.yard.workshops:
+        draw_shop(game, bar, tr, town.yard)
     if game.chosen and game.chosen[0] == "ruin":
-        draw_order(ui, tr, town, game.chosen[1])
+        draw_order(bar, tr, town, game.chosen[1])
     if game.chosen and game.chosen[0] == "place" and not town.yard.places[game.chosen[1]].built:
-        ui.same_line()
-        if ui.button(tr("give_up")) or ui.key("x"):
+        if bar.add("give_up", tr("give_up"), "X"):
             town.give_up(town.yard.places[game.chosen[1]])
             game.chosen = None
-    if town.yard.workshops:
-        ui.same_line()
-        draw_shop(game, ui, tr, town.yard)
-    ui.same_line()
-    ui.text(tr("depot", town.yard.total, town.yard.capacity, town.left))
+    bar.gap()
     for agent in town.agents:
-        ui.same_line()
-        if ui.button(tr("person", agent.name, doing(tr, town, agent))):
+        if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id)):
             game.chosen, game.selected, game.collecting = ("agent", agent.id), None, False
             game.planting = game.placing = None
             game.camera.x, game.camera.z, game.camera.approach = agent.x, agent.z, None
@@ -83,25 +74,13 @@ def chosen_shop(game):
     return place if place in game.world.settlement.yard.workshops else None
 
 
-def draw_shop(game, ui, tr, yard):
-    """The way to the workshop, then what can be made there with what it takes, in orange when the camp has not enough of it."""
+def draw_shop(game, bar, tr, yard):
+    """The way to the workshop, whose window opens beside the scene, see shop_window.py."""
     shop = chosen_shop(game)
-    if ui.button(tr("leave_shop" if shop else "craft_shop") + " (H)") or ui.key("h"):
+    if bar.add("craft_shop", tr("leave_shop" if shop else "craft_shop"), "H", on=bool(shop), badge=str(sum(len(one.orders) for one in yard.workshops) or "")):
         following = None if shop else ("place", yard.places.index(yard.workshops[0]))
         game.clear()
         game.chosen = following
-    if not shop:
-        return
-    for name, recipe in RECIPES.items():
-        ui.same_line()
-        if ui.button(tr("make", tr(name), shop.orders.count(name))):
-            yard.order(shop, name)
-        if shop.orders.count(name):
-            ui.same_line()
-            if ui.button("−##" + name):
-                shop.cancel(name)
-        ui.same_line()
-        ui.text(amounts(tr, recipe.inputs), color="#9BC48A" if yard.enough(name) else "#E8A33D")
 
 
 def amounts(tr, kilograms):
@@ -109,48 +88,50 @@ def amounts(tr, kilograms):
     return ", ".join(tr("amount", tr(kind), kg) for kind, kg in kilograms.items())
 
 
-def draw_build(game, ui, tr):
+def draw_build(game, bar, tr):
     """Building: a button for each place, with what it asks for."""
-    if ui.button(tr("stop_building" if game.placing else "build")) or ui.key("o"):
+    if bar.add("build", tr("stop_building" if game.placing else "build"), "O", on=bool(game.placing)):
         kind = None if game.placing else TO_BUILD[0]
         game.clear()
         game.placing = kind
     if game.placing:
+        bar.gap()
         for kind in (*TO_BUILD, BASIN):
-            ui.same_line()
-            if ui.button(("» " if kind == game.placing else "") + tr(kind)):
+            cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
+            if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
                 game.placing = kind
-        if game.placing == BASIN:
-            return
-        ui.same_line()
-        if ui.button(tr("turn_place")) or ui.key("x"):
+        if game.placing != BASIN and bar.add("turn_place", tr("turn_place"), "X"):
             game.turn = (game.turn + EIGHTH) % math.tau
+        bar.gap()
 
 
-def draw_seeds(game, ui, tr):
+def draw_seeds(game, bar, tr):
     """Planting, and the seed in the hand."""
-    nature = game.world.settlement.nature
-    kinds = list(nature.seeds)
-    if ui.button(tr("stop_planting") if game.planting else tr("plant", sum(nature.seeds.values()))) or ui.key("v"):
-        game.planting = None if game.planting else next((kind for kind in kinds if nature.seeds[kind]), kinds[0])
+    seeds = game.world.settlement.nature.seeds
+    kinds = list(seeds)
+    if bar.add("plant", tr("stop_planting" if game.planting else "plant"), "V", on=bool(game.planting), badge=str(sum(seeds.values()))):
+        game.planting = None if game.planting else next((kind for kind in kinds if seeds[kind]), kinds[0])
         game.collecting, game.selected, game.chosen, game.placing, game.refused = False, None, None, None, None
     if game.planting:
-        ui.same_line()
-        if ui.button(tr("seed", tr(game.planting), nature.seeds[game.planting])) or ui.key("b"):
+        bar.gap()
+        for kind in kinds:
+            if bar.add(kind, tr(kind), on=kind == game.planting, badge=str(seeds[kind]), dim=not seeds[kind]):
+                game.planting = kind
+        if bar.ui.key("b"):
             game.planting = kinds[(kinds.index(game.planting) + 1) % len(kinds)]
+        bar.gap()
 
 
 def tools_for(tr, task):
     return ", ".join(tr(name) for name, (_, tasks) in TOOLS.items() if task in tasks)
 
 
-def draw_order(ui, tr, town, ruin):
+def draw_order(bar, tr, town, ruin):
     """The button which has a ruin taken apart, or not any more."""
     if not town.whole[ruin]:
         return
     ordered = town.ordered(ruin)
-    ui.same_line()
-    if ui.button(tr("leave_ruin" if ordered else "take_apart")) or ui.key("x"):
+    if bar.add("take_apart", tr("leave_ruin" if ordered else "take_apart"), "X", on=ordered):
         town.take_apart(ruin, not ordered)
 
 

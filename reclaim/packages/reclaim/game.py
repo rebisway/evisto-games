@@ -15,16 +15,19 @@ from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
 from .saving import Saving
+from .shop_window import SHARE, ShopWindow
 from .texts import translator
 from .things import Things
-from .town_panel import BASIN, amounts, describe, draw_town, growing
+from .toolbar import GOOD, PALE, TEXT, Toolbar
+from .town_panel import BASIN, amounts, chosen_shop, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .workshop import new_place
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
         "c", "x", "v", "b", "p", "n", "o", "h", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "reclaim_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
-SCENE_HEIGHT = 571
+SCENE_HEIGHT = 556
+SCENE_SHAPE = .4544         # the same, against the width of the widget
 CAMP = (66., 98.)            # first point looked at
 BRUSH = 5.                  # metres around the pointer, to mark the waste
 HOLE = 1.2                  # the same to show where a seed goes, and to take it back
@@ -56,6 +59,7 @@ class Game:
         self.things = Things()
         self.nature = NatureView()
         self.saving = Saving()
+        self.bar, self.shop_window = Toolbar(), ShopWindow()
         self.begun = False          # the saved game has been looked for
         self.asked = 0.             # seconds left to confirm a new game
         self.collecting = False     # the pointer is the brush which marks the waste
@@ -89,8 +93,16 @@ class Game:
         self.things.planned = self.plan()
         things = self.things.draws(ui, self.world, camera, self.chosen, dt, brush if self.collecting else 0, self.visit)
         things += self.nature.draws(ui, self.world.settlement, camera, self.quality.level, dt)
+        shop = chosen_shop(self)
+        if shop:                    # its window stands beside the scene
+            ui.begin_columns([1 - SHARE, SHARE])
         self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
                                           hovered, self.selected, SCENE_HEIGHT, things, brush, self.nature.mirror))
+        if shop:
+            ui.next_column()
+            if not self.shop_window.draw(ui, translator(ui.lang), self.world.settlement.yard, shop, SCENE_SHAPE / SHARE):
+                self.chosen = None
+            ui.end_columns()
         turning = self.visit.look(ui, not (self.collecting or self.planting or self.placing))
         self.approach(turning or self.left_down)
         if ui.key("escape"):
@@ -139,42 +151,38 @@ class Game:
         self.saving.begin(self.world.clock.tick)
 
     def draw_header(self, ui, tr):
-        clock = self.world.clock
-        if ui.key("space"):
+        clock, bar, quality = self.world.clock, self.bar, self.quality
+        bar.begin(ui)
+        if bar.add("play" if clock.paused else "pause", tr("go_on" if clock.paused else "stop"), tr("space"), on=clock.paused) or ui.key("space"):
             clock.paused = not clock.paused
+        if bar.add("speed", tr("speed", clock.speed), "1–4", badge=f"×{clock.speed}"):
+            clock.speed = SPEEDS[(SPEEDS.index(clock.speed) + 1) % len(SPEEDS)]
         for key, speed in enumerate(SPEEDS, 1):
             if ui.key(str(key)):
                 clock.speed = speed
         saved = ui.data.get(DAY_KEY)
         clock.day_seconds = saved if saved in DAY_LENGTHS else DEFAULT_DAY
-        if ui.button(tr("day", clock.day_seconds // 60)) or ui.key("t"):
+        if bar.add("day", tr("day", clock.day_seconds // 60), "T", badge=f"{clock.day_seconds // 60} min"):
             following = (DAY_LENGTHS.index(clock.day_seconds) + 1) % len(DAY_LENGTHS)
             clock.day_seconds = ui.data[DAY_KEY] = DAY_LENGTHS[following]
-        ui.same_line()
-        quality = self.quality
         quality.choose(ui.data.get(SAVE_KEY))
         shown = tr(quality.level.name)
-        if ui.button(tr("quality", tr("auto", shown) if quality.choice == "auto" else shown)) or ui.key("g"):
+        if bar.add("quality", tr("quality", tr("auto", shown) if quality.choice == "auto" else shown), "G"):
             ui.data[SAVE_KEY] = quality.following()
-        ui.same_line()
-        draw_visit(self, ui, tr)
-        ui.same_line()
-        ui.text(f"{self.when(tr)} · {tr('paused') if clock.paused else f'×{clock.speed}'}")
-        ui.same_line()
-        if ui.button(tr("sure" if self.asked else "new_game")):
+        draw_visit(self, bar, tr)
+        if bar.add("new_game", tr("sure" if self.asked else "new_game"), on=bool(self.asked)):
             if self.asked:
                 self.restart()
             self.asked = 0. if self.asked else ASKED
-        nature = self.world.settlement.nature
-        if nature.trees or self.planting:
-            ui.same_line()
-            ui.text(tr("trees", nature.trees, 100 * nature.living), color="#9BC48A")
+        bar.gap()
+        draw_town(self, bar, tr)
+        town = self.world.settlement
         if ui.key("f"):
             ui.data[RATE_KEY] = not ui.data.get(RATE_KEY)
-        if ui.data.get(RATE_KEY):
-            ui.same_line()
-            ui.text(tr("rate", self.rate.fps, self.rate.worst), color="#9BB0B4")
-        draw_town(self, ui, tr)
+        last = ((tr("rate", self.rate.fps, self.rate.worst), PALE) if ui.data.get(RATE_KEY)
+                else (tr("trees", town.nature.trees, 100 * town.nature.living), GOOD))
+        bar.figures((self.when(tr), TEXT), (tr("depot", town.yard.total, town.yard.capacity, town.left), TEXT), last)
+        bar.end()
 
     def clear(self):
         self.selected = self.chosen = self.planting = self.placing = self.refused = None

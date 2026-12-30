@@ -10,12 +10,26 @@ channels "{out}/values.txt" start
 key h
 wait 60
 shot {out}/shop.png
-move 830 131
+move 1500 418
 wait 20
-click 830 131
+click 1500 418
 wait 40
 channels "{out}/values.txt" ordered
 shot {out}/ordered.png
+move 1500 540
+wait 20
+click 1500 540
+wait 30
+channels "{out}/values.txt" three
+move 1386 695
+wait 30
+shot {out}/cancel.png
+click 1386 695
+wait 30
+channels "{out}/values.txt" cancelled
+move 711 104
+wait 30
+shot {out}/name.png
 key j
 wait 200
 shot {out}/craft.png

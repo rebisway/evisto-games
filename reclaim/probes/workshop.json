@@ -10,10 +10,12 @@
   "checks": [
     {"snapshot": "start", "channel": "reclaim_orders", "op": "eq", "value": 0},
     {"snapshot": "ordered", "channel": "reclaim_orders", "op": "eq", "value": 2},
+    {"snapshot": "three", "channel": "reclaim_orders", "op": "eq", "value": 3},
+    {"snapshot": "cancelled", "channel": "reclaim_orders", "op": "eq", "value": 2},
     {"snapshot": "end", "channel": "reclaim_orders", "op": "eq", "value": 0},
     {"snapshot": "end", "channel": "reclaim_barrows", "op": "eq", "value": 1},
     {"snapshot": "end", "channel": "reclaim_boards", "op": "eq", "value": 4}
   ],
-  "artifacts": ["values.txt", "shop.png", "ordered.png", "craft.png", "push.png", "beside.png", "end.png"],
+  "artifacts": ["values.txt", "shop.png", "ordered.png", "cancel.png", "name.png", "craft.png", "push.png", "beside.png", "end.png"],
   "visual_review": true
 }

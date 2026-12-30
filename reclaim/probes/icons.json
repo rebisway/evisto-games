@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "icons",
+  "title": "Dessin des boutons",
+  "presentation": "..",
+  "probe": "icons.py",
+  "script": "icons.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [],
+  "artifacts": ["black.png", "white.png"],
+  "visual_review": true
+}

@@ -208,17 +208,16 @@ def gap(a, b):
     return (b - a + math.pi) % math.tau - math.pi
 
 
-def draw_visit(game, ui, tr):
+def draw_visit(game, bar, tr):
     """The view, then the person."""
     visit, town = game.visit, game.world.settlement
-    if ui.button(tr("view_" + (visit.view or "above"))) or ui.key("p"):
+    view = "view_" + (visit.view or "above")
+    if bar.add(view, tr(view), "P"):
         visit.next_view(town, game.camera, game.chosen)
     if visit.view is None:
-        ui.same_line()
-        if ui.button(tr("fly")):
+        if bar.add("view_fly", tr("fly")):
             visit.take_off(game.camera)
     elif visit.view != "fly":
-        ui.same_line()
-        name = tr("me") if visit.followed is None else town.agents[visit.followed].name
-        if ui.button(tr("who", name)) or ui.key("n"):
+        me = visit.followed is None
+        if bar.add("who" if me else f"person{visit.followed}", tr("who", tr("me") if me else town.agents[visit.followed].name), "N"):
             visit.next_person(town)
