@@ -1,7 +1,7 @@
 """The first camp of the quarry: what stands there, in metres, turned by an angle (0 looks towards +z)."""
 import math
 
-from .refuge import flooded_cells
+from .pond import flooded_cells
 from .ruins import solid_circles
 
 DEPOT = (73., 82.)

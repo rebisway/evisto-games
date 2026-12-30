@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 import math
 
-from .refuge import FLOODED, depth
+from .pond import FLOODED, depth
 
 WALK, RUN = 3.2, 8.         # metres in a second, whatever the speed of the game
 CLIMB = .9                  # metres per metre: nobody goes up nor down a steeper ground

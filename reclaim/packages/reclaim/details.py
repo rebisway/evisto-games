@@ -71,9 +71,9 @@ def scatter(terrain, cx, cz, part):
         i, j = terrain.cell(x, z)
         y, steep = terrain.height(x, z), terrain.slope((i, j))
         if terrain.soil(i, j) < .4:
-            if steep > .5 or terrain.soil(i, j) < -.4 * big:       # living grass is drawn by nature_view.py
+            if steep > .5 or pick > .26 or terrain.soil(i, j) < -.4 * big:      # living grass is drawn by nature_view.py
                 continue
-            kind, scale = (TUFT, .35 + .5 * big) if pick < .93 else (STONE, .1 + .3 * big ** 3)
+            kind, scale = (TUFT, .25 + .4 * big) if pick < .06 else (STONE, .06 + .34 * big ** 4)
         elif steep < .45 and pick < .55:
             # rubble gathers at the foot of the walls
             foot = max(terrain.slope((min(terrain.cells - 1, max(0, i + a)), min(terrain.cells - 1, max(0, j + b))))

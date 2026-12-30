@@ -1,5 +1,5 @@
 """Vertices of the relief: position, normal and light (sun, sky), 8 float32 each.
-The length of the normal tells the ground: 1 alive, 2 dry grass, 3 dug ground."""
+The length of the normal tells the ground: 1 alive, 2 desert, 3 dug ground."""
 from array import array
 from functools import lru_cache
 import math

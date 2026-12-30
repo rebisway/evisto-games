@@ -4,6 +4,7 @@ import math
 import time
 
 from reclaim.game import Game, register
+from reclaim.nature import flourish
 from reclaim.quality import LEVELS
 from reclaim.visit import WalkCamera
 
@@ -22,6 +23,7 @@ for level, view in CASES:
     for name in ("ms", "python", "load", "objects"):
         ui.register(f"cost_{level.name}_{view}_{name}", "out", kind="number")
 game = Game()
+flourish(game.world.settlement)
 case = 0
 since = None
 times, costs = [], []
@@ -51,10 +53,10 @@ def draw(ui):
         ui.shared[name + "load"] = now - since
     things = game.things.draws(ui, game.world, camera, None, 0) + game.nature.draws(ui, game.world.settlement, camera, level, 0)
     if game.nature.missing or game.nature.wanted or game.nature.making:       # some plants are still to be made
-        renderer.draw(ui, terrain, camera, level, None, None, 604, things)
+        renderer.draw(ui, terrain, camera, level, None, None, 604, things, 0, game.nature.mirror)
         return
     for _ in range(COPIES):
-        renderer.draw(ui, terrain, camera, level, None, None, 604, things)
+        renderer.draw(ui, terrain, camera, level, None, None, 604, things, 0, game.nature.mirror)
     times.append(now)
     if len(times) == FRAMES + 8:
         ui.shared[name + "ms"] = 1000 * (times[-1] - times[8]) / (FRAMES - 1) / COPIES

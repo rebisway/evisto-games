@@ -60,7 +60,7 @@ vec4 plant(vec3 position, vec3 n, vec2 uv, float deep)
     {
         float grain = layers(position.xz * 1.3 + position.y * vec2(1.9, 1.1), max(pixel * 1.9, 0.01)), spots = layers(position.zy * 5.0 + position.x * 2.0, max(pixel * 5.0, 0.01));
         color = mix(DARK[15], LIGHT[15], 0.65 * grain + 0.35 * spots);
-        color = mix(color, mix(vec3(0.27, 0.34, 0.15), vec3(0.45, 0.50, 0.24), spots), smoothstep(0.55, 0.85, n.y + 0.9 * (grain - 0.5)) * 0.85);
+        color = mix(color, mix(vec3(0.27, 0.34, 0.15), vec3(0.45, 0.50, 0.24), spots), smoothstep(0.55, 0.85, n.y + 0.9 * (grain - 0.5)) * 0.85 * param[3].y);
         n = bumped(position, n, 0.05 * grain + 0.012 * spots, 1.0 - smoothstep(0.02, 0.15, pixel));
     }
     vec3 way = normalize(position - seeing());
@@ -82,35 +82,8 @@ float swell(vec2 p, float time, float size)
     return 0.60 * kept(p * 0.55 + vec2(0.16, 0.10) * time, size * 0.55) + 0.28 * kept(p.yx * 1.7 - vec2(0.21, -0.13) * time, size * 1.7)
          + 0.12 * kept(p * 4.6 + vec2(-0.33, 0.27) * time, size * 4.6);
 }
-// A tree on the way of a reflection. at: place, middle and radius; shape: half height, kind, 1 for a cone, radius of the trunk.
-// seen_: metres to the nearest one, place on it, its noise; kind_: 5 and more for a trunk
-void crown(vec4 at, vec4 shape, float number, vec2 place, vec2 ahead, float climb, inout vec4 seen_, inout float kind_)
-{
-    vec2 to = at.xz - place;
-    float along = dot(to, ahead), off = to.x * ahead.y - to.y * ahead.x;
-    if (along < 0.0 || along > seen_.x || abs(off) > 1.25 * at.w)
-        return;
-    float y = LEVEL + climb * along - at.y;
-    vec2 q = vec2(off / at.w, y / shape.x);
-    if (abs(q.y) < 1.25)
-    {
-        float puff = kept(vec2(off, y) * 0.75 + number, 0.03);
-        float out_ = shape.z > 0.5 ? abs(q.x) + 0.45 * (puff - 0.5) - 0.5 + 0.5 * q.y : length(q) + 0.9 * (puff - 0.5) - 1.0;
-        if (out_ < 0.0 && abs(q.y) < 1.1)
-        {
-            seen_ = vec4(along, q, puff);
-            kind_ = shape.y;
-            return;
-        }
-    }
-    if (y < 0.0 && abs(off) < shape.w)
-    {
-        seen_.x = along;
-        kind_ = 5.0 + shape.y;
-    }
-}
 // Still water: its bottom through a depth of uv.x metres, the sky and the trees of its banks on it.
-// param[3]: place of the eye, then the time
+// param[1].y: 1 when image1 holds its mirror; param[3]: place of the eye, then the time
 vec4 water(vec3 position, vec2 uv, float deep)
 {
     vec3 way = normalize(position - param[3].xyz);
@@ -133,29 +106,24 @@ vec4 water(vec3 position, vec2 uv, float deep)
     vec3 body = vec3(0.010, 0.112, 0.128) * (0.45 + 0.75 * sun);
     vec3 color = under * left + body * (1.0 - exp(-path * 0.62));
 
-    // what it reflects: the sky, the grass of the bank, then the trees one by one
+    // what it reflects: the picture of the scene seen from under the water, see render.py, or only the sky and the bank
     vec3 back = reflect(way, n);
     back.y = abs(back.y);
+    vec3 mirror;
+    if (param[1].y > 0.5)
+    {
+        vec4 end = vec4(position + 16.0 * vec3(back.x, -back.y, back.z), 1.0);
+        float ahead = max(dot(vec4(param[4].w, param[5].w, param[6].w, param[7].w), end), 0.1);
+        vec2 at = 0.5 + 0.5 * vec2(dot(vec4(param[4].x, param[5].x, param[6].x, param[7].x), end), dot(vec4(param[4].y, param[5].y, param[6].y, param[7].y), end)) / ahead;
+        mirror = textureLod(image1, clamp(vec2(at.x, 1.0 - at.y), 0.002, 0.998), 0.0).rgb;
+    }
+    else
+        mirror = heaven(back, 0.02);
+    mirror *= mirror;
     vec2 from = (place - POND.xy) / vec2(1.35, 1.0), run = back.xz / vec2(1.35, 1.0);
     float a = dot(run, run), b = dot(from, run), c = dot(from, from) - (POND.z - 7.0) * (POND.z - 7.0);
     float t = (-b + sqrt(max(b * b - a * c, 0.0))) / max(a, 1e-4), high = t * back.y;
     vec2 bank = place + t * back.xz;
-    vec3 mirror = heaven(back, 0.02);
-    mirror *= mirror;
-    float flat_ = max(length(back.xz), 1e-3), climb_ = back.y / flat_;
-    vec2 ahead = back.xz / flat_;
-    vec4 seen_ = vec4(1e6, 0.0, 0.0, 0.0);
-    float kind_ = -1.0;
-    // CROWNS
-    if (kind_ > 4.5)
-        mirror = kind_ == 6.0 ? vec3(0.50, 0.48, 0.42) : vec3(0.09, 0.065, 0.045);
-    else if (kind_ > -0.5)
-    {
-        int kind = kind_ == 3.0 ? 2 : kind_ == 4.0 ? 3 : int(kind_);
-        vec3 leaf = mix(DARK[kind], LIGHT[kind], clamp(1.6 * seen_.w - 0.35, 0.0, 1.0));
-        float lit_ = clamp(0.35 + 0.45 * seen_.z + 0.5 * seen_.y * (ahead.y * SUN.x - ahead.x * SUN.z) - 0.4 * dot(ahead, SUN.xz) + 1.1 * (seen_.w - 0.5), 0.0, 1.0);
-        mirror = leaf * leaf * 1.5 * (SUNLIGHT * 0.75 * lit_ + SKYLIGHT * (0.35 + 0.3 * seen_.z));
-    }
     float blades = kept(bank * 2.6, 0.05), tops = 0.55 + 0.9 * blades + 0.9 * smoothstep(0.45, 0.65, kept(bank * 0.12, 0.02));
     vec3 reed = mix(vec3(0.16, 0.22, 0.08), vec3(0.42, 0.48, 0.22), clamp(blades + 0.25 * high - 0.2, 0.0, 1.0));
     mirror = mix(mirror, reed * reed * 1.4, 1.0 - smoothstep(tops - 0.25, tops, high));
@@ -167,10 +135,6 @@ vec4 water(vec3 position, vec2 uv, float deep)
 """
 
 
-def nature(pond, bank, level, crowns):
-    """The text for a pond: its middle, the metres from there to the trees, the altitude of the water, and the trees
-    it reflects, see plants.mirrored."""
-    # one call for each: drivers are very slow to read an array of constants in a loop
-    calls = "\n    ".join("crown(vec4(%.2f, %.2f, %.2f, %.2f), vec4(%.2f, %.1f, %.1f, %.2f), %.1f, place, ahead, climb_, seen_, kind_);" % (*at, *shape, 5.3 * k)
-                         for k, (at, shape) in enumerate(crowns))
-    return "const vec3 POND = vec3(%f, %f, %f);\nconst float LEVEL = %f;\n" % (*pond, bank, level) + NATURE.replace("// CROWNS", calls)
+def nature(pond, bank):
+    """The text for a pond: its middle, and the metres from there to the trees."""
+    return "const vec3 POND = vec3(%f, %f, %f);\n" % (*pond, bank) + NATURE

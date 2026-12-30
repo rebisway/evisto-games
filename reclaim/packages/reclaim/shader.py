@@ -1,6 +1,7 @@
 """Shader of the scene: ground, rock, sky and things, with the light of the sun and the haze."""
 
 # param[1].x: 0 relief, up to 0.125 shadow on the ground, see shadows.py, 0.25 things of the game, 0.5 stones, 0.75 tufts, 1 sky
+# param[1].z of the relief: altitude of the pond, see render.py, 0 without water
 # param[1].y of the relief: radius of the brush, 25.5 m for 1; its centre then takes the place of the cell under the pointer
 # param[3] of the things: x light of the sun, y mark, from 0 to 1, 2 bright without light, 3 and more colour of an inhabitant
 # param[3] of the stones and tufts: x light of the sun
@@ -199,7 +200,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float broad = layers(place * 0.07 + 5.0, 0.05);
     if (kind > 0.6)
     {
-        vec3 blade = mix(vec3(0.62, 0.57, 0.41), vec3(0.42, 0.45, 0.28), smoothstep(0.35, 0.65, broad + 0.3 * (uv.x - 0.5)));
+        vec3 blade = mix(vec3(0.62, 0.57, 0.41), vec3(0.50, 0.44, 0.30), smoothstep(0.35, 0.65, broad + 0.3 * (uv.x - 0.5)));
         return hazy(screen(lit(blade * (0.55 + 0.55 * uv.y), n, param[3].x, 0.55 + 0.45 * uv.y)), deep);
     }
     if (kind > 0.3)
@@ -253,14 +254,15 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     rock *= strata;
     rock = mix(rock, vec3(0.56, 0.44, 0.33), 0.40 * smoothstep(0.55, 0.75, clefts) * smoothstep(0.40, 0.65, broad));
 
-    // pale dust and pebbles on the benches, damp clay at the bottom, dry grass above
+    // pale dust and pebbles on the benches, damp clay at the bottom
     float mottled = 0.6 * fine + 0.4 * broad;
     vec3 dust = mix(vec3(0.54, 0.50, 0.44), vec3(0.72, 0.68, 0.61), smoothstep(0.25, 0.75, 0.75 * mottled + 0.25 * grit));
     vec3 clay = mix(vec3(0.30, 0.27, 0.23), vec3(0.44, 0.39, 0.33), 0.6 * fine + 0.4 * grit);
-    vec3 straw = mix(vec3(0.55, 0.50, 0.37), vec3(0.70, 0.64, 0.49), grit);
-    vec3 green = mix(vec3(0.33, 0.36, 0.24), vec3(0.46, 0.47, 0.33), grit);
-    vec3 grass = mix(green, straw, smoothstep(0.25, 0.75, mottled));
-    grass = mix(grass, dust * 0.94, 0.75 * smoothstep(0.60, 0.72, mottled));
+    // desert: dry earth in patches, its crust cracked, sand blown over it
+    vec3 grass = mix(vec3(0.57, 0.46, 0.34), vec3(0.72, 0.61, 0.46), smoothstep(0.2, 0.8, 0.55 * mottled + 0.45 * grit));
+    float crust = smoothstep(0.42, 0.58, layers(place * 0.23 + 60.0, pixel * 0.23));
+    float crack = (1.0 - smoothstep(0.0, 0.045, abs(layers(place * 1.7 + 80.0, pixel * 1.7) - 0.5))) * crust * (1.0 - smoothstep(0.03, 0.20, pixel));
+    grass = mix(grass, vec3(0.78, 0.69, 0.54), 0.55 * (1.0 - crust)) * (1.0 - 0.30 * crack);
     // living meadow, then the mud of the shore
     float lush = smoothstep(0.15, 0.60, alive + 0.5 * (fine - 0.5));
     vec3 meadow = mix(vec3(0.24, 0.31, 0.14), vec3(0.45, 0.49, 0.25), smoothstep(0.2, 0.8, 0.4 * grit + 0.3 * fine + 0.3 * broad));
@@ -268,23 +270,17 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     grass = mix(grass, meadow, lush);
     dust *= mix(vec3(1.0), strata, 0.55);
     vec3 ground = mix(clay, dust, smoothstep(0.4, 3.2, position.y + 1.8 * (fine - 0.5)));
+    float level = kind > 0.0 || param[1].z == 0.0 ? -1e3 : 25.0 + 10.0 * (param[1].z * 255.0 - 1.0) / 254.0;
     float wet = 1.0 - smoothstep(5.0, 12.0, length((place - POND.xy) / vec2(1.4, 1.0)) - POND.z + 9.0);
     if (wet > 0.0)
     {
-        wet *= 1.0 - smoothstep(-0.02, 0.22, position.y - LEVEL + 0.20 * (fine - 0.5));
+        wet *= 1.0 - smoothstep(-0.02, 0.22, position.y - level + 0.20 * (fine - 0.5));
         ground = mix(ground, mix(vec3(0.42, 0.38, 0.29), vec3(0.70, 0.66, 0.54), grit), wet);
         ground *= 1.0 - 0.35 * wet;
         grass = mix(grass, ground, 0.85 * wet);
     }
     // the leaves let spots of sun through
     light.x = mix(light.x, light.x * smoothstep(0.25, 0.75, 0.55 * light.x + layers(place * 1.6 + 30.0, pixel * 1.6)) * 1.25, lush * (1.0 - smoothstep(0.7, 0.98, light.x)));
-    // woods on the hills around, only as a colour
-    float beyond = length(max(max(-place, place - SIZE), 0.0));
-    if (beyond > 30.0)
-    {
-        float woods = smoothstep(30.0, 260.0, beyond) * smoothstep(0.40, 0.52, layers(place * 0.006 + 2.0, pixel * 0.006) + 0.35 * (layers(place * 0.05, pixel * 0.05) - 0.5));
-        grass = mix(grass, vec3(0.24, 0.31, 0.21) * (0.55 + 0.9 * layers(place * 0.13, pixel * 0.13)), woods);
-    }
     ground = mix(ground, grass, top);
     ground = mix(ground, mix(vec3(0.50, 0.47, 0.43), vec3(0.78, 0.76, 0.71), stones.y), smoothstep(0.0, 0.35, stones.x));
     vec3 color = mix(ground, rock, steep);

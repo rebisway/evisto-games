@@ -1,12 +1,14 @@
-"""Probe: the living corner. Key B goes to the next view."""
+"""Probe: an old forest around the pond, as a game becomes. Key B goes to the next view."""
 import math
 
 from reclaim.game import Game, register
+from reclaim.nature import flourish
 from reclaim.quality import LEVELS
 
 register(ui)
 ui.register("nature_left", "out", kind="number")
 game = Game()
+flourish(game.world.settlement)
 game.quality.watch = lambda dt: None
 game.world.clock.paused = True
 # x, z, metres above the ground, direction and slope of the look in degrees, None for the usual camera
@@ -17,6 +19,7 @@ view = 0
 
 def draw(ui):
     global view
+    game.begun = True           # no saved game instead
     if ui.key("b"):
         view += 1
     x, z, high, yaw, rise = VIEWS[min(view, len(VIEWS) - 1)]

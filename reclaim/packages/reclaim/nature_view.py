@@ -5,49 +5,65 @@ from random import Random
 import time
 
 from . import models_nature as models
+from .nature import TILE
 from .plants import KINDS
-from .refuge import LEVEL, POND, REACH, WIDE, depth
+from .pond import LEVEL, POND, WIDE, depth
 from .turns import product, yaw
 
-PLANT, WATER = "#A0A0A0", "#707070"     # tell the shader what the meshes are
+PLANT, WATER, MIRROR = "#A0A0A0", "#700000", "#70FF00"      # tell the shader what the meshes are; water without, then with its mirror
 TREES = {"oak": models.oak, "birch": models.birch, "pine": models.pine, "spruce": models.spruce, "bush": models.bush, "rock": models.rock}
 COVERS = {"grass": models.grass, "purple": models.purple, "pink": models.pink, "white": models.white, "yellow": models.yellow,
           "reeds": models.reeds, "lilies": models.lilies}
 NEARER = 22., 60., 140.     # metres from the eye where a tree gets simpler, times Level.plants
 CLOSE, FAR = 15., 62.       # metres from the eye of the fine and of the simple clumps, times Level.plants
-TILE = 8.                   # metres along the side of the squares of the meadow
-DENSE = 150                 # clumps tried in each
+DENSE = 150                 # clumps tried in each square of the meadow
 LIGHTS = 4                  # shades of a clump
 WORK = .004                 # seconds given to a frame
 FINE_WATER = .8             # metres of a square of the water
+WOOD = 32.                  # metres along the side of the squares of plants looked at together
+WIND = .8, .6               # way it blows, along x and z
+SWAY = .011                 # radians a tree leans in a gust
+TALLEST = 14.               # metres from the ground to the top of a tree
+SHORE = 80.                 # metres from the pond where what stands is reflected
 
 
 class NatureView:
     def __init__(self):
         self.meshes = {}            # by name and fineness
         self.making = None          # name and generator of the one being made
-        self.tiles = {}             # clumps of each square: {(cover, light): transforms}
-        self.water = None
         self.time = 0.
+        self.water = None
+        self.forget()
+
+    def forget(self):
+        """Another game begins: only the models are still good."""
+        self.nature = self.known = None
+        self.tiles = {}             # clumps of each square: (number of its last change, {(cover, light): transforms})
+        self.grounds = {}           # altitude of the middle of each square
+        self.woods, self.grown = {}, None       # plants by square, and the version of the nature they are of
         self.shown, self.meadow = None, []      # squares drawn, and their draws
-        self.known = None           # the relief the clumps stand on
+        self.bed, self.flood = None, None       # corners of the water, and the level and the shade it was made for
+        self.mirror = None          # what the water reflects, None when it is not seen
 
     def draws(self, ui, town, camera, level, dt):
         """[(element of scene3d, None)], the nearest first."""
         self.time += dt
-        terrain, eye, sees = town.terrain, camera.eye, camera.sight()
+        nature, terrain, eye, sees = town.nature, town.terrain, camera.eye, camera.sight()
+        if self.nature is not nature:
+            self.forget()
+            self.nature = nature
         if self.known != terrain.version:
-            self.known, self.shown = terrain.version, None
+            self.known, self.shown, self.bed = terrain.version, None, None
             self.tiles.clear()
-            if self.water is not None:
-                ui.mesh_release(self.water)
-                self.water = None
-        if self.water is None:
-            self.water = ui.mesh_upload(*surface(terrain, town.canopy))
+            self.grounds.clear()
+        if self.grown != nature.version:
+            self.grown, self.woods = nature.version, {}
+            for plant in nature.plants:
+                self.woods.setdefault((int(plant.x // WOOD), int(plant.z // WOOD)), []).append(plant)
         self.wanted = []
-        found = self.trees(town, eye, sees, level) + self.covers(terrain, eye, sees, level)
-        self.work(ui, town)
-        found.append({"mesh": self.water, "color": WATER, "params": (*eye, self.time % 3600), "pick": False})
+        found = self.trees(eye, sees, level) + self.covers(terrain, eye, sees, level)
+        found += self.pond(ui, terrain, eye, sees, level)
+        self.work(ui, terrain)
         return [(draw, None) for draw in found]
 
     def mesh(self, name, fine):
@@ -59,43 +75,49 @@ class NatureView:
                 return self.meshes[name, other]
         return None
 
-    def trees(self, town, eye, sees, level):
+    def trees(self, eye, sees, level, simpler=0, near=None):
+        """Draws of the plants in the picture, or of those `near` a point, `simpler` by some degrees."""
         groups = {}
-        for plant in town.plants:
-            y = town.terrain.height(plant.x, plant.z)
-            high, radius, _ = KINDS[plant.kind]
-            if sees(plant.x, y + high * plant.size, plant.z, 1.7 * max(high, radius) * plant.size):
-                away = math.dist((plant.x, y + high * plant.size, plant.z), eye) / (level.plants * plant.size)
-                if plant.kind in ("bush", "rock"):
-                    away *= 1.7
-                fine = sum(away > start for start in NEARER)
-                groups.setdefault((fine, plant.kind, plant.look), array("f")).extend((plant.x, y, plant.z, plant.size, *yaw(plant.turn)))
-        found = []
+        for (i, j), plants in self.woods.items():
+            x, z = (i + .5) * WOOD, (j + .5) * WOOD
+            if near and math.dist((x, z), near) > SHORE or not sees(x, plants[0].y + TALLEST / 2, z, .71 * WOOD + TALLEST):
+                continue
+            for plant in plants:
+                high, radius, _ = KINDS[plant.kind]
+                y, size = plant.y + high * plant.size, plant.size
+                if sees(plant.x, y, plant.z, 1.7 * max(high, radius) * size):
+                    away = math.dist((plant.x, y, plant.z), eye) / (level.plants * size)
+                    if plant.kind in ("bush", "rock"):
+                        away *= 1.7
+                    fine = min(3, simpler + sum(away > start for start in NEARER))
+                    groups.setdefault((fine, plant.kind, plant.look), array("f")).extend((plant.x, plant.y, plant.z, size, *swayed(plant, self.time)))
+        found, moss = [], float(self.nature.terrain.water > LEVEL - 1)      # the boulders are bare until the pond is back
         for (fine, kind, look), places in sorted(groups.items()):
             mesh = self.mesh((kind, look), fine)
             if mesh is not None:
-                found.append({"mesh": mesh, "transforms": places, "color": PLANT, "params": (1, 0, 0, 0), "pick": False})
+                found.append({"mesh": mesh, "transforms": places, "color": PLANT, "params": (1, moss, 0, 0), "pick": False})
         return found
 
     def covers(self, terrain, eye, sees, level):
-        """The meadow, put together again when other squares are seen."""
-        shown = []
-        first = [int((POND[k] - REACH) // TILE) for k in (0, 1)]
-        count = int(2 * REACH / TILE) + 1
-        for j in range(first[1], first[1] + count):
-            for i in range(first[0], first[0] + count):
-                x, z = (i + .5) * TILE, (j + .5) * TILE
-                away = math.dist((x, LEVEL, z), eye)
-                if away < FAR * level.plants and terrain.cell(x, z) and sees(x, LEVEL + 1, z, .8 * TILE):
-                    shown.append((away, i, j))
+        """The meadow, put together again when other squares are seen or when it has changed."""
+        shown, far = [], FAR * level.plants
+        for i, j in self.nature.tiles:
+            x, z = (i + .5) * TILE, (j + .5) * TILE
+            if abs(x - eye[0]) > far or abs(z - eye[2]) > far:
+                continue
+            if (i, j) not in self.grounds:
+                self.grounds[i, j] = terrain.height(x, z)
+            y = self.grounds[i, j]
+            away = math.dist((x, y, z), eye)
+            if away < far and sees(x, y, z, .8 * TILE):
+                shown.append((away, i, j))
         shown = [(i, j, int(away > CLOSE * level.plants + TILE / 2)) for away, i, j in sorted(shown)]
-        self.missing = [(i, j) for i, j, _ in shown if (i, j) not in self.tiles]
-        state = shown, len(self.tiles), len(self.meshes)
-        if self.shown != state:
-            self.shown = state
+        self.missing = [(i, j) for i, j, _ in shown if self.tiles.get((i, j), (None,))[0] != self.nature.tiles[i, j]]
+        if self.shown != shown:
+            self.shown = shown
             groups = {}
             for i, j, fine in shown:
-                for (cover, light), places in self.tiles.get((i, j), {}).items():
+                for (cover, light), places in self.tiles.get((i, j), (0, {}))[1].items():
                     groups.setdefault((fine, cover, light), array("f")).extend(places)
             self.meadow = []
             for (fine, cover, light), places in groups.items():
@@ -104,12 +126,31 @@ class NatureView:
                     self.meadow.append({"mesh": mesh, "transforms": places, "color": PLANT, "params": ((light + .5) / LIGHTS, 0, 0, 0), "pick": False})
         return self.meadow
 
-    def work(self, ui, town):
+    def pond(self, ui, terrain, eye, sees, level):
+        """The water, once there is some, and what it reflects."""
+        self.mirror = None
+        if terrain.water == -math.inf or not sees(POND[0], terrain.water, POND[1], 2 * WIDE):
+            return []
+        if self.bed is None:
+            self.bed, self.flood = corners(terrain), None
+        if self.flood != (terrain.water, terrain.canopy):
+            self.flood = terrain.water, terrain.canopy
+            made = surface(terrain, self.bed)
+            if self.water is None:
+                self.water = ui.mesh_upload(*made)
+            else:
+                ui.mesh_update(self.water, *made)
+        if level.close and eye[1] > terrain.water + .1:
+            self.mirror = self.trees(eye, lambda *_: True, level, 1, POND)
+        return [{"mesh": self.water, "color": WATER if self.mirror is None else MIRROR, "params": (*eye, self.time % 3600), "pick": False}]
+
+    def work(self, ui, terrain):
         """Go on with the squares, then with the models, the simplest first."""
         end = time.perf_counter() + WORK
         while self.missing and time.perf_counter() < end:
             i, j = self.missing.pop(0)
-            self.tiles[i, j] = clumps(town.terrain, town.canopy, i, j)
+            self.tiles[i, j] = self.nature.tiles[i, j], clumps(terrain, terrain.canopy, i, j)
+            self.shown = None
         while time.perf_counter() < end:
             if self.making is None:
                 if not self.wanted:
@@ -129,37 +170,46 @@ class NatureView:
                 return
 
 
+def swayed(plant, time):
+    """Turn of a plant in the wind: gusts cross the map, and each plant rocks at its own pace. Rocks and seedlings stay still."""
+    turn = yaw(plant.turn)
+    if plant.kind == "rock" or plant.size < .15:
+        return turn
+    gust = .55 + .45 * math.sin(.5 * time - .06 * (WIND[0] * plant.x + WIND[1] * plant.z))
+    lean = SWAY * gust * (.4 + .6 * math.sin((1.9 + .5 * plant.turn) * time + 1.7 * plant.x + plant.z)) / 2
+    return product((WIND[1] * lean, 0., -WIND[0] * lean, 1.), turn)
+
+
 def clumps(terrain, canopy, i, j):
-    """What covers a square of the ground."""
+    """What covers a square of the ground. The places never move: more and more are taken as the ground comes alive."""
     rng, found = Random(i * 7919 + j * 104729 + 5), {}
     for _ in range(DENSE):
         x, z = (i + rng.random()) * TILE, (j + rng.random()) * TILE
-        pick, size, turn = rng.random(), rng.uniform(.75, 1.25), rng.uniform(0, math.tau)
+        pick, size, turn, choice = rng.random(), rng.uniform(.75, 1.25), rng.uniform(0, math.tau), rng.random()
         if not terrain.cell(x, z):
             continue
         alive, wet = terrain.alive(x, z), depth(terrain, x, z)
-        y = LEVEL - wet if wet > -math.inf else terrain.height(x, z)
+        if wet <= 0 and pick > alive * 1.25:
+            continue
+        y, light = terrain.height(x, z), None
+        size *= .45 + .55 * min(1., 1.4 * alive) if wet <= 0 else 1.
         if wet > 0:
-            patch = patches(x + 40, z)
-            if wet < .55 and patch > .1 and pick < .75:
-                cover, y = "reeds", LEVEL
+            if wet < .55 and patches(x + 40, z) > .1 and pick < .75:
+                cover, y = "reeds", terrain.water
             elif .5 < wet < 1.5 and patches(x, z + 70) > .35 and pick < .30:
-                cover, y = "lilies", LEVEL
+                cover, y = "lilies", terrain.water
             else:
                 continue
-        elif pick > alive * 1.25:
-            continue
         else:
-            cover, choice = "grass", rng.random()
-            shaded = canopy.light(x, y, z)
-            if shaded > .5:
+            cover, light = "grass", canopy.light(x, y, z)
+            if light > .5 and alive > .55:
                 for name, shift, part in (("purple", 0, .62), ("white", 31, .42), ("yellow", 57, .34), ("pink", 83, .40)):
                     if choice < part * min(1., max(0., 3 * (patches(x + shift, z - shift) - .12))):
                         cover = name
                         break
             if -.10 < wet and patches(x + 40, z) > 0:
                 cover = "reeds"
-        light = min(LIGHTS - 1, int(canopy.light(x, y, z) * LIGHTS))
+        light = min(LIGHTS - 1, int((canopy.light(x, y, z) if light is None else light) * LIGHTS))
         lean = (0., 0., 0., 1.)
         if cover not in ("reeds", "lilies"):
             climb = [(terrain.height(x + a, z + b) - y) / .4 for a, b in ((.4, 0), (0, .4))]
@@ -174,19 +224,21 @@ def patches(x, z):
     return (math.sin(x * .31 + 1.7 * math.sin(z * .19)) + math.sin(z * .37 + 1.3 * math.sin(x * .23 + 2))) / 2
 
 
-def surface(terrain, canopy):
-    """The water: a flat grid over the pond, with the depth and the light of each corner."""
+def corners(terrain):
+    """(corners along x, [(x, z, altitude of the ground)]) of a flat grid over the pond."""
     wide, high = int(5 * WIDE / FINE_WATER), int(3.6 * WIDE / FINE_WATER)
-    vertices, indices, wet = array("f"), array("I"), []
-    for j in range(high + 1):
-        for i in range(wide + 1):
-            x, z = POND[0] + (i - wide / 2) * FINE_WATER, POND[1] + (j - high / 2) * FINE_WATER
-            deep = LEVEL - terrain.height(x, z)
-            wet.append(deep > -.02)
-            vertices.extend((x, LEVEL, z, 0, 1, 0, deep, canopy.light(x, LEVEL, z)))
-    for j in range(high):
-        for i in range(wide):
-            a = j * (wide + 1) + i
-            if any(wet[n] for n in (a, a + 1, a + wide + 1, a + wide + 2)):
-                indices.extend((a, a + wide + 1, a + 1, a + 1, a + wide + 1, a + wide + 2))
+    places = [(POND[0] + (i - wide / 2) * FINE_WATER, POND[1] + (j - high / 2) * FINE_WATER) for j in range(high + 1) for i in range(wide + 1)]
+    return wide + 1, [(x, z, terrain.height(x, z)) for x, z in places]
+
+
+def surface(terrain, bed):
+    """The water: the grid of the pond, with the depth and the light of each corner."""
+    row, places = bed
+    vertices, indices, level, light = array("f"), array("I"), terrain.water, terrain.canopy.light
+    wet = [level - ground > -.02 for *_, ground in places]
+    for x, z, ground in places:
+        vertices.extend((x, level, z, 0, 1, 0, level - ground, light(x, level, z)))
+    for a in range(len(places) - row):
+        if (a + 1) % row and any(wet[n] for n in (a, a + 1, a + row, a + row + 1)):
+            indices.extend((a, a + row, a + 1, a + 1, a + row, a + row + 1))
     return vertices, indices

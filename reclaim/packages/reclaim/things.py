@@ -100,6 +100,10 @@ class Things:
             followed = person is somebody
             found += draw_person(self, ui, town, person, at, heading, part, math.dist(at, eye),
                                  chosen == ("agent", person.id) and not followed, followed and visit.view == "eyes")
+        for spot in town.spots:
+            at = spot.x, terrain.height(spot.x, spot.z), spot.z
+            if sees(*at, 2):
+                found.append((self.mark(ui, at, .45), None))
         if chosen and chosen[0] == "item" and not town.items[chosen[1]].gone:
             item = town.items[chosen[1]]
             found.append((self.mark(ui, (item.x, terrain.height(item.x, item.z), item.z), 1.1), None))

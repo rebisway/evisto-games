@@ -1,9 +1,12 @@
 """A game as numbers, texts, lists and dictionaries, and back. Nothing of the picture is kept: it is made again."""
+import math
+
 from .agents import TOOLS
 from .clock import SPEEDS
 from .debris import KINDS, Item
 from .model import World
 from .navigation import Route
+from .planting import Spot
 from .ruins import RUINS
 
 FORMAT = 1                  # grows when an older game cannot be read as it is any more
@@ -11,6 +14,7 @@ CLOCK = "tick", "pending_ticks", "speed", "paused"
 CAMERA = "x", "y", "z", "yaw", "pitch", "distance", "wanted"
 ITEM = "kind", "look", "x", "z", "turn", "kg", "marked", "gone", "ruin"
 AGENT = "x", "z", "heading", "state", "along", "before", "goal", "tool", "ready", "done", "load"
+PLANT = "kind", "look", "x", "z", "full", "turn", "age"
 STATES = "rest", "home", "fetch", "walk", "work", "deliver", "stuck"
 
 
@@ -21,11 +25,14 @@ def values(thing, names):
 def pack(world, camera):
     """What to write. The people hold the reservations: the room kept in the depot and the owners of the tools follow."""
     town, terrain = world.settlement, world.terrain
-    agents = [{**values(agent, AGENT), "load": dict(agent.load), "item": agent.item.id if agent.item else None,
+    agents = [{**values(agent, AGENT), "load": dict(agent.load), "item": agent.item.id if agent.item and agent.item not in town.spots else None,
+               "spot": town.spots.index(agent.item) if agent.item in town.spots else None,
                "route": [agent.route.points, agent.route.short] if agent.route else None} for agent in town.agents]
     return {"format": FORMAT, "scene": world.scene.id, "seed": world.scene.seed, "clock": values(world.clock, CLOCK),
             "camera": values(camera, CAMERA), "relief": [[*corner, terrain.corner(*corner)] for corner in sorted(terrain.moved)],
-            "depot": dict(town.depot.held), "items": [[getattr(item, name) for name in ITEM] for item in town.items], "agents": agents}
+            "depot": dict(town.depot.held), "items": [[getattr(item, name) for name in ITEM] for item in town.items], "agents": agents,
+            "plants": [[getattr(plant, name) for name in PLANT] for plant in town.plants if plant.kind != "rock"], "seeds": dict(town.nature.seeds),
+            "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots]}
 
 
 def unpack(saved, camera):
@@ -61,7 +68,12 @@ def restore(world, saved):
             town.items.append(item)
     if any(item.kind not in KINDS or not 0 <= item.look < KINDS[item.kind][3] or item.ruin not in (None, *range(len(RUINS))) for item in town.items):
         raise ValueError("Unknown waste")
-    if town.count_ruins():
+    if "plants" in saved:       # games from before the desert begin theirs with all the seeds
+        town.nature.restore(saved["plants"], saved["seeds"], saved["water"])
+        town.spots = [Spot(kind, x, z) for kind, x, z in saved["spots"]]
+        if any(spot.kind not in town.nature.seeds or not terrain.cell(*spot.place) for spot in town.spots):
+            raise ValueError("Unknown seed")
+    if town.count_ruins() or saved.get("water") is not None:
         town.open_ground()
     town.depot.held = dict(saved["depot"])
     for agent, kept in zip(town.agents, saved["agents"], strict=True):
@@ -81,6 +93,9 @@ def restore(world, saved):
             agent.item = town.items[kept["item"]]
             agent.item.agent = agent.id
             coming += agent.item.kg if agent.item.loose else 0
+        elif kept.get("spot") is not None:
+            agent.item = town.spots[kept["spot"]]
+            agent.item.agent = agent.id
         town.depot.expect(coming)
     town.free_waste()
     town.reason = town.why()

@@ -6,7 +6,7 @@ import time
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
-from .refuge import LEVEL, POND, WIDE
+from .pond import POND, WIDE
 from .shader import CELLS, GUARD, SHADER, TEXELS
 from .shader_nature import nature
 from .shadows import SHADOW
@@ -20,6 +20,7 @@ ABOVE = 1.          # metres of what stands on the relief of a block
 LATER = 60.         # metres: the objects of a chunk come with the relief this much further
 NOWHERE = (-9e5, -9e5)
 NOISE = "assets/noise.png"
+MIRROR = "reclaim_mirror"           # pass of what the pond reflects
 SKY = "#B9C7CC"
 # param[3]: cell under the pointer, then selected cell
 
@@ -156,12 +157,12 @@ class Renderer:
                     for group, transforms in found.items():
                         together.setdefault(group, array("f")).extend(transforms)
 
-    def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0):
+    def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0, mirror=None):
         """Draw the map and the things of the game, see things.py. With a brush, its radius in metres, `hovered` is its centre
-        in cells. Returns the point, the buttons and the thing under the pointer, or None."""
+        in cells. `mirror` holds what the pond reflects, when it is seen. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9, LEVEL, terrain.canopy.mirrored[:44 if level.close else 16])) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9)) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()))
         eye = camera.eye
         self.update_ground(ui, terrain, level, eye)
@@ -181,7 +182,8 @@ class Renderer:
         # the nearest first: what they hide is not worked out
         near.sort(key=lambda chunk: chunk[0])
         draws = [{**draw, "params": marks} if draw["params"] == SHADOW else draw for draw, _ in things]
-        relief = f"#00{round(10 * brush):02X}00"
+        water = round((terrain.water - 25) * 25.4) + 1 if terrain.water > 25 else 0
+        relief = f"#00{round(10 * brush):02X}{water:02X}"
         for away, made in near:
             fine, _ = self.wanted(away, level)
             handle = made.get(fine) or made[max(made)]      # the best one until it comes
@@ -199,8 +201,14 @@ class Renderer:
         if self.country is not None:
             draws.append({"mesh": self.country, "color": "#000000", "params": (*NOWHERE, *NOWHERE), "pick": False})
         draws.append({"mesh": self.sky, "at": eye, "scale": 1.2 * HORIZON, "color": "#FFFFFF", "pick": False})
+        if mirror is not None:
+            # seen from under the water, the picture is the reflection upside down
+            under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
+            ui.scene3d([*mirror, {"mesh": self.sky, "at": under[0], "scale": 1.2 * HORIZON, "color": "#FFFFFF"}], eye=under[0], target=under[1],
+                       fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=.6, height=.6 * height, background=SKY, shader=self.shader,
+                       images=(NOISE, NOISE), name=MIRROR, shown=False)
         hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
-                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE,), hover=True,
+                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,
                          samples=level.samples)
         if not hit:
             return None

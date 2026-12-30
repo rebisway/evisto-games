@@ -122,6 +122,16 @@ def rake():
     return shape
 
 
+def spade():
+    shape = Shape().bar((0, 0, -.55), (0, 0, .55), .016, "wood", 10)
+    shape.bar((-.07, 0, -.56), (.07, 0, -.56), .014, "wood", 8)
+    shape.bar((0, 0, .50), (0, -.01, .66), .021, "steel", 10)
+    blade = ((-.09, -.004, .64), (.09, -.004, .64), (.085, -.012, .82), (0, -.018, .92), (-.085, -.012, .82))
+    shape.face(blade, "tin")
+    shape.face(tuple((x, y - .005, z) for x, y, z in reversed(blade)), "tin")
+    return shape
+
+
 def hammer():
     shape = Shape().loft((0, 0, 0), ((-.12, .017, .014), (-.02, .015, .012), (.12, .012, .010), (.33, .013, .010)), "wood", (0, math.pi / 2, 0), 10)
     shape.box((0, 0, .32), (.028, .05, .032), "steel")

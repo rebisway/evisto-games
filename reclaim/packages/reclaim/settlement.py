@@ -1,13 +1,16 @@
 """The inhabitants and their work: they collect the waste the player marked, carry it to the depot,
-and take ruins apart."""
+take ruins apart, and plant."""
 import math
+from itertools import chain
+from random import Random
 
 from .agents import CARRY, NAMES, TOOLS, WALK, Agent
 from .camp import BEDS, HOME, SEATS, closed_cells
 from .clock import MINUTES_PER_TICK
 from .debris import scatter_debris
+from .nature import Nature
 from .navigation import Paths
-from .plants import Canopy, grow
+from .planting import Spot
 from .ruins import RUINS
 from .salvage import pieces
 from .stock import Stock
@@ -26,8 +29,8 @@ class Settlement:
     def __init__(self, terrain, seed):
         self.terrain = terrain
         self.paths = Paths(terrain, HOME, closed_cells(terrain))
-        self.plants = grow(terrain, seed)
-        self.canopy = terrain.canopy = Canopy(terrain, self.plants)
+        self.nature = Nature(terrain, seed)
+        self.spots = []         # where seeds are to be planted
         self.items = scatter_debris(terrain, self.paths, seed)
         self.items += pieces(terrain, self.paths, seed, len(self.items))
         self.holding = [0] * len(RUINS)         # kg which still hold to each ruin
@@ -74,6 +77,34 @@ class Settlement:
         """Whether a ruin is to be taken apart."""
         return any(item.ruin == ruin and item.marked for item in self.items)
 
+    def sow(self, kind, x, z):
+        """Ask for a seed to be planted. Why it cannot be, or None."""
+        cell = self.terrain.cell(x, z)
+        if not self.nature.seeds.get(kind):
+            return "no_seed"
+        if cell in self.paths.closed:
+            return "taken"
+        refusal = self.nature.refusal(kind, x, z, [(spot.kind, *spot.place) for spot in self.spots])
+        if refusal:
+            return refusal
+        if self.paths.far((x, z)) == math.inf:
+            return "far_away"
+        self.nature.seeds[kind] -= 1
+        self.spots.append(Spot(kind, x, z))
+        self.reason = self.why()
+        return None
+
+    def leave_bare(self, x, z, radius):
+        """Take back the orders to plant around a point, with their seeds."""
+        for spot in [spot for spot in self.spots if math.dist(spot.place, (x, z)) < radius]:
+            self.spots.remove(spot)
+            self.nature.seeds[spot.kind] += 1
+            if spot.agent is not None:
+                agent = self.agents[spot.agent]
+                self.release(agent)
+                self.choose(agent)
+        self.reason = self.why()
+
     def count_ruins(self):
         """Weigh what is left of the ruins. The ground is free where nothing is."""
         holding = [0] * len(RUINS)
@@ -89,7 +120,7 @@ class Settlement:
         return [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg]
 
     def open_ground(self):
-        """Let people walk where ruins were."""
+        """Let people walk where ruins were, and not where the water has risen."""
         self.paths.closed = frozenset(closed_cells(self.terrain, self.gone_ruins))
         self.paths.update()
 
@@ -137,6 +168,8 @@ class Settlement:
         self.minutes = minutes
         if self.paths.version != self.terrain.version:
             self.follow_relief()
+        if self.nature.step(minutes, self.paths.closed):
+            self.open_ground()
         for agent in self.agents:
             self.act(agent)
         self.reason = self.why()
@@ -178,6 +211,11 @@ class Settlement:
     def pick_up(self, agent):
         """The work on a piece is done: it is on the back, or only off its ruin."""
         item, agent.item = agent.item, None
+        if isinstance(item, Spot):
+            self.spots.remove(item)
+            self.nature.plant(item.kind, item.x, item.z, Random(self.minutes * 7 + agent.id))
+            self.choose(agent)
+            return
         if item.ruin is not None:
             item.ruin = item.agent = None
             self.changes += 1
@@ -226,13 +264,13 @@ class Settlement:
                 self.go(agent, "home", place)
 
     def best(self, agent):
-        """The nearest marked waste or piece of a ruin this person can take now, with the tool for it."""
+        """The nearest marked waste, piece of a ruin or place to plant this person can take now, with the tool for it."""
         tools = [agent.tool] if agent.tool else sorted((t for t, owner in self.tools.items() if owner is None),
                                                        key=lambda t: -TOOLS[t][0])
         room = min(CARRY - agent.carried, self.depot.room)
         at_home = self.paths.far((agent.x, agent.z)) < LONG_WAY
         found, nearest = None, NEARBY if agent.load else math.inf
-        for item in self.items:
+        for item in chain(self.items, self.spots):
             if not item.marked or item.agent is not None or item.loose and item.kg > room:
                 continue
             tool = next((t for t in tools if item.task in TOOLS[t][1]), None)
@@ -263,7 +301,7 @@ class Settlement:
 
     def why(self):
         """Why no more marked waste is collected, or None when all goes well."""
-        waiting = [item for item in self.items if item.marked and item.agent is None]
+        waiting = [item for item in chain(self.items, self.spots) if item.marked and item.agent is None]
         if not waiting:
             return None
         if not self.working:
@@ -278,6 +316,10 @@ class Settlement:
         return None
 
     # --- figures
+
+    @property
+    def plants(self):
+        return self.nature.plants
 
     @property
     def left(self):

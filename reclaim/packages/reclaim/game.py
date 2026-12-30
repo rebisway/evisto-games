@@ -6,26 +6,33 @@ from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
 from .model import World
 from .nature_view import NatureView
+from .pond import POND, depth
 from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
 from .saving import Saving
 from .texts import translator
 from .things import Things
-from .town_panel import describe, draw_town
+from .town_panel import describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "p", "n", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "v", "b", "p", "n", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
 DAY_KEY = "reclaim_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
 SCENE_HEIGHT = 571
 CAMP = (66., 98.)            # first point looked at
 BRUSH = 5.                  # metres around the pointer, to mark the waste
+HOLE = 1.2                  # the same to show where a seed goes, and to take it back
 ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
-            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed")
+            "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water")
+
+
+def terrain_water(world):
+    """Metres of water in the middle of the pond."""
+    return depth(world.terrain, *POND)
 
 
 def register(ui):
@@ -47,6 +54,8 @@ class Game:
         self.begun = False          # the saved game has been looked for
         self.asked = 0.             # seconds left to confirm a new game
         self.collecting = False     # the pointer is the brush which marks the waste
+        self.planting = None        # kind of the seed in the hand
+        self.refused = None         # why the last one could not be planted
         self.chosen = None          # ("agent", "item" or "ruin", number)
         self.hovered = self.selected = None
         self.aim = None
@@ -66,14 +75,14 @@ class Game:
         camera = self.seen_by
         self.quality.watch(dt)
         hovered = self.hovered
-        brush = BRUSH if self.collecting and self.aim else 0
+        brush = (BRUSH if self.collecting else HOLE if self.planting else 0) if self.aim else 0
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
-        things = self.things.draws(ui, self.world, camera, self.chosen, dt, brush, self.visit)
+        things = self.things.draws(ui, self.world, camera, self.chosen, dt, brush if self.collecting else 0, self.visit)
         things += self.nature.draws(ui, self.world.settlement, camera, self.quality.level, dt)
         self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
-                                          hovered, self.selected, SCENE_HEIGHT, things, brush))
-        self.visit.look(ui, not self.collecting)
+                                          hovered, self.selected, SCENE_HEIGHT, things, brush, self.nature.mirror))
+        self.visit.look(ui, not self.collecting and not self.planting)
         if ui.key("escape"):
             self.clear()
         self.draw_footer(ui, translator(ui.lang))
@@ -123,6 +132,10 @@ class Game:
             if self.asked:
                 self.restart()
             self.asked = 0. if self.asked else ASKED
+        nature = self.world.settlement.nature
+        if nature.trees or self.planting:
+            ui.same_line()
+            ui.text(tr("trees", nature.trees, 100 * nature.living), color="#9BC48A")
         if ui.key("f"):
             ui.data[RATE_KEY] = not ui.data.get(RATE_KEY)
         if ui.data.get(RATE_KEY):
@@ -131,7 +144,7 @@ class Game:
         draw_town(self, ui, tr)
 
     def clear(self):
-        self.selected = self.chosen = None
+        self.selected = self.chosen = self.planting = self.refused = None
         self.collecting = False
 
     def move_camera(self, ui, dt):
@@ -159,6 +172,13 @@ class Game:
             if left and self.aim:
                 self.world.settlement.brush(before if self.left_down and before else self.aim, self.aim, BRUSH,
                                             wanted=not ui.key_down("ctrl"))
+        elif self.planting:
+            if left and self.aim and not self.left_down:
+                town = self.world.settlement
+                if ui.key_down("ctrl"):
+                    self.refused = town.leave_bare(*self.aim, HOLE)
+                else:
+                    self.refused = town.sow(self.planting, *self.aim)
         elif left and not self.left_down:
             self.chosen = seen or self.nearest()
             self.selected = None if self.chosen or self.visit.view else self.hovered
@@ -184,10 +204,13 @@ class Game:
             self.chosen = None
         if self.collecting:
             ui.text(tr("brush"))
+        elif self.planting:
+            ui.text(tr(self.refused or "plant_help"), color="#E8A33D" if self.refused else None)
         elif self.chosen:
             ui.text(describe(tr, town, self.chosen))
         elif cell:
-            ui.text(tr("cell", *cell, self.altitude(cell), 100 * terrain.slope(cell)))
+            ui.text(tr("cell", *cell, self.altitude(cell), 100 * terrain.slope(cell))
+                    + growing(tr, town, *((v + .5) * terrain.cell_m for v in cell)))
         else:
             ui.text(tr("on_foot" if self.visit.view else "no_cell"))
         if town.reason:
@@ -211,6 +234,7 @@ class Game:
                   sum(item.kg for item in town.items if item.marked and item.loose), town.carried, town.depot.total, int(self.collecting),
                   *(number if kind == wanted else -1 for wanted in ("agent", "item", "ruin")),
                   sum(town.holding), sum(item.kg for item in town.items if item.marked and item.ruin is not None),
-                  VIEWS.index(self.visit.view), -1 if self.visit.followed is None else self.visit.followed)
+                  VIEWS.index(self.visit.view), -1 if self.visit.followed is None else self.visit.followed,
+                  sum(town.nature.seeds.values()), len(town.spots), town.nature.trees, 100 * town.nature.living, max(0., terrain_water(self.world)))
         for name, value in zip(CHANNELS, values):
             ui.shared["reclaim_" + name] = value

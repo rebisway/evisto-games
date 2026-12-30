@@ -1,0 +1,194 @@
+"""What lives on the map. It begins as a desert: the player has the first seeds planted, the ground comes alive around what
+grows, and grown plants sow others there. Left alone, it becomes a forest, and the spring of the hollow runs again."""
+from array import array
+import math
+from random import Random
+
+from .plants import DAYS, KINDS, LOOKS, TURN, Canopy, Plant, boulders, shadow
+from .pond import LEVEL, POND, in_hollow, level_for, moisture
+from .terrain import CHUNK, noise, smooth
+
+SEEDS = {"birch": 10, "bush": 10, "pine": 8, "spruce": 6, "oak": 6}     # brought by the founders
+STEP = 180                  # minutes between two looks at what has grown
+DAWN = 6 * 60               # minute of the day when seeds come up
+TILE = 8.                   # metres along the side of the squares of the meadow
+STEEP = .6                  # slope on which nothing holds
+EDGE = 5.                   # metres left along the border of the map
+CLOSE = .42                 # metres between two plants, against the sum of the radii of their crowns
+SOWING = .60                # chance of a grown plant to give a young one in a day, if the place is good
+LIVING = .30                # life of the ground a wild seed needs
+DRY, WET = .8, 1.7          # days a plant ages in a day, far from water and beside it
+MOST = 900                  # plants: beyond, nothing comes up any more
+SPREAD, FURTHEST = .6, 12.  # metres a day, and metres at most, the living ground goes on from a grown plant
+AROUND = 32.                # metres from the pond where the living ground feeds the spring
+
+
+class Nature:
+    def __init__(self, terrain, seed):
+        self.terrain, self.seed = terrain, seed
+        self.first = array("f", terrain.bare)               # the ground before anything grew
+        self.life = array("f", bytes(4 * len(self.first)))  # of each corner, from 0 to 1
+        self.rough = noise(seed + 5)
+        self.plants = boulders(terrain, seed)
+        self.seeds = dict(SEEDS)
+        self.tiles = {}         # living squares of the meadow, with the number of their last change
+        self.changes = 0        # of the meadow
+        self.version = 0        # grows when the plants change
+        self.reached = {}       # what each plant has already done to the ground, by place
+        size = terrain.cell_m
+        self.springs = [j * terrain.side + i for j in range(int((POND[1] - AROUND) / size), int((POND[1] + AROUND) / size))
+                        for i in range(int((POND[0] - AROUND) / size), int((POND[0] + AROUND) / size))
+                        if 0 <= i <= terrain.cells and 0 <= j <= terrain.cells and terrain.corner(i, j) > LEVEL]
+        self.settle()
+
+    @property
+    def trees(self):
+        return sum(plant.kind not in ("rock", "bush") for plant in self.plants)
+
+    # --- planting
+
+    def refusal(self, kind, x, z, others=()):
+        """Why nothing can be planted there, or None. `others`: (kind, x, z) of what is going to be."""
+        terrain, cell = self.terrain, self.terrain.cell(x, z)
+        if not cell or min(x, z) < EDGE or max(x, z) > terrain.size_m - EDGE:
+            return "outside"
+        if terrain.slope(cell) > STEEP:
+            return "steep"
+        if in_hollow(terrain, x, z):
+            return "hollow"
+        radius = KINDS[kind][1]
+        for i in range(int(x // TILE) - 1, int(x // TILE) + 2):
+            for j in range(int(z // TILE) - 1, int(z // TILE) + 2):
+                for other in self.places.get((i, j), ()):
+                    if math.dist((x, z), (other.x, other.z)) < CLOSE * (radius + KINDS[other.kind][1]):
+                        return "close"
+        if any(math.dist((x, z), place) < CLOSE * (radius + KINDS[other][1]) for other, *place in others):
+            return "close"
+        return None
+
+    def plant(self, kind, x, z, rng, age=0.):
+        plant = Plant(kind, rng.randrange(LOOKS), x, z, rng.uniform(.7, 1.2), rng.uniform(-TURN, TURN), age, self.terrain.height(x, z))
+        self.plants.append(plant)
+        self.places.setdefault((int(x // TILE), int(z // TILE)), []).append(plant)
+        self.version += 1
+        return plant
+
+    # --- time
+
+    def step(self, minutes, closed=()):
+        """One tick, which ends at this minute of the game. True when the water has risen. Nothing comes up in `closed` cells."""
+        if minutes % STEP:
+            return False
+        for plant in self.plants:
+            if plant.kind in DAYS:
+                plant.age += STEP / 1440 * (DRY + (WET - DRY) * moisture(self.terrain, plant.x, plant.z))
+                plant.follow_age()
+        if minutes % 1440 == DAWN:
+            self.sow(minutes // 1440, closed)
+        return self.settle()
+
+    def sow(self, day, closed):
+        """The seeds of the grown plants, where the ground lives. The same day of the same game always gives the same ones."""
+        rng = Random(self.seed * 1009 + day)
+        for parent in [plant for plant in self.plants if plant.ripe]:
+            if rng.random() > SOWING:
+                continue
+            kind = parent.kind if rng.random() < .8 else rng.choice(("bush", "birch"))
+            a, away = rng.uniform(0, math.tau), KINDS[parent.kind][1] * parent.size * rng.uniform(.8, 3.5)
+            x, z = parent.x + away * math.cos(a), parent.z + away * math.sin(a)
+            if len(self.plants) >= MOST:
+                return
+            if self.refusal(kind, x, z) or self.terrain.alive(x, z) < LIVING or self.terrain.cell(x, z) in closed:
+                continue
+            self.plant(kind, x, z, rng)
+
+    def settle(self):
+        """Bring the ground, the shade and the water to what the plants are now. True when the water has risen."""
+        self.places = {}        # plants by square of the meadow
+        changed = False
+        for plant in self.plants:
+            self.places.setdefault((int(plant.x // TILE), int(plant.z // TILE)), []).append(plant)
+            changed |= self.enliven(plant)
+        if changed or self.terrain.canopy is None:
+            self.terrain.canopy = Canopy(self.plants)
+            self.living = sum(self.life) / len(self.life)       # part of the map
+        self.version += 1
+        return self.rise()
+
+    def enliven(self, plant):
+        """Spread the life of a plant around it. Its reach goes by steps, for the ground to be drawn again only now and then."""
+        if plant.kind == "rock":
+            return False
+        old = max(0., plant.age - DAYS[plant.kind])
+        radius = round(2 * (1. + 1.7 * KINDS[plant.kind][1] * plant.size + min(FURTHEST, SPREAD * old))) / 2
+        strength = round(10 * smooth(.02, .45, plant.grown)) / 10
+        key, done = (plant.x, plant.z), (radius, strength)
+        if self.reached.get(key) == done:
+            return False
+        self.reached[key] = done
+        terrain, size = self.terrain, self.terrain.cell_m
+        for j in range(max(0, math.ceil((plant.z - radius) / size)), min(terrain.cells, int((plant.z + radius) / size)) + 1):
+            for i in range(max(0, math.ceil((plant.x - radius) / size)), min(terrain.cells, int((plant.x + radius) / size)) + 1):
+                x, z = i * size, j * size
+                far = math.dist((x, z), key) / radius * (1 + .35 * self.rough(x / 5, z / 5))
+                life, n = strength * (1 - smooth(.45, 1, far)), j * terrain.side + i
+                if life > self.life[n]:
+                    self.life[n] = life
+                    terrain.bare[n] = self.first[n] * (1 - life) - life
+        self.touch(plant.x, plant.z, radius + size)
+        self.touch(*shadow(plant), wider=False)
+        return True
+
+    def touch(self, x, z, radius, wider=True):
+        """What is drawn around a point is to be made again. The meadow may get `wider`."""
+        self.changes += 1
+        terrain, last = self.terrain, self.terrain.size_m - .01
+        x0, x1, z0, z1 = (min(last, max(0., v)) for v in (x - radius, x + radius, z - radius, z + radius))
+        side = CHUNK * terrain.cell_m
+        terrain.dirty.update((i, j) for i in range(int(x0 / side), int(x1 / side) + 1) for j in range(int(z0 / side), int(z1 / side) + 1))
+        for i in range(int(x0 / TILE), int(x1 / TILE) + 1):
+            for j in range(int(z0 / TILE), int(z1 / TILE) + 1):
+                if wider or (i, j) in self.tiles:
+                    self.tiles[i, j] = self.changes
+
+    def rise(self):
+        """The spring runs with the life around the pond. The water never goes down."""
+        level = level_for(sum(self.life[n] for n in self.springs) / len(self.springs))
+        if level == -math.inf or level < self.terrain.water + .12 and not (level >= LEVEL > self.terrain.water):
+            return False
+        self.terrain.water = level
+        self.touch(*POND, AROUND)
+        return True
+
+    # --- saved games
+
+    def restore(self, plants, seeds, water):
+        """The plants of a saved game: [kind, look, x, z, full size, turn, age]."""
+        for kind, look, x, z, full, turn, age in plants:
+            if kind not in DAYS or not 0 <= look < LOOKS or not self.terrain.cell(x, z):
+                raise ValueError("Unknown plant")
+            self.plants.append(Plant(kind, look, x, z, full, turn, age, self.terrain.height(x, z)))
+        self.seeds = {kind: int(seeds.get(kind, 0)) for kind in SEEDS}
+        if water is not None:
+            self.terrain.water = water
+        self.settle()
+
+
+def flourish(town, days=30., count=380, reach=95.):
+    """An old forest around the pond, to look at what a game becomes: for the tests and the probes."""
+    nature, rng = town.nature, Random(23)
+    for _ in range(40 * count):
+        if len(nature.plants) >= count:
+            break
+        x, z = POND[0] + rng.uniform(-reach, reach), POND[1] + rng.uniform(-reach, reach)
+        away = math.hypot((x - POND[0]) / 1.5, z - POND[1])
+        # towards the camp, in the south-west, a meadow with a few bushes
+        open_ = smooth(.1, .8, (-.6 * (x - POND[0]) + .8 * (z - POND[1])) / (1.2 * away + 1))
+        if away > 62 or rng.random() < .90 * open_ and away < 44:
+            continue
+        kind = rng.choices(tuple(DAYS), (3, 4 if away < 24 else 2, 2.5, 2 if away > 22 else .5, 6))[0]
+        cell = town.terrain.cell(x, z)
+        if cell and cell not in town.paths.closed and not nature.refusal(kind, x, z):
+            nature.plant(kind, x, z, rng, days * rng.uniform(.5, 1.3))
+    if nature.settle():
+        town.open_ground()
