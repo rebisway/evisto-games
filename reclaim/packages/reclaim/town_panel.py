@@ -2,9 +2,13 @@
 import math
 
 from .agents import CARRY, TOOLS
+from .chores import Build, Haul, Sort
+from .places import TO_BUILD
 from .planting import Spot
 from .ruins import RUINS
 from .salvage import KEPT
+
+EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
 def doing(tr, town, agent):
@@ -12,6 +16,12 @@ def doing(tr, town, agent):
         return tr("sleep")
     if agent.state == "work" and isinstance(agent.item, Spot):
         return tr("planting")
+    if agent.state == "work" and isinstance(agent.item, (Build, Sort)):
+        return tr("building" if isinstance(agent.item, Build) else "sorting_waste")
+    if agent.state == "fetch" and isinstance(agent.item, Haul):
+        return tr("carrying")
+    if agent.state == "deliver" and not agent.load:
+        return tr("tool_back")
     if agent.state == "work" and agent.item and not agent.item.loose:
         return tr("dismantle")
     return tr(agent.state)
@@ -21,24 +31,54 @@ def draw_town(game, ui, tr):
     """Collecting, the depot, and a button for each inhabitant."""
     town = game.world.settlement
     if ui.button(tr("collecting" if game.collecting else "collect")) or ui.key("c"):
-        game.collecting, game.planting = not game.collecting, None
+        game.collecting, game.planting, game.placing = not game.collecting, None, None
         game.selected = game.chosen = None
     ui.same_line()
     draw_seeds(game, ui, tr)
     ui.same_line()
-    ui.text(tr("depot", town.depot.total, town.depot.capacity, town.left))
+    draw_build(game, ui, tr)
+    if game.placing:            # no width left for the rest
+        return
+    if game.chosen and game.chosen[0] == "ruin":
+        draw_order(ui, tr, town, game.chosen[1])
+    if game.chosen and game.chosen[0] == "place" and not town.yard.places[game.chosen[1]].built:
+        ui.same_line()
+        if ui.button(tr("give_up")) or ui.key("x"):
+            town.give_up(town.yard.places[game.chosen[1]])
+            game.chosen = None
+    ui.same_line()
+    ui.text(tr("depot", town.yard.total, town.yard.capacity, town.left))
     for agent in town.agents:
         ui.same_line()
         if ui.button(tr("person", agent.name, doing(tr, town, agent))):
             game.chosen, game.selected, game.collecting = ("agent", agent.id), None, False
-            game.planting = None
+            game.planting = game.placing = None
             game.camera.x, game.camera.z, game.camera.approach = agent.x, agent.z, None
             if game.visit.view == "fly":
                 game.visit.fly_to(town.terrain, agent.x, agent.z)
             elif game.visit.view:
                 game.visit.follow(town, agent.id)
-    if game.chosen and game.chosen[0] == "ruin":
-        draw_order(ui, tr, town, game.chosen[1])
+
+
+def amounts(tr, kilograms):
+    """Kilograms of several kinds, in words, without the unit: a line has little room."""
+    return ", ".join(tr("amount", tr(kind), kg) for kind, kg in kilograms.items())
+
+
+def draw_build(game, ui, tr):
+    """Building: a button for each place, with what it asks for."""
+    if ui.button(tr("stop_building" if game.placing else "build")) or ui.key("o"):
+        kind = None if game.placing else TO_BUILD[0]
+        game.clear()
+        game.placing = kind
+    if game.placing:
+        for kind in TO_BUILD:
+            ui.same_line()
+            if ui.button(("» " if kind == game.placing else "") + tr(kind)):
+                game.placing = kind
+        ui.same_line()
+        if ui.button(tr("turn_place")) or ui.key("x"):
+            game.turn = (game.turn + EIGHTH) % math.tau
 
 
 def draw_seeds(game, ui, tr):
@@ -47,7 +87,7 @@ def draw_seeds(game, ui, tr):
     kinds = list(nature.seeds)
     if ui.button(tr("stop_planting") if game.planting else tr("plant", sum(nature.seeds.values()))) or ui.key("v"):
         game.planting = None if game.planting else next((kind for kind in kinds if nature.seeds[kind]), kinds[0])
-        game.collecting, game.selected, game.chosen, game.refused = False, None, None, None
+        game.collecting, game.selected, game.chosen, game.placing, game.refused = False, None, None, None, None
     if game.planting:
         ui.same_line()
         if ui.button(tr("seed", tr(game.planting), nature.seeds[game.planting])) or ui.key("b"):
@@ -89,5 +129,15 @@ def describe(tr, town, chosen):
         if not town.whole[number]:
             return tr("kept", name, tr(KEPT[RUINS[number].kind]))
         return tr("ruin", name, town.holding[number], town.whole[number], tools_for(tr, "ruin"))
+    if kind == "place":
+        return describe_place(tr, town.yard.places[number])
     item = town.items[number]
     return tr("item", tr(item.kind), item.kg, tools_for(tr, item.kind), tr("wanted") if item.marked else tr("not_wanted"))
+
+
+def describe_place(tr, place):
+    if place.built:
+        return tr("holds", tr(place.kind if place.kind != "depot" else "first_depot"), place.total, place.capacity, amounts(tr, place.held) or tr("nothing"))
+    if place.missing:
+        return tr("site_waits", tr(place.kind), amounts(tr, place.missing))
+    return tr("site_rises", tr(place.kind), 100 * place.done / place.plan.effort)

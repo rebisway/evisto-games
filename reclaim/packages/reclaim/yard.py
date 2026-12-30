@@ -1,0 +1,170 @@
+"""The places of the camp and the work they ask for."""
+import math
+
+from .agents import CARRY
+from .camp import HOME, SEATS, BEDS
+from .chores import LOT, STINT, Build, Haul, Sort
+from .places import Place, first_depot
+from .pond import in_hollow
+
+STEEP = .22             # steepest ground to build on
+EDGE = 8.               # metres kept from the border of the map
+CROWDED = 100           # kg of room under which a sorting area is emptied before anything else
+PASSAGE = 1.6           # metres kept free around a place where people stand
+
+
+class Yard:
+    def __init__(self, terrain, paths, held):
+        self.terrain, self.paths = terrain, paths
+        self.places = [first_depot(held)]
+        self.changes = 0        # grows when a place appears or goes
+
+    @property
+    def depot(self):
+        return self.places[0]
+
+    @property
+    def sites(self):
+        return [place for place in self.places if not place.built]
+
+    @property
+    def stores(self):
+        """Where anything can be left, the depot last."""
+        return [place for place in self.places if place.built and place.kind == "storage"] + [self.depot]
+
+    @property
+    def solid(self):
+        return tuple(circle for place in self.places for circle in place.solid)
+
+    # --- orders of the player
+
+    def refusal(self, place, items, plants, agents):
+        """Why a place cannot stand there, or None."""
+        terrain = self.terrain
+        if any(not EDGE < v < terrain.size_m - EDGE for point in (*place.corners, place.front) for v in point):
+            return "outside"
+        if any(terrain.slope(terrain.cell(*point)) > STEEP for point in place.corners):
+            return "steep_place"
+        if in_hollow(terrain, place.x, place.z):
+            return "hollow"
+        if any(terrain.cell(*point) in self.paths.closed for point in place.corners):
+            return "taken"
+        standing = HOME, *(seat[:2] for seat in SEATS), *(bed[:2] for bed in BEDS), *(other.front for other in self.places)
+        if self.covers(place, standing, PASSAGE):
+            return "taken"
+        if self.covers(place, ((plant.x, plant.z) for plant in plants), .8):
+            return "taken"
+        if self.covers(place, ((item.x, item.z) for item in items if item.loose), .5):
+            return "waste_there"
+        if self.covers(place, ((agent.x, agent.z) for agent in agents), .8):
+            return "person_there"
+        if self.paths.far(place.front) == math.inf:
+            return "far_away"
+        return None
+
+    @staticmethod
+    def covers(place, points, margin):
+        solid = place.solid
+        return any(math.dist(point, (x, z)) < radius + margin for point in points for x, z, radius in solid)
+
+    def add(self, place):
+        self.places.append(place)
+        self.changes += 1
+
+    def remove(self, place):
+        self.places.remove(place)
+        self.changes += 1
+
+    # --- where things go
+
+    def rooms(self, kind):
+        """[(place, room)] for what is picked up, the best places first: a sorting area, a site which needs it, a storage area, the depot."""
+        found = [(place, place.room_for(kind)) for place in self.places if place is not self.depot and (place.kind == "sorting" or not place.built)]
+        return [pair for pair in found if pair[1] > 0] + [(place, place.room_for(kind)) for place in self.stores]
+
+    def store(self, kind, kg, point):
+        """Where to leave a piece found at a point, or None."""
+        rooms = [(place, room) for place, room in self.rooms(kind) if room >= kg]
+        if not rooms:
+            return None
+        if rooms[0][0].kind != "storage" or not rooms[0][0].built:
+            return rooms[0][0]
+        return min((place for place, _ in rooms if place is not self.depot), key=lambda place: math.dist(point, place.front))
+
+    def source(self, kind, target, places):
+        """The haul of a kind to a place, from the place which has most of it, or None."""
+        source = max((place for place in places if place is not target), key=lambda place: place.free(kind), default=None)
+        kg = min(CARRY, target.room_for(kind), source.free(kind)) if source else 0
+        return Haul(kind, kg, source, target) if kg > 0 else None
+
+    # --- work
+
+    def urgent(self, tools):
+        """What comes before the waste on the ground: feed the sites, build, sort. `tools` can be taken: name -> tasks."""
+        built = [place for place in self.places if place.built]
+        for site in self.sites:
+            for kind in site.missing:
+                if haul := self.source(kind, site, built):
+                    return haul
+        if any("build" in tasks for tasks in tools.values()):
+            for site in self.sites:
+                if not site.missing and site.done + site.under_way < site.plan.effort:
+                    if point := self.beside(site, (site.done + site.under_way) // STINT):
+                        return Build(site, *point, min(STINT, site.plan.effort - site.done - site.under_way))
+        areas = [place for place in built if place.kind == "sorting"]
+        for area in areas:
+            if area.room < CROWDED and (haul := self.empty(area)):
+                return haul
+        for area in areas:
+            if not area.busy and area.free("mixed_waste") >= LOT:
+                return Sort(area)
+            if not area.busy and not area.awaited.get("mixed_waste") and (haul := self.source("mixed_waste", area, self.stores)):
+                return haul
+        return None
+
+    def spare(self):
+        """What is done when nothing else is: bring the mixed waste to be sorted, finish it, and store what is sorted."""
+        for area in self.places:
+            if area.built and area.kind == "sorting":
+                if haul := self.source("mixed_waste", area, self.stores):
+                    return haul
+                if not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
+                    return Sort(area, area.free("mixed_waste"))
+                if haul := self.empty(area):
+                    return haul
+        return None
+
+    def empty(self, area):
+        """Bring the largest heap of a sorting area to a storage area."""
+        kinds = sorted((kind for kind in area.held if kind != "mixed_waste"), key=area.free, reverse=True)
+        for store in self.stores[:-1]:
+            for kind in kinds[:1]:
+                if haul := self.source(kind, store, [area]):
+                    return haul
+        return None
+
+    def beside(self, site, number):
+        """The point of the next stint: each is done a little further around the site."""
+        for turn in range(8):
+            angle = (number * 3 + turn) * math.tau / 8
+            for k in range(9):
+                away = 2.4 + .3 * k
+                point = site.at(away * math.sin(angle), away * math.cos(angle))
+                if self.paths.far(point) < math.inf:
+                    return point
+        return None
+
+    @property
+    def wanting(self):
+        """Whether a site waits for materials which nobody has."""
+        return any(site.room_for(kind) > 0 and not any(place.free(kind) > 0 for place in self.places if place.built)
+                   for site in self.sites for kind in site.missing)
+
+    @property
+    def total(self):
+        """kg in all the places, without what the buildings are made of."""
+        return sum(place.total for place in self.places)
+
+    @property
+    def capacity(self):
+        return sum(place.capacity for place in self.places if place.built)

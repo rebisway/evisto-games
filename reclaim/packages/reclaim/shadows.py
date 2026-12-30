@@ -13,7 +13,8 @@ AWAY = yaw(math.atan2(-SUN[0], -SUN[2]))        # from the sun, along +z
 # half width and height in metres of what makes each shadow
 SIZES = {"sack": (.42, .40), "cartons": (.50, .36), "planks": (.62, .14), "pallet": (.66, .15), "sheets": (.70, .16), "iron": (.55, .22),
          "person": (.27, 1.55), "sitting": (.36, .85), "hut": (2.6, 2.9), "tent": (1.35, 1.2), "depot": (2.6, 2.2), "fireplace": (.85, .2),
-         "log": (.55, .35), "rack": (.55, 1.2), "water": (.85, .85)}
+         "storage": (2.1, .9), "sorting": (2.2, 1.9), "glass_crate": (.35, .28), "plastic": (.36, .38), "tyres": (.33, .5), "organic": (.40, .24),
+         "gravel": (.40, .24), "residue": (.27, .30), "log": (.55, .35), "rack": (.55, 1.2), "water": (.85, .85)}
 
 
 def patch(name):

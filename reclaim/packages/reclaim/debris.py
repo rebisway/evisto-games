@@ -7,6 +7,9 @@ from .camp import FIRE
 
 # kind: total kg, lightest and heaviest piece, number of looks
 KINDS = {"mixed_waste": (1380, 4, 14, 2), "scrap_wood": (200, 8, 18, 2), "scrap_metal": (220, 6, 18, 2)}
+# kinds which come from the sorting; they are on the ground only when somebody had to put them down
+LOOSE = "gravel", "organic_waste", "scrap_glass", "scrap_plastic", "scrap_rubber", "inert_residue"
+LOOKS = {**{kind: values[3] for kind, values in KINDS.items()}, **dict.fromkeys(LOOSE, 1)}
 # x, z, radius, share: access road, way down, workshop, loader, then most of it at the bottom of the pits
 SPOTS = ((92., 122., 15., .14), (124., 205., 16., .05), (432., 112., 20., .06), (392., 326., 17., .05),
          (205., 340., 42., .30), (198., 270., 32., .15), (345., 225., 34., .15), (390., 200., 30., .10))

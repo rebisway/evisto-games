@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import math
 
 from . import models_people
+from .chores import Sort
 from .shapes import THING, pointer
 from .turns import moved, pitch, product, yaw
 
@@ -51,6 +52,12 @@ def working(time):
                 .62 + .07 * beat, -.10, .17)
 
 
+def at_table(time):
+    """Upright, the hands going from side to side over a table."""
+    beat = math.sin(time * 3.)
+    return Pose((-.05, .06), (.06, .04), (-.62 + .16 * beat, -.62 - .16 * beat), (-.75 + .12 * beat, -.75 - .12 * beat), .16, .22, .006)
+
+
 SITTING = Pose((-1.45, -1.42), (1.33, 1.24), (-.45, -.50), (-.95, -.85), .20, .06, HIP - .54)
 LYING = Pose((-.04, -.02), (.06, .03), (.10, .10), (-.35, -.30), 0., 0., HIP - .23)
 STANDING = Pose((-.03, .03), (.04, .04), low=.004)
@@ -62,7 +69,7 @@ def pose_of(town, agent, part, time):
     if agent.route and agent.along != agent.before:
         return walking(agent.before + (agent.along - agent.before) * part, bool(agent.load))
     if agent.state == "work":
-        return working(time)
+        return at_table(time) if isinstance(agent.item, Sort) else working(time)
     if agent.state == "rest":
         return LYING if town.sleeping else SITTING
     return STANDING

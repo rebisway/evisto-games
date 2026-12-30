@@ -2,7 +2,6 @@
 import math
 
 from .camera import Camera, stepped
-from .camp import solids
 from .flight import Approach
 from .people import eyes_of
 from .plants import trunks
@@ -157,7 +156,7 @@ class Visit:
             return any(map(ui.key_down, more)) - any(map(ui.key_down, less))
 
         camera, terrain = self.camera, town.terrain
-        circles = (*solids(town.gone_ruins), *trunks(town.plants))
+        circles = (*town.solids, *trunks(town.plants))
         side, ahead = way(("d",), ("a", "q")), way(("up", "w", "z"), ("down", "s"))
         camera.look(TURN * dt * way(("r", "right"), ("e", "left")), TILT * dt * way(("pageup",), ("pagedown",)))
         if self.view == "fly":

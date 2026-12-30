@@ -2,10 +2,11 @@
 from array import array
 import math
 
-from . import models_camp, models_waste
+from . import models_camp, models_waste, models_yard
 from .camp import DEPOT, FIRE, HUT, RACK, SEATS, TENTS, WATER
 from .light import corner_light
 from .people import draw_person
+from .place_view import PlaceView
 from .ruin_view import RuinView
 from .shadows import SHADOW, ground_color, lean, patch, shadow_place
 from .shapes import THING, lowest, ring, simpler
@@ -16,7 +17,8 @@ LIGHTS = 4
 SIMPLER = ((90., .05), (220., .12))
 REACH = 6.          # metres around the place of a thing which hold all of it and its shadow
 WASTE = {"mixed_waste": (models_waste.sack, models_waste.cartons), "scrap_wood": (models_waste.planks, models_waste.pallet),
-         "scrap_metal": (models_waste.sheets, models_waste.iron)}
+         "scrap_metal": (models_waste.sheets, models_waste.iron), "gravel": (models_yard.gravel,), "organic_waste": (models_yard.organic,),
+         "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,)}
 # height and width in metres of a piece of each kind in the depot
 PILES = {"mixed_waste": (.34, .62), "scrap_wood": (.17, .55), "scrap_metal": (.12, .55)}
 
@@ -50,7 +52,8 @@ class Things:
         self.places, self.laid = {}, None   # of each item on the ground, and the ground they lie on
         self.stands, self.held = [], None   # the same for the camp
         self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
-        self.ruins = RuinView()
+        self.ruins, self.places_built = RuinView(), PlaceView()
+        self.planned = None                 # a place in the hand, and whether it can stand there
         self.busy = False                   # a simpler model was made for this frame
         self.time = 0.
         self.brush = 0
@@ -59,6 +62,7 @@ class Things:
         """Another world begins: only the meshes are still good."""
         self.seen = self.held = self.laid = self.shaded = None
         self.ruins.forget()
+        self.places_built.forget()
 
     def mesh(self, ui, name, make, *values):
         if name not in self.meshes:
@@ -86,9 +90,11 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain) + self.places_built.draws(self, ui, town):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
+        if self.planned:
+            found += self.by_distance(ui, self.places_built.planned(terrain, *self.planned), eye)
         found += self.ruins.visible(self, ui, town, camera, sees)
         part = min(1., world.clock.pending_ticks)
         people = [(agent, *agent.place(part)) for agent in town.agents]
@@ -104,6 +110,9 @@ class Things:
             at = spot.x, terrain.height(spot.x, spot.z), spot.z
             if sees(*at, 2):
                 found.append((self.mark(ui, at, .45), None))
+        if chosen and chosen[0] == "place":
+            place = town.yard.places[chosen[1]]
+            found.append((self.mark(ui, (place.x, max(terrain.height(*point) for point in place.corners), place.z), 1.3 * max(place.plan.half)), None))
         if chosen and chosen[0] == "item" and not town.items[chosen[1]].gone:
             item = town.items[chosen[1]]
             found.append((self.mark(ui, (item.x, terrain.height(item.x, item.z), item.z), 1.1), None))
@@ -115,7 +124,8 @@ class Things:
         make = draw.get("model")
         if not make:
             return [group]
-        draw = {key: value for key, value in draw.items() if key != "model"}
+        draw = {key: value for key, value in draw.items() if key not in ("model", "name", "share")}
+        name, share = group[0].get("name", make.__name__), group[0].get("share", 1.)
         places, shares = draw["transforms"], {}
         for n in range(len(places) // 8):
             shares.setdefault(finest(math.dist(places[8 * n:8 * n + 3], eye)), []).append(n)
@@ -125,7 +135,7 @@ class Things:
             for n in copies:
                 some.extend(places[8 * n:8 * n + 8])
             away = max((start + 1 for start, smallest in SIMPLER if smallest == size), default=0.)
-            found.append(({**draw, "mesh": self.far_mesh(ui, make.__name__, make, away), "transforms": some},
+            found.append(({**draw, "mesh": self.far_mesh(ui, name, make, away, share), "transforms": some},
                           what and (what[0], [what[1][n] for n in copies])))
         return found
 
@@ -202,8 +212,10 @@ class Things:
             for make, x, z, turn in stands:
                 groups.setdefault(make, array("f")).extend((x, terrain.height(x, z), z, 1., *yaw(turn)))
             self.fill_depot(town.depot, terrain.height(*DEPOT) + .17, groups)
+            stored = {models_camp.depot, *(looks[0] for looks in WASTE.values())}
             self.stands = [({"model": make, "transforms": places, "color": THING,
-                             "params": (1, 0, 0, 0), "pick": False}, None) for make, places in groups.items()]
+                             "params": (1, 0, 0, 0), "pick": make in stored},
+                            ("place", [0] * (len(places) // 8)) if make in stored else None) for make, places in groups.items()]
             self.stands += self.shadows(ui, terrain, [(make.__name__, x, z, 1.) for make, x, z, _ in stands]
                                        + [("log", x, z, 1.) for x, z, *_ in SEATS])
         found = list(self.stands)

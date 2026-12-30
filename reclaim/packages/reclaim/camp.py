@@ -22,11 +22,11 @@ def solids(gone=()):
     return *SOLID, *solid_circles(gone)
 
 
-def closed_cells(terrain, gone=()):
-    """Cells under the camp, the deep water and the ruins, except those which are `gone`."""
+def closed_cells(terrain, gone=(), more=()):
+    """Cells under the camp, the deep water, `more` circles and the ruins, except those which are `gone`."""
     size = terrain.cell_m
     found = flooded_cells(terrain)
-    for x, z, radius in solids(gone):
+    for x, z, radius in (*solids(gone), *more):
         for j in range(int((z - radius) / size), int((z + radius) / size) + 1):
             for i in range(int((x - radius) / size), int((x + radius) / size) + 1):
                 if math.hypot((i + .5) * size - x, (j + .5) * size - z) < radius:

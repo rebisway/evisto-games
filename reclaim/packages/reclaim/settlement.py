@@ -1,19 +1,21 @@
 """The inhabitants and their work: they collect the waste the player marked, carry it to the depot,
-take ruins apart, and plant."""
+take ruins apart, build, sort and plant."""
 import math
 from itertools import chain
 from random import Random
 
-from .agents import CARRY, NAMES, TOOLS, WALK, Agent
-from .camp import BEDS, HOME, SEATS, closed_cells
+from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
+from .camp import BEDS, HOME, SEATS, closed_cells, solids
+from .chores import Chore, Haul, facing
 from .clock import MINUTES_PER_TICK
-from .debris import scatter_debris
+from .debris import Item, scatter_debris
 from .nature import Nature
 from .navigation import Paths
+from .places import Place
 from .planting import Spot
 from .ruins import RUINS
 from .salvage import pieces
-from .stock import Stock
+from .yard import Yard
 
 NEARBY = 40.                            # metres to the next piece of a same trip
 WORK_HOURS = ((8, 12), (13, 17))
@@ -21,7 +23,6 @@ NIGHT = 22, 6
 LONG_WAY = 100.                         # metres from home: from there, nobody comes back for a break
 LEAVING = 1.                            # hours after the beginning of the day during which they leave for the furthest places
 ARM = .8                                # metres between somebody and the waste they collect
-CAPACITY = 250                          # kg in the first depot
 START_STOCK = {"scrap_wood": 30, "scrap_metal": 12, "gravel": 12}
 
 
@@ -36,7 +37,7 @@ class Settlement:
         self.holding = [0] * len(RUINS)         # kg which still hold to each ruin
         self.count_ruins()
         self.whole = tuple(self.holding)        # the same when nothing is taken apart
-        self.depot = Stock(CAPACITY, START_STOCK)
+        self.yard = Yard(terrain, self.paths, START_STOCK)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES)]
         self.minutes = 0
@@ -105,6 +106,58 @@ class Settlement:
                 self.choose(agent)
         self.reason = self.why()
 
+    def refuses(self, place):
+        """Why this place cannot be built, or None."""
+        return self.yard.refusal(place, self.items, self.plants, self.agents)
+
+    def build(self, kind, x, z, turn):
+        """Open a site. Why it cannot be, or None."""
+        place = Place(kind, x, z, turn)
+        refusal = self.refuses(place)
+        if refusal:
+            return refusal
+        self.yard.add(place)
+        self.open_ground()
+        self.reason = self.why()
+        return None
+
+    def give_up(self, site):
+        """Take back the order to build. What had been brought is left there, to be collected."""
+        for agent in self.agents:
+            if site in (getattr(agent.item, "site", None), getattr(agent.item, "target", None)):
+                self.release(agent)
+                agent.route, agent.state = None, "stuck"        # chooses again at the next tick
+        self.yard.remove(site)
+        for agent in self.agents:
+            if agent.stock is site:
+                self.release(agent)
+                if agent.load:
+                    self.leave_load(agent)
+        for kind, kg in site.held.items():
+            self.drop(kind, kg, *site.front)
+        self.open_ground()
+        self.reason = self.why()
+
+    def leave_load(self, agent):
+        """Bring a load somewhere else, or put it down when there is no room."""
+        agent.stock = next((place for place in self.yard.stores if place.room >= agent.carried), None)
+        for kind, kg in agent.load.items():
+            if agent.stock:
+                agent.stock.expect(kind, kg)
+            else:
+                self.drop(kind, kg, agent.x, agent.z)
+        if not agent.stock:
+            agent.load = {}
+        agent.route, agent.state = None, "stuck"
+
+    def drop(self, kind, kg, x, z):
+        """Put things on the ground, in pieces one person can carry."""
+        while kg:
+            part, n = min(kg, CARRY), len(self.items)
+            self.items.append(Item(n, kind, 0, x + .7 * math.sin(n * 2.4), z + .7 * math.cos(n * 2.4), n * 1.3, part, marked=True))
+            kg -= part
+        self.changes += 1
+
     def count_ruins(self):
         """Weigh what is left of the ruins. The ground is free where nothing is."""
         holding = [0] * len(RUINS)
@@ -120,9 +173,14 @@ class Settlement:
         return [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg]
 
     def open_ground(self):
-        """Let people walk where ruins were, and not where the water has risen."""
-        self.paths.closed = frozenset(closed_cells(self.terrain, self.gone_ruins))
-        self.paths.update()
+        """Let people walk where ruins were, and not where the water has risen nor through what is built."""
+        self.paths.closed = frozenset(closed_cells(self.terrain, self.gone_ruins, self.yard.solid))
+        self.follow_relief()
+
+    @property
+    def solids(self):
+        """(x, z, radius) of all that stands on the map."""
+        return *solids(self.gone_ruins), *self.yard.solid
 
     def free_waste(self):
         """Move the waste nobody can reach to the nearest place where somebody can, as in a game saved before a ruin was there."""
@@ -186,7 +244,7 @@ class Settlement:
             else:
                 self.arrive(agent)
         elif agent.state == "work":
-            agent.done += TOOLS[agent.tool][0] * MINUTES_PER_TICK / 60
+            agent.done += (TOOLS[agent.tool][0] if agent.tool else HANDS) * MINUTES_PER_TICK / 60
             if agent.done >= agent.item.kg:
                 self.pick_up(agent)
         else:
@@ -194,15 +252,24 @@ class Settlement:
 
     def arrive(self, agent):
         agent.route = None
-        if agent.state == "fetch":
+        if agent.state == "fetch" and isinstance(agent.item, Haul):
+            haul, agent.item = agent.item, None
+            haul.source.take(haul.kind, haul.kg)
+            agent.load, agent.stock = {haul.kind: haul.kg}, haul.target
+            self.go(agent, "deliver", haul.target.front)
+        elif agent.state == "fetch":
             agent.ready = True
             self.go(agent, "walk", (agent.item.x, agent.item.z))
         elif agent.state == "walk":
             agent.state, agent.done = "work", 0.
+            agent.heading = facing(agent.item) or agent.heading
         elif agent.state == "deliver":
-            self.depot.receive(agent.load)
-            self.tools[agent.tool] = None
-            agent.load, agent.tool, agent.ready = {}, None, False
+            if agent.load:
+                agent.stock.receive(agent.load)
+            if agent.stock in (None, self.depot) and agent.tool:
+                self.tools[agent.tool] = None
+                agent.tool, agent.ready = None, False
+            agent.load, agent.stock = {}, None
             self.choose(agent)
         else:
             agent.state = "rest"
@@ -214,6 +281,10 @@ class Settlement:
         if isinstance(item, Spot):
             self.spots.remove(item)
             self.nature.plant(item.kind, item.x, item.z, Random(self.minutes * 7 + agent.id))
+            self.choose(agent)
+            return
+        if isinstance(item, Chore):
+            item.finish()
             self.choose(agent)
             return
         if item.ruin is not None:
@@ -231,8 +302,12 @@ class Settlement:
     def release(self, agent):
         """Give up the piece of waste in charge, which stays on the ground."""
         if agent.item:
-            if agent.item.loose:
-                self.depot.forget(agent.item.kg)
+            if isinstance(agent.item, Chore):
+                agent.item.give_up()
+            elif agent.item.loose:
+                agent.stock.forget(agent.item.kind, agent.item.kg)
+                if not agent.load:
+                    agent.stock = None
             agent.item.agent = agent.item = None
 
     # --- decisions
@@ -240,12 +315,24 @@ class Settlement:
     def choose(self, agent):
         """Next thing to do for somebody free, wherever they stand."""
         if self.busy(agent):
-            found = self.best(agent)
+            chore = None if agent.load else self.yard.urgent(self.tools_for(agent))
+            if chore and agent.tool and agent.tool not in self.able(chore):
+                self.go(agent, "deliver", HOME)         # give the tool back first
+                return
+            found = (chore, self.able(chore)[0] if chore.tool_for else None) if chore else self.best(agent)
+            if not found and not agent.load and not agent.tool and (chore := self.yard.spare()):
+                found = chore, None
             if found:
                 agent.item, tool = found
                 agent.item.agent = agent.id
-                if agent.item.loose:
-                    self.depot.expect(agent.item.kg)
+                if isinstance(agent.item, Chore):
+                    agent.item.begin()
+                    if not tool:
+                        self.go(agent, "fetch" if isinstance(agent.item, Haul) else "walk", agent.item.place)
+                        return
+                elif agent.item.loose:
+                    agent.stock = agent.stock or self.yard.store(agent.item.kind, agent.item.kg, (agent.item.x, agent.item.z))
+                    agent.stock.expect(agent.item.kind, agent.item.kg)
                 if agent.tool is None:
                     agent.tool, self.tools[tool] = tool, agent.id
                 if agent.ready:
@@ -253,8 +340,8 @@ class Settlement:
                 else:
                     self.go(agent, "fetch", HOME)
                 return
-        if agent.tool:
-            self.go(agent, "deliver", HOME)
+        if agent.tool or agent.load:
+            self.go(agent, "deliver", agent.stock.front if agent.load else HOME)
             return
         place = (BEDS if self.sleeping else SEATS)[agent.id]
         if agent.goal != place or agent.state != "rest":
@@ -263,16 +350,28 @@ class Settlement:
             else:
                 self.go(agent, "home", place)
 
+    def tools_for(self, agent):
+        """The tools somebody can use now, the fastest first, and what for."""
+        names = [agent.tool] if agent.tool else sorted((t for t, owner in self.tools.items() if owner is None), key=lambda t: -TOOLS[t][0])
+        return {name: TOOLS[name][1] for name in names}
+
+    def able(self, chore):
+        """The tools for a chore, those nobody has first."""
+        return sorted((t for t, (_, tasks) in TOOLS.items() if chore.tool_for in tasks), key=lambda t: (self.tools[t] is not None, -TOOLS[t][0]))
+
     def best(self, agent):
         """The nearest marked waste, piece of a ruin or place to plant this person can take now, with the tool for it."""
-        tools = [agent.tool] if agent.tool else sorted((t for t, owner in self.tools.items() if owner is None),
-                                                       key=lambda t: -TOOLS[t][0])
-        room = min(CARRY - agent.carried, self.depot.room)
+        tools, rooms = self.tools_for(agent), {}
         at_home = self.paths.far((agent.x, agent.z)) < LONG_WAY
         found, nearest = None, NEARBY if agent.load else math.inf
         for item in chain(self.items, self.spots):
-            if not item.marked or item.agent is not None or item.loose and item.kg > room:
+            if not item.marked or item.agent is not None:
                 continue
+            if item.loose:
+                if item.kind not in rooms:
+                    rooms[item.kind] = min(CARRY - agent.carried, self.room(item.kind, agent.stock))
+                if item.kg > rooms[item.kind]:
+                    continue
             tool = next((t for t in tools if item.task in TOOLS[t][1]), None)
             if tool is None or self.paths.far((item.x, item.z)) == math.inf:
                 continue
@@ -281,12 +380,16 @@ class Settlement:
                 found, nearest = (item, tool), away
         return found
 
+    def room(self, kind, stock=None):
+        """Most kg of a kind which can be left somewhere, or in this stock."""
+        return stock.room_for(kind) if stock else max(room for _, room in self.yard.rooms(kind))
+
     def go(self, agent, state, place):
         """Leave for a place. Without a way there, the relief being what it is, the person stays."""
         route = self.paths.route((agent.x, agent.z), place[:2])
         agent.goal = place
         if route:
-            route.short = ARM if state == "walk" else 0.
+            route.short = ARM if state == "walk" and not isinstance(agent.item, Chore) else 0.
             agent.state, agent.route, agent.along, agent.before = state, route, 0., 0.
         else:
             self.release(agent)
@@ -303,19 +406,23 @@ class Settlement:
         """Why no more marked waste is collected, or None when all goes well."""
         waiting = [item for item in chain(self.items, self.spots) if item.marked and item.agent is None]
         if not waiting:
-            return None
+            return "wanting" if self.yard.wanting else None
         if not self.working:
             return "after_hours"
         reached = [item for item in waiting if self.paths.far((item.x, item.z)) < math.inf]
         if not reached:
             return "no_way"
-        if all(item.loose for item in reached) and self.depot.room < min(item.kg for item in reached):
+        if all(item.loose for item in reached) and all(item.kg > self.room(item.kind) for item in reached):
             return "full"
         if not any(self.back_in_time(item, self.paths.far((item.x, item.z))) for item in reached):
             return "too_late"
-        return None
+        return "wanting" if self.yard.wanting else None
 
     # --- figures
+
+    @property
+    def depot(self):
+        return self.yard.depot
 
     @property
     def plants(self):
