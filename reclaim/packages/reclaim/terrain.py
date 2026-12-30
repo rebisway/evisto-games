@@ -42,6 +42,7 @@ class Terrain:
         self.lowest, self.highest = min(self.heights), max(self.heights)
         self.light = {}         # by corner, filled by light.py and emptied here
         self.dirty = set(self.chunks())
+        self.moved = set()      # corners which are not where they were at first
         self.version = 0        # grows with every change of the heights
 
     def chunks(self):
@@ -57,6 +58,7 @@ class Terrain:
         if not (0 <= i <= self.cells and 0 <= j <= self.cells):
             raise ValueError("Corner outside the map")
         self.heights[j * self.side + i] += delta
+        self.moved.add((i, j))
         self.version += 1
         level = self.heights[j * self.side + i]
         self.lowest, self.highest = min(self.lowest, level), max(self.highest, level)

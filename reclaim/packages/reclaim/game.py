@@ -8,6 +8,7 @@ from .model import World
 from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
+from .saving import Saving
 from .texts import translator
 from .things import Things
 from .town_panel import describe, draw_town
@@ -18,6 +19,7 @@ DAY_KEY = "reclaim_day_choice"         # in ui.data, kept with the presentation;
 SCENE_HEIGHT = 571
 CAMP = (66., 98.)            # first point looked at
 BRUSH = 5.                  # metres around the pointer, to mark the waste
+ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
@@ -37,6 +39,9 @@ class Game:
         self.quality = Quality()
         self.rate = FrameRate()
         self.things = Things()
+        self.saving = Saving()
+        self.begun = False          # the saved game has been looked for
+        self.asked = 0.             # seconds left to confirm a new game
         self.collecting = False     # the pointer is the brush which marks the waste
         self.chosen = None          # ("agent" or "item", number)
         self.hovered = self.selected = None
@@ -44,8 +49,12 @@ class Game:
         self.left_down = False
 
     def draw(self, ui):
+        if not self.begun:
+            self.begun = True
+            self.world = self.saving.resume(ui, self.camera) or self.world
         ui.capture_keys(keys=list(KEYS))
         dt = ui.dt()
+        self.asked = max(0., self.asked - dt)
         self.rate.frame(time.perf_counter())
         self.draw_header(ui, translator(ui.lang))
         self.world.advance(dt)
@@ -61,7 +70,19 @@ class Game:
         if ui.key("escape"):
             self.clear()
         self.draw_footer(ui, translator(ui.lang))
+        self.saving.watch(ui, self.world, self.camera, dt, self.when(translator(ui.lang)))
         self.publish(ui)
+
+    def when(self, tr):
+        day, minute = divmod(self.world.clock.minutes, 1440)
+        return tr("when", day + 1, *divmod(minute, 60))
+
+    def restart(self):
+        """A new game. The former one stays among the saved versions."""
+        self.world, self.camera = World(), Camera(*CAMP)
+        self.things.forget()
+        self.clear()
+        self.saving.begin(self.world.clock.tick)
 
     def draw_header(self, ui, tr):
         clock = self.world.clock
@@ -72,7 +93,6 @@ class Game:
                 clock.speed = speed
         saved = ui.data.get(DAY_KEY)
         clock.day_seconds = saved if saved in DAY_LENGTHS else DEFAULT_DAY
-        day, minute = divmod(clock.minutes, 1440)
         if ui.button(tr("day", clock.day_seconds // 60)) or ui.key("t"):
             following = (DAY_LENGTHS.index(clock.day_seconds) + 1) % len(DAY_LENGTHS)
             clock.day_seconds = ui.data[DAY_KEY] = DAY_LENGTHS[following]
@@ -83,7 +103,12 @@ class Game:
         if ui.button(tr("quality", tr("auto", shown) if quality.choice == "auto" else shown)) or ui.key("g"):
             ui.data[SAVE_KEY] = quality.following()
         ui.same_line()
-        ui.text(tr("time", day + 1, *divmod(minute, 60), tr("paused") if clock.paused else f"×{clock.speed}"))
+        ui.text(f"{self.when(tr)} · {tr('paused') if clock.paused else f'×{clock.speed}'}")
+        ui.same_line()
+        if ui.button(tr("sure" if self.asked else "new_game")):
+            if self.asked:
+                self.restart()
+            self.asked = 0. if self.asked else ASKED
         if ui.key("f"):
             ui.data[RATE_KEY] = not ui.data.get(RATE_KEY)
         if ui.data.get(RATE_KEY):
@@ -145,6 +170,8 @@ class Game:
             ui.text(tr("no_cell"))
         if town.reason:
             ui.text(tr(town.reason), color="#E8A33D")
+        elif self.saving.failed:
+            ui.text(tr("not_saved"), color="#E8A33D")
         else:
             ui.text(tr("keys"), color="#9BB0B4")
 

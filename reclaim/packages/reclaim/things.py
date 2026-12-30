@@ -47,6 +47,10 @@ class Things:
         self.time = 0.
         self.brush = 0
 
+    def forget(self):
+        """Another world begins: only the meshes are still good."""
+        self.seen = self.held = self.laid = self.shaded = None
+
     def mesh(self, ui, name, make, *values):
         if name not in self.meshes:
             made = make(*values)

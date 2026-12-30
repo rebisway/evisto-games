@@ -1,6 +1,5 @@
 {
   "en": {
-    "time": "Day {0} · {1:02d}:{2:02d} · {3}",
     "paused": "Paused",
     "day": "Day: {0} min (T)",
     "keys": "Space: pause   1–4: speed   WASD or arrows: move   E, R: turn   Page Up, Page Down: tilt   Wheel: zoom   F: frame rate",
@@ -40,10 +39,13 @@
     "saw": "saw",
     "after_hours": "The collection starts again with the working hours: 8 to 12 and 13 to 17.",
     "no_way": "Nobody can reach the marked waste.",
-    "full": "The depot is full: what is marked waits."
+    "full": "The depot is full: what is marked waits.",
+    "when": "Day {0} · {1:02d}:{2:02d}",
+    "new_game": "New game",
+    "sure": "Start again? Click once more",
+    "not_saved": "The game is not saved: save the presentation, or check the disk."
   },
   "fr": {
-    "time": "Jour {0} · {1:02d}:{2:02d} · {3}",
     "paused": "Pause",
     "day": "Journée : {0} min (T)",
     "keys": "Espace : pause   1–4 : vitesse   ZQSD ou flèches : se déplacer   E, R : tourner   Page préc., Page suiv. : incliner   Molette : zoom   F : images/s",
@@ -83,6 +85,10 @@
     "saw": "scie",
     "after_hours": "La collecte reprend aux heures de travail : de 8 h à 12 h et de 13 h à 17 h.",
     "no_way": "Personne ne peut atteindre les déchets marqués.",
-    "full": "Le dépôt est plein : ce qui est marqué attend."
+    "full": "Le dépôt est plein : ce qui est marqué attend.",
+    "when": "Jour {0} · {1:02d}:{2:02d}",
+    "new_game": "Nouvelle partie",
+    "sure": "Recommencer ? Cliquez encore",
+    "not_saved": "La partie n’est pas sauvegardée : enregistrez la présentation, ou vérifiez le disque."
   }
 }
