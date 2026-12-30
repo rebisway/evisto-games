@@ -9,7 +9,7 @@ PLAIN, WOOD, METAL, CLOTH, PLASTIC, SKIN = range(6)
 # paint: red, green, blue, matter
 PAINTS = {
     "wood": (.62, .48, .33, WOOD), "old_wood": (.55, .50, .43, WOOD), "dark_wood": (.38, .29, .21, WOOD), "bark": (.36, .29, .23, WOOD),
-    "steel": (.55, .57, .58, METAL), "rust": (.50, .30, .19, METAL), "tin": (.64, .66, .65, METAL), "soot": (.17, .16, .15, PLAIN),
+    "steel": (.55, .57, .58, METAL), "rust": (.42, .27, .19, METAL), "tin": (.64, .66, .65, METAL), "soot": (.17, .16, .15, PLAIN),
     "canvas": (.68, .63, .49, CLOTH), "awning": (.34, .45, .43, CLOTH), "blanket": (.42, .30, .27, CLOTH), "burlap": (.63, .55, .40, CLOTH),
     "rope": (.62, .54, .40, PLAIN), "stone": (.52, .50, .47, PLAIN), "glass": (.18, .24, .27, PLASTIC), "bag": (.17, .19, .20, PLASTIC),
     "carton": (.66, .52, .37, PLAIN), "tape": (.74, .63, .44, PLASTIC), "bottle": (.38, .55, .47, PLASTIC), "can": (.63, .26, .21, METAL),
@@ -18,6 +18,7 @@ PAINTS = {
     "black_hair": (.09, .08, .08, PLAIN), "leather": (.29, .21, .16, PLAIN), "sole": (.13, .12, .11, PLAIN), "denim": (.27, .34, .44, CLOTH),
     "khaki": (.47, .42, .32, CLOTH), "grey": (.32, .32, .34, CLOTH), "ochre": (.68, .42, .20, CLOTH), "sky": (.27, .42, .50, CLOTH),
     "olive": (.42, .48, .29, CLOTH), "shirt": (.76, .73, .65, CLOTH), "straw": (.74, .65, .44, CLOTH), "yellow": (.80, .60, .16, PLASTIC),
+    "concrete": (.60, .58, .54, PLAIN), "gravel": (.63, .59, .52, PLAIN), "yellow_paint": (.74, .55, .17, METAL), "green_paint": (.33, .43, .37, METAL),
     "fire": (1., .60, .16, PLAIN), "ember": (1., .82, .38, PLAIN), "gold": (1., .72, .25, PLAIN), "white": (1., 1., 1., PLAIN)}
 NUMBERS = {name: n for n, name in enumerate(PAINTS)}
 TONES = 16                  # tones of a paint, from 0.6 to 1.35 times its colour
@@ -79,9 +80,10 @@ class Shape:
             self.face((low[k], top[k], top[m], low[m]), paint, tone)
         return self
 
-    def loft(self, at, rings, paint, turn=(0., 0., 0.), sides=14, tone=1., square=1., rough=0., pleats=0., seed=1):
+    def loft(self, at, rings, paint, turn=(0., 0., 0.), sides=14, tone=1., square=1., rough=0., pleats=0., seed=1, ends=True):
         """Smooth solid through ovals: (height, half width, half depth, shift in x, shift in z), the last two 0 when left out.
-        `square` below 1 makes them squarer, `rough` dents them, `pleats` folds them, the most at the ends."""
+        `square` below 1 makes them squarer, `rough` dents them, `pleats` folds them, the most at the ends;
+        without `ends` it is left open."""
         place, rng = turned(at, turn), Random(seed)
         count, points = len(rings), []
         for n, ring in enumerate(rings):
@@ -109,6 +111,8 @@ class Shape:
                 m = (k + 1) % sides
                 for j, i, side in ((n, k, k), (n, m, k + 1), (n + 1, m, k + 1), (n, k, k), (n + 1, m, k + 1), (n + 1, k, k)):
                     self.add(points[j][i], normals[j][i], paint, tone, abs(2 * side / sides - 1), marks[j] / marks[-1])
+        if not ends:
+            return self
         axis = across(between(points[0][0], points[0][sides // 4]), between(points[0][0], points[0][sides // 2]))
         for row, near in ((points[0], points[1]), (points[-1], points[-2])):
             way = axis if sum(v * w for v, w in zip(axis, between(near[0], row[0]))) > 0 else tuple(-v for v in axis)
@@ -128,6 +132,13 @@ class Shape:
         turn = math.atan2(d[0], d[2]), math.acos(d[1] / long), 0.
         end = radius if end is None else end
         return self.loft(a, ((0, radius, radius), (long, end, end)), paint, turn, sides, tone)
+
+    def beam(self, a, b, thick, paint, tone=1.):
+        """Square bar between two points."""
+        d = between(a, b)
+        long = math.sqrt(sum(v * v for v in d))
+        middle = tuple((p + q) / 2 for p, q in zip(a, b))
+        return self.box(middle, (thick, thick, long), paint, (math.atan2(d[0], d[2]), -math.asin(d[1] / long), 0.), tone)
 
     def sheet(self, surface, columns, rows, paint, tone=1., thick=.008, inner=.75):
         """Thin sheet with two faces: `surface(u, v)` gives the point for u and v from 0 to 1."""

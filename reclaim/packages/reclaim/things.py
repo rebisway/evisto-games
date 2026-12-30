@@ -6,7 +6,8 @@ from . import models_camp, models_waste
 from .camp import DEPOT, FIRE, HUT, RACK, SEATS, TENTS, WATER
 from .light import corner_light
 from .people import draw_person
-from .shadows import ground_color, lean, patch, shadow_place
+from .ruin_view import RuinView
+from .shadows import SHADOW, ground_color, lean, patch, shadow_place
 from .shapes import THING, ring
 from .turns import product, yaw
 
@@ -16,8 +17,6 @@ WASTE = {"mixed_waste": (models_waste.sack, models_waste.cartons), "scrap_wood":
          "scrap_metal": (models_waste.sheets, models_waste.iron)}
 # height and width in metres of a piece of each kind in the depot
 PILES = {"mixed_waste": (.34, .62), "scrap_wood": (.17, .55), "scrap_metal": (.12, .55)}
-SHADOW = "shadow"           # parameters of the shadows, put in by render.py: the marks of the ground
-
 
 
 def in_picture(group, sees):
@@ -44,12 +43,14 @@ class Things:
         self.places, self.laid = {}, None   # of each item on the ground, and the ground they lie on
         self.stands, self.held = [], None   # the same for the camp
         self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
+        self.ruins = RuinView()
         self.time = 0.
         self.brush = 0
 
     def forget(self):
         """Another world begins: only the meshes are still good."""
         self.seen = self.held = self.laid = self.shaded = None
+        self.ruins.forget()
 
     def mesh(self, ui, name, make, *values):
         if name not in self.meshes:
@@ -64,6 +65,7 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = [seen for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain) if (seen := in_picture(group, sees))]
+        found += self.ruins.visible(self, ui, terrain, sees)
         part = min(1., world.clock.pending_ticks)
         for agent in town.agents:
             x, z, heading = agent.place(part)

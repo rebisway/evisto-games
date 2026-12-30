@@ -11,6 +11,7 @@ from .stock import Stock
 NEARBY = 40.                            # metres to the next piece of a same trip
 WORK_HOURS = ((8, 12), (13, 17))
 NIGHT = 22, 6
+LONG_WAY = 100.                         # metres from home: from there, nobody comes back for a break
 ARM = .8                                # metres between somebody and the waste they collect
 CAPACITY = 250                          # kg in the first depot
 START_STOCK = {"scrap_wood": 30, "scrap_metal": 12, "gravel": 12}
@@ -52,6 +53,13 @@ class Settlement:
             if math.hypot(x - t * dx, z - t * dz) < radius:
                 self.mark(item, wanted)
 
+    def free_waste(self):
+        """Move the waste nobody can reach to the nearest place where somebody can, as in a game saved before a ruin was there."""
+        for item in self.items:
+            if not item.gone and self.paths.far((item.x, item.z)) == math.inf:
+                around = ((item.x + away * math.sin(k * .7), item.z + away * math.cos(k * .7)) for away in range(1, 30) for k in range(9))
+                item.x, item.z = next((point for point in around if self.paths.far(point) < math.inf), (item.x, item.z))
+
     # --- time
 
     @property
@@ -71,6 +79,16 @@ class Settlement:
         """Whether the fire of the camp is lit: around the meals and at night."""
         return not self.working
 
+    def busy(self, agent):
+        """Whether somebody goes on with the work: all of them in working hours, those far from home until the evening."""
+        return self.working or not self.sleeping and self.paths.far((agent.x, agent.z)) > LONG_WAY
+
+    def back_in_time(self, item, away=0.):
+        """Whether waste at `away` metres can be collected and brought home before the night."""
+        kg_an_hour = min(speed for speed, kinds in TOOLS.values() if item.kind in kinds)
+        hours = (away + self.paths.far((item.x, item.z))) / (WALK * 60 / MINUTES_PER_TICK) + item.kg / kg_an_hour
+        return self.hour + hours < NIGHT[0]
+
     def step(self, minutes):
         """One tick, which ends at this minute of the game."""
         self.minutes = minutes
@@ -81,7 +99,7 @@ class Settlement:
         self.reason = self.why()
 
     def act(self, agent):
-        if agent.state in ("fetch", "walk") and not self.working:
+        if agent.state in ("fetch", "walk") and not self.busy(agent):
             self.release(agent)
             self.choose(agent)
         if agent.route:
@@ -131,7 +149,7 @@ class Settlement:
 
     def choose(self, agent):
         """Next thing to do for somebody free, wherever they stand."""
-        if self.working:
+        if self.busy(agent):
             found = self.best(agent)
             if found:
                 agent.item, tool = found
@@ -159,6 +177,7 @@ class Settlement:
         tools = [agent.tool] if agent.tool else sorted((t for t, owner in self.tools.items() if owner is None),
                                                        key=lambda t: -TOOLS[t][0])
         room = min(CARRY - agent.carried, self.depot.room)
+        at_home = self.paths.far((agent.x, agent.z)) < LONG_WAY
         found, nearest = None, NEARBY if agent.load else math.inf
         for item in self.items:
             if not item.marked or item.agent is not None or item.kg > room:
@@ -167,7 +186,7 @@ class Settlement:
             if tool is None or self.paths.far((item.x, item.z)) == math.inf:
                 continue
             away = math.dist((item.x, item.z), (agent.x, agent.z))
-            if away < nearest:
+            if away < nearest and self.back_in_time(item, self.paths.far((item.x, item.z)) if at_home else away):
                 found, nearest = (item, tool), away
         return found
 
@@ -201,6 +220,8 @@ class Settlement:
             return "no_way"
         if self.depot.room < min(item.kg for item in reached):
             return "full"
+        if not any(self.back_in_time(item, self.paths.far((item.x, item.z))) for item in reached):
+            return "too_late"
         return None
 
     # --- figures

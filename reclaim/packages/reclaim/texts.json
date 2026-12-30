@@ -43,7 +43,22 @@
     "when": "Day {0} · {1:02d}:{2:02d}",
     "new_game": "New game",
     "sure": "Start again? Click once more",
-    "not_saved": "The game is not saved: save the presentation, or check the disk."
+    "not_saved": "The game is not saved: save the presentation, or check the disk.",
+    "conveyor": "Ruined conveyor",
+    "wreck": "Fallen conveyor",
+    "crusher": "Ruined crusher",
+    "silos": "Ruined silos",
+    "workshop": "Old workshop",
+    "heap": "Heap of gravel",
+    "excavator": "Ruined excavator",
+    "loader": "Ruined loader",
+    "truck": "Ruined dump truck",
+    "wagon": "Ruined tipping wagon",
+    "too_late": "Too far to be back before the night: they leave tomorrow morning.",
+    "rolls": "Toothed rolls of a crusher",
+    "drums": "Old sieve drums",
+    "bucket_wheel": "Giant bucket-wheel excavator, abandoned",
+    "office": "Building in ruin"
   },
   "fr": {
     "paused": "Pause",
@@ -89,6 +104,21 @@
     "when": "Jour {0} · {1:02d}:{2:02d}",
     "new_game": "Nouvelle partie",
     "sure": "Recommencer ? Cliquez encore",
-    "not_saved": "La partie n’est pas sauvegardée : enregistrez la présentation, ou vérifiez le disque."
+    "not_saved": "La partie n’est pas sauvegardée : enregistrez la présentation, ou vérifiez le disque.",
+    "conveyor": "Convoyeur en ruine",
+    "wreck": "Convoyeur effondré",
+    "crusher": "Concasseur en ruine",
+    "silos": "Silos en ruine",
+    "workshop": "Ancien atelier",
+    "heap": "Tas de granulats",
+    "excavator": "Pelleteuse hors d’usage",
+    "loader": "Chargeuse hors d’usage",
+    "truck": "Camion-benne hors d’usage",
+    "wagon": "Wagonnet abandonné",
+    "too_late": "Trop loin pour revenir avant la nuit : départ demain matin.",
+    "rolls": "Rouleaux dentés d’un concasseur",
+    "drums": "Vieux tambours de criblage",
+    "bucket_wheel": "Excavatrice géante à roue, à l’abandon",
+    "office": "Bâtiment en ruine"
   }
 }

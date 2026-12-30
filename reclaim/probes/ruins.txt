@@ -1,0 +1,43 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 900
+channels "{out}/values.txt" start
+shot {out}/plant.png
+key v
+wait 420
+shot {out}/giant.png
+key v
+wait 420
+shot {out}/wheel.png
+key v
+wait 420
+shot {out}/crusher.png
+key v
+wait 420
+shot {out}/truck.png
+key v
+wait 420
+shot {out}/shovel.png
+key v
+wait 420
+shot {out}/loader.png
+key v
+wait 420
+shot {out}/workshop.png
+key v
+wait 420
+shot {out}/office.png
+key v
+wait 420
+shot {out}/drums.png
+key v
+wait 420
+shot {out}/wreck.png
+key v
+wait 420
+shot {out}/pit.png

@@ -6,6 +6,7 @@ from .light import corner_light
 from .terrain import SUN, SUN_FLAT
 from .turns import product, yaw
 
+SHADOW = "shadow"           # parameters of the shadows, put in by render.py: the marks of the ground
 SIDES = 10                  # of each rounded end
 LIFT = .035                 # metres above the ground
 AWAY = yaw(math.atan2(-SUN[0], -SUN[2]))        # from the sun, along +z

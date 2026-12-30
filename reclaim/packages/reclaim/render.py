@@ -8,9 +8,9 @@ from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
 from .shader import SHADER
+from .shadows import SHADOW
 from .shapes import PAINTS
 from .terrain import CHUNK, SUN
-from .things import SHADOW
 
 WORK = .005         # seconds given to the relief in a frame; a piece of work is never cut
 BLOCK = 4           # chunks along the side of a block, whose objects are drawn together

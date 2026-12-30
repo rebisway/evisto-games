@@ -1,6 +1,8 @@
 """The first camp of the quarry: what stands there, in metres, turned by an angle (0 looks towards +z)."""
 import math
 
+from .ruins import solid_circles
+
 DEPOT = (73., 82.)
 HOME = (72., 88.)           # in front of the depot: tools and loads are taken and left there
 FIRE = (55., 97.)
@@ -17,7 +19,7 @@ SOLID = ((*HUT[:2], 3.2), (*DEPOT, 3.6), (*FIRE, .9), (*RACK[:2], .9), (*WATER[:
 def closed_cells(terrain):
     size = terrain.cell_m
     found = set()
-    for x, z, radius in SOLID:
+    for x, z, radius in (*SOLID, *solid_circles()):
         for j in range(int((z - radius) / size), int((z + radius) / size) + 1):
             for i in range(int((x - radius) / size), int((x + radius) / size) + 1):
                 if math.hypot((i + .5) * size - x, (j + .5) * size - z) < radius:

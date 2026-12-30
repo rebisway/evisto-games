@@ -1,5 +1,6 @@
 """What the header and the footer tell about the depot, the inhabitants and the waste."""
 from .agents import CARRY, TOOLS
+from .ruins import RUINS
 
 
 def doing(tr, town, agent):
@@ -30,6 +31,8 @@ def describe(tr, town, chosen):
         agent = town.agents[number]
         tool = tr("with_tool", tr(agent.tool)) if agent.ready else ""
         return tr("agent", agent.name, doing(tr, town, agent), tool, agent.carried, CARRY)
+    if kind == "ruin":
+        return tr(RUINS[number].kind)
     item = town.items[number]
     tools = ", ".join(tr(name) for name, (_, kinds) in TOOLS.items() if item.kind in kinds)
     return tr("item", tr(item.kind), item.kg, tools, tr("wanted") if item.marked else tr("not_wanted"))

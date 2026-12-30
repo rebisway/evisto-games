@@ -133,7 +133,7 @@ vec4 thing(vec3 position, vec3 n, vec2 uv, float deep)
     {
         float patches = layers(st * vec2(4.0, 5.0) + shift, size * 5.0);
         float rust = smoothstep(0.50, 0.66, patches + 0.10 * (1.0 - smoothstep(0.0, 0.25, edge)));
-        color = mix(color * (0.90 + 0.20 * patches), vec3(0.45, 0.26, 0.15) * (0.75 + 0.5 * patches), 0.75 * rust);
+        color = mix(color * (0.90 + 0.20 * patches), mix(vec3(0.20, 0.14, 0.11), vec3(0.54, 0.30, 0.15), smoothstep(0.30, 0.75, layers(st * vec2(7.0, 11.0) + shift.yx, size * 11.0))), 0.80 * rust);
         bump = 0.004 * rust * patches;
         gloss = 0.60 * (1.0 - rust);
         sharp = 26.0;

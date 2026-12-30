@@ -74,4 +74,5 @@ def restore(world, saved):
             agent.item.agent = agent.id
             coming += agent.item.kg
         town.depot.expect(coming)
+    town.free_waste()
     town.reason = town.why()

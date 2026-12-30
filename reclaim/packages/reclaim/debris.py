@@ -7,9 +7,9 @@ from .camp import FIRE
 
 # kind: total kg, lightest and heaviest piece, number of looks
 KINDS = {"mixed_waste": (1380, 4, 14, 2), "scrap_wood": (200, 8, 18, 2), "scrap_metal": (220, 6, 18, 2)}
-# x, z, radius, share: access road, around the camp, way down, workshop, loader, bottom of the pits
-SPOTS = ((92., 122., 15., .20), (88., 68., 13., .11), (36., 116., 12., .08), (124., 205., 16., .10), (432., 112., 20., .16),
-         (392., 326., 17., .10), (205., 340., 40., .14), (345., 225., 32., .11))
+# x, z, radius, share: access road, way down, workshop, loader, then most of it at the bottom of the pits
+SPOTS = ((92., 122., 15., .14), (124., 205., 16., .05), (432., 112., 20., .06), (392., 326., 17., .05),
+         (205., 340., 42., .30), (198., 270., 32., .15), (345., 225., 34., .15), (390., 200., 30., .10))
 FLAT = .4           # steepest cell where waste stays
 CLEAR = 24.         # metres around the fire of the camp, already clean
 
