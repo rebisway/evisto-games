@@ -7,12 +7,14 @@ params[3]: position of the player from the origin of the model, then harmony (fr
 from . import realms
 from .hotbar import tool_shader
 from .orma_shader import MATERIALS, NOISE
+from .voxels import CANOPY, CROP, TUFTS
+from .wind import windy
 
 SITES = ",".join(f"vec2({x}.,{z}.)" for x, z in realms.SITES)
 OWN = "".join(f"const int M_{name}={getattr(realms, name)};\n" for name in
               ("LAND", "LAVA", "QUARTZ", "EMBER", "DUSKLEAF", "PALELEAF", "CHAR", "BARK", "ESSENCE"))
 
-REALMS_SHADER = tool_shader(MATERIALS+OWN+NOISE+f"const vec2 SITES[10]=vec2[]({SITES});"+"""
+REALMS_SHADER = windy(tool_shader(MATERIALS+OWN+NOISE+f"const vec2 SITES[10]=vec2[]({SITES});"+"""
 const vec3 ESSENCES[10]=vec3[](vec3(.93,.62,.26),vec3(.16,.80,.82),vec3(1.,.36,.10),vec3(.80,.95,1.),vec3(1.,.82,.30),
                                vec3(.56,.36,.95),vec3(.50,.66,.84),vec3(.42,.86,.30),vec3(.24,.42,1.),vec3(1.,.96,.86));
 float soft(vec2 p) { return QUALITY==0?valueNoise(p): .62*valueNoise(p)+.38*valueNoise(p*2.7+7.); }
@@ -207,4 +209,4 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     if(ground && p.y>10.) color=mix(color,air*(.92+.12*soft(p.xz*.05+param[0].w*.01)),smoothstep(55.,30.,p.y));
     return vec4(color,1.);
 }
-""")
+"""), (TUFTS,), (CANOPY, realms.DUSKLEAF, realms.PALELEAF), (CROP,))

@@ -7,6 +7,7 @@ params[3]: position of the player from the origin of the model, then climate (fr
 from . import voxels
 from .hotbar import tool_shader
 from .render import SHADER
+from .wind import windy
 
 NOISE = SHADER[:SHADER.index("vec3 sky(")]
 
@@ -14,7 +15,7 @@ MATERIALS = "".join(f"const int M_{name}={value};\n" for name, value in vars(vox
                     if name.isupper() and isinstance(value, int) and value != voxels.GROUND
                     or name == "SOLAR")
 
-ORMA_SHADER = tool_shader(MATERIALS+NOISE+"""
+ORMA_SHADER = windy(tool_shader(MATERIALS+NOISE+"""
 float soft(vec2 p) { return QUALITY==0?valueNoise(p): .62*valueNoise(p)+.38*valueNoise(p*2.7+7.); }
 float green(vec2 p, float climate) {
     float n=.6*valueNoise(p*.045)+.28*valueNoise(p*.21)+.12*valueNoise(p*1.7);
@@ -166,4 +167,4 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     float haze=smoothstep(40.,430.,away);
     return vec4(mix(color,horizon(climate),pow(haze,.7)*.88),1.);
 }
-""")
+"""), (voxels.TUFTS,), (voxels.CANOPY,), (voxels.CROP,))

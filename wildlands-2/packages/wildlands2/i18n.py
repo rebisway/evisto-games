@@ -8,6 +8,7 @@ import math
 from . import view
 from .settings import HIGH, graded
 from .stored import Stored
+from .wind import MOVES
 
 # Languages of Evisto: code given to ui.lang, name shown on the start screen.
 LANGUAGES = (("en-us","English"),("fr-fr","Français"),("de-de","Deutsch"),("es-es","Español"),
@@ -78,6 +79,8 @@ class LocalizedUI:
     def scene3d(self,draws,**kwargs):
         draws = [self.facing(draw,kwargs["eye"]) if isinstance(draw,dict) and "glow" in draw else draw
                  for draw in draws]
+        if kwargs["shader"] in MOVES:
+            kwargs["vertex"] = MOVES[kwargs["shader"]]
         draws = view.seen(draws,kwargs["eye"],kwargs["target"],kwargs["fov"],kwargs["height"])
         return view.KEEPER.draw(self.raw,draws,**{**kwargs,"shader":graded(kwargs["shader"],self.quality)})
 

@@ -10,6 +10,8 @@ the place in the world of a point of any model. The distant relief holds there t
 from . import drowned
 from .hotbar import tool_shader
 from .orma_shader import MATERIALS, NOISE
+from .voxels import CANOPY, CROP, TUFTS
+from .wind import windy
 
 OWN = "".join(f"const int M_{name}={getattr(drowned, name)};\n" for name in
               ("TOWER", "ROOFTOP", "CORAL", "KELP", "DECK", "CANVAS", "WEED", "LAMP", "GLOW", "YELLOW", "PAVE", "RUST",
@@ -138,7 +140,7 @@ vec4 surface(vec3 p, vec3 w, vec3 normal, vec2 uv, float fallen) {
 }
 """)
 
-DROWNED_SHADER = MATERIALS+OWN+NOISE+f"""
+DROWNED_SHADER = windy(MATERIALS+OWN+NOISE+f"""
 const int ROOMS={len(drowned.BOXES)};
 const vec3 LOWER[{len(drowned.BOXES)}]=vec3[]({boxes(0)});
 const vec3 UPPER[{len(drowned.BOXES)}]=vec3[]({boxes(3)});
@@ -277,4 +279,4 @@ vec4 shade(vec3 q, vec3 normal, vec2 uv) {
     } else color=through(color,away*(1.-dry),mix(sunk,under,.5));
     return vec4(color,1.);
 }
-"""
+""", (TUFTS,), (CANOPY,), (CROP, drowned.KELP), wet="uv.y>.5", copy="param[3].w<100.")

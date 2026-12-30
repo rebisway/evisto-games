@@ -5,6 +5,8 @@ import math
 from .campaign import AWAKENING, DEPTHS, FORGE, HEIGHT, SIZE
 from .item_models import PALETTE, preview_vertices
 from .render import SHADER
+from .wind import windy
+from .world import FLOWER, TUFT
 
 SLOTS = (("7","axe","axe","Axe"),("8","pick","reinforced pickaxe","Pickaxe"),
          ("9","torch","torches","Torch"))
@@ -41,7 +43,7 @@ def tool_shader(source):
     }}""")
 
 
-TOOL_SHADER = tool_shader(SHADER)
+TOOL_SHADER = windy(tool_shader(SHADER), (TUFT, FLOWER))
 
 
 class Hotbar:
