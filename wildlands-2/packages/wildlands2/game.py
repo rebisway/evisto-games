@@ -1,7 +1,7 @@
 import math
 
 from .stored import compact
-from .i18n import LANGUAGES, LOCALE, LocalizedUI, short_code, translate, tr
+from .i18n import LOCALE, LocalizedUI, short_code, translate, tr
 from .atlas import Journey
 from .archives import CAPSULES, RECORDS, Archives
 from .awakening import Awakening, PARCHMENT_CELL
@@ -59,6 +59,7 @@ def save_key(scenario):
 
 # One button per scenario on the start screen: (title, first mission, or None while it is not playable).
 PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot, "drowned": DrownedPlot, "mechanical": MechanicalPlot}
+BANNER = "assets/images/banner.png"        # views of the five worlds, 2600 x 350
 MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (OrmaPlot.title, "orma"),
                 (RealmsPlot.title, "realms"), (DrownedPlot.title, "drowned"), (MechanicalPlot.title, "mechanical"),
                 ("The Last Lighthouse", None), ("Free mode", FREE))
@@ -89,41 +90,41 @@ def draw_menu(ui):
     if saves.SCREEN.opened:
         chosen = saves.draw(ui,saved_scenarios(),PLOTS,SCENARIO_INFO)
         return open_scenario(ui,chosen) if chosen else None
+    if settings.WINDOW.opened:
+        settings.draw(ui)
+        return None
     ui.begin_canvas((0,1600),(0,850),height=.53,equal=False,background="#122427",mouse=True)
     pointer = ui.mouse()
     clicked = saves.SCREEN.click(pointer)
-    ui.label("Wildlands 2",(800,765),"#f3d9a1",3.)
-    ui.label("Choose a scenario",(800,665),"#9bbab6",1.2)
+    ui.label("Wildlands 2",(800,805),"#f3d9a1",2.8)
+    ui.sprite(BANNER,(800,660),width=1500)
+    ui.label("Choose a scenario",(800,539),"#9bbab6",1.1)
     chosen = None
     for index,(title,scenario) in enumerate(MENU_ENTRIES):
         two = len(MENU_ENTRIES)>4
-        x,y = 800+(index%2*660-330)*two,580-(index//2 if two else index)*100
-        over = scenario and pointer is not None and abs(pointer[0]-x)<300 and abs(pointer[1]-y)<44
-        ui.polygon(((x-300,y-44),(x+300,y-44),(x+300,y+44),(x-300,y+44)),
+        x,y = 800+(index%2*660-330)*two,472-(index//2 if two else index)*86
+        over = scenario and pointer is not None and abs(pointer[0]-x)<300 and abs(pointer[1]-y)<36
+        ui.polygon(((x-300,y-36),(x+300,y-36),(x+300,y+36),(x-300,y+36)),
                    fill="#2b4952" if over else "#1c303c",color="#eed39a" if over else "#345460")
-        ui.label(title,(x,y+15),"#f3edda" if scenario else "#6f8a88",1.5)
+        ui.label(title,(x,y+13),"#f3edda" if scenario else "#6f8a88",1.5)
         line,part = progress(ui,scenario,PLOTS,SCENARIO_INFO) if scenario else ("Coming soon",None)
-        ui.label(line,(x,y-15),"#9bbab6" if scenario else "#6f8a88",1.)
+        ui.label(line,(x,y-13),"#9bbab6" if scenario else "#6f8a88",1.)
         if part is not None:
             for end,color in ((1.,"#122427"),(part,"#9fd08a" if part>=1 else "#eed39a")):
                 if end:
-                    ui.polygon(((x-280,y-37),(x-280+560*end,y-37),(x-280+560*end,y-31),(x-280,y-31)),fill=color)
+                    ui.polygon(((x-280,y-31.5),(x-280+560*end,y-31.5),(x-280+560*end,y-26.5),(x-280,y-26.5)),fill=color)
         if not scenario:
             continue
         if over and clicked or ui.key(str(index+1)) or index==0 and ui.key("enter"):
             chosen = scenario
-    over = pointer is not None and abs(pointer[0]-800)<220 and abs(pointer[1]-185)<27
-    saves.panel(ui,800,185,220,27,over,"Load a game  |  L",1.2)
-    if (over and clicked or ui.key("l")) and ui.active():
-        saves.open_list(ui,saved_scenarios())
-    settings.draw(ui,115)
-    current = LOCALE.get()
-    for index,(code,name) in enumerate(LANGUAGES):
-        x = 260+index*180
-        over = pointer is not None and abs(pointer[0]-x)<85 and abs(pointer[1]-40)<24
-        ui.label(name,(x,40),"#f3d9a1" if short_code(code)==current else "#f3edda" if over else "#7f9c99",.95)
-        if over and pointer[2]:
-            ui.set_language(code)
+    for x,text,key in ((575,"Load a game  |  L","l"),(1025,"Settings  |  P","p")):
+        over = pointer is not None and abs(pointer[0]-x)<205 and abs(pointer[1]-90)<30
+        saves.panel(ui,x,90,205,30,over,text,1.2)
+        if (over and clicked or ui.key(key)) and ui.active():
+            if key=="l":
+                saves.open_list(ui,saved_scenarios())
+            else:
+                settings.WINDOW.opened = True
     ui.end_canvas()
     return open_scenario(ui,chosen) if chosen and ui.active() else None
 
@@ -514,8 +515,11 @@ def draw_game(ui, session):
         settings.apply(session,options["quality"])
         compact(ui.data)
         screen = LocalizedUI(ui,options["quality"])
+        if ui.active() and ui.key("u"):
+            saves.show(ui,settings.mute(ui))
         session = draw_localized(screen,session)
-        SOUNDS.frame(screen,session,options["sound"],options["music"])
+        options = settings.read(ui)
+        SOUNDS.frame(screen,session,options["effects"]/100,0. if options["muted"] else options["score"]/100)
         return session
     finally:
         LOCALE.reset(locale)

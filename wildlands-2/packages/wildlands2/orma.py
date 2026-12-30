@@ -4,8 +4,9 @@ from array import array
 from functools import lru_cache
 import math
 
+from . import meadow
 from .voxels import (BLUE, BRONZE, CROWN, DARK, FRAME, GLASS, GREEN, GROUND, HULL, ORE, RELIC, ROAD, ROCK, SAND,
-                     SILICA, SOLAR, TUFTS, VIOLET, VoxelWorld)
+                     SILICA, SOLAR, VIOLET, VoxelWorld)
 
 SIZE = 704
 FLOOR = GROUND+1
@@ -136,12 +137,24 @@ class Orma(VoxelWorld):
         return 0 < y-elevation(x, z) <= 2
 
     def decorate(self, vertices, chunk):
-        if self.grass and self.grown > .3:
-            self.tufts(vertices, chunk)
+        return meadow.tufts(self, vertices, chunk) if self.grown > .3 else ()
+
+    def meadow(self, x, z, chance, lush):
+        """Grass revealed by the shader as the climate improves."""
+        if chance >= .15*lush or (x, FLOOR, z) in self.base or (x, GROUND, z) in self.changes:
+            return None
+        top = elevation(x, z)
+        if top > 100 or top == GROUND and road_distance(x, z) < 3 or (x, top, z) in self.base:
+            return None
+        return top, .4, math.floor(33+50*lattice(z, x))+.01
+
+    @staticmethod
+    def wild(x, z):
+        return openness(x, z) > 1.5
 
     def trees(self, chunk):
         """Wild plants of a chunk: (place, kind, scale, turn, climate they need)."""
-        if chunk not in self.groves:
+        if (chunk, self.grass) not in self.groves:
             size, found = self.CHUNK, []
             x0, z0 = chunk[0]*size, chunk[1]*size
             for gx in range(x0//6, (x0+size)//6+1):
@@ -150,41 +163,24 @@ class Orma(VoxelWorld):
                     if tree and x0 <= tree[0] < x0+size and z0 <= tree[1] < z0+size:
                         x, z, kind, need = tree
                         found.append(((x+.5, elevation(x, z)+1, z+.5), kind, 1.+.35*lattice(x, z), lattice(z, x), need))
-            self.groves[chunk] = found
-        return self.groves[chunk]
+            for place, scale, turn in meadow.bushes(self, chunk):
+                found.append((place, meadow.BUSH, scale, turn/math.pi, .46+.22*lattice(int(place[2]), int(place[0]))))
+            self.groves[chunk, self.grass] = found
+        return self.groves[chunk, self.grass]
 
     def copies(self, chunk, climate):
         """Plants of a chunk grown in a climate: kind -> 8 numbers each, from the corner of the chunk."""
         climate = round(climate, 3)
-        former = self.grouped.get(chunk)
-        if former is None or former[0] != climate:
+        state, former = (climate, self.grass), self.grouped.get(chunk)
+        if former is None or former[0] != state:
             x0, z0, found = chunk[0]*self.CHUNK, chunk[1]*self.CHUNK, {}
             for (x, y, z), kind, scale, turn, need in self.trees(chunk):
                 if climate > need:
                     found.setdefault(kind, array("f")).extend((
                         x-x0, y-GROUND, z-z0, scale*min(1., (climate-need)*9), 0., math.sin(math.pi*turn), 0.,
                         math.cos(math.pi*turn)))
-            former = self.grouped[chunk] = climate, found
+            former = self.grouped[chunk] = state, found
         return former[1]
-
-    def tufts(self, vertices, chunk):
-        """Grass revealed by the shader as the climate improves."""
-        size = self.CHUNK
-        x0, z0 = chunk[0]*size, chunk[1]*size
-        for x in range(x0, x0+size):
-            for z in range(z0, z0+size):
-                seed = (x*73856093 ^ z*19349663) & 0x7fffffff
-                if seed % 7 or (x, FLOOR, z) in self.base or (x, GROUND, z) in self.changes:
-                    continue
-                top = elevation(x, z)
-                if top > 100 or top == GROUND and road_distance(x, z) < 3 or (x, top, z) in self.base:
-                    continue
-                y, need = top+1, math.floor(33+50*lattice(z, x))+.01
-                for (a, b), (c, d) in (((.1, .15), (.9, .85)), ((.15, .9), (.85, .1))):
-                    corners = tuple((*corner, 0, 1, 0, TUFTS, need) for corner in
-                                    ((x+a, y, z+b), (x+c, y, z+d), (x+c, y+.6, z+d), (x+a, y+.6, z+b)))
-                    for index in (0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0):
-                        vertices.extend(corners[index])
 
 
 TILE = 88

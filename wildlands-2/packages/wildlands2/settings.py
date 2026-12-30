@@ -6,25 +6,42 @@ from .stored import unpack
 
 LOW, MEDIUM, HIGH = range(3)
 SAVE_KEY = "wildlands2_settings"
-ROWS = (("quality", "Graphics", ("Low", "Medium", "High"), 115),
-        ("sound", "Sound", ("Muted", "Quiet", "Loud"), 625),
-        ("music", "Music", ("Muted", "Quiet", "Loud"), 1135))
+GRADES = "Low", "Medium", "High"
+VOLUMES = ("effects", "Effects"), ("score", "Music")     # in percent
 # Shadows of the sun, by quality: radius around the player, and pixels of their picture.
 SHADOWS = (None, (28., 1024), (46., 2048))
-DEFAULT = {"quality": HIGH, "sound": 2, "music": 2}
-# Valley maps, by quality: chunks drawn around the player, plants and dark corners.
-VALLEY = ((4, False, False), (5, True, True), (6, True, True))
+DEFAULT = {"quality": HIGH, "effects": 100, "score": 60, "muted": False}
+FORMER = {"effects": ("sound", (0, 40, 100)), "score": ("music", (0, 30, 60))}   # settings of older versions, by position
+# Valley maps, by quality: chunks drawn around the player, density of the plants and dark corners.
+VALLEY = ((4, 0, False), (5, 1, True), (6, 2, True))
 # Expedition worlds: detailed chunks, reach of the structures and of the tree crowns, meshing time, grass.
-PLANET = ((2, 4, 110, .005, False), (3, 5, 165, .006, True), (3, 7, 220, .008, True))
+PLANET = ((2, 4, 110, .005, 0), (3, 5, 165, .006, 1), (3, 7, 220, .008, 2))
 
 
 def read(ui):
     saved = unpack(SAVE_KEY, ui.data.get(SAVE_KEY)) or {}
-    result = {}
-    for name, _, choices, _ in ROWS:
-        value = saved.get(name, DEFAULT[name])
-        result[name] = value if value in range(len(choices)) else DEFAULT[name]
+    result = dict(DEFAULT)
+    if saved.get("quality") in range(len(GRADES)):
+        result["quality"] = saved["quality"]
+    for name, (former, values) in FORMER.items():
+        value = saved.get(name)
+        if isinstance(value, int) and 0 <= value <= 100:
+            result[name] = value
+        elif saved.get(former) in range(len(values)):
+            result[name] = values[saved[former]]
+    result["muted"] = saved.get("muted") is True
     return result
+
+
+def write(ui, current, **changed):
+    ui.data[SAVE_KEY] = {**current, **changed}
+
+
+def mute(ui):
+    """Silence the music or bring it back. Return the message to show."""
+    current = read(ui)
+    write(ui, current, muted=not current["muted"])
+    return "Music on" if current["muted"] else "Music off"
 
 
 @lru_cache(maxsize=None)
@@ -48,27 +65,104 @@ def apply(session, quality):
 
 
 def buttons(ui):
-    """One button per setting, for a screen which already has a canvas with the mouse."""
+    """The settings on one line, for a screen which already has a canvas. The volumes go up by tenths, then back to zero."""
     from .i18n import tr     # which imports this module
 
     current = read(ui)
-    for index, (name, title, choices, _) in enumerate(ROWS):
-        if index:
-            ui.same_line()
-        if ui.button(tr("{0}: {1}", title, choices[current[name]])):
-            ui.data[SAVE_KEY] = {**current, name: (current[name]+1) % len(choices)}
+    if ui.button(tr("{0}: {1}", "Graphics", GRADES[current["quality"]])):
+        write(ui, current, quality=(current["quality"]+1) % len(GRADES))
+    for name, title in VOLUMES:
+        ui.same_line()
+        off = name == "score" and current["muted"]
+        if ui.button(tr("{0}: {1}", title, "Muted" if off else f"{current[name]} %")):
+            changed = {} if off else {name: 0 if current[name] >= 100 else min(100, current[name]//10*10+10)}
+            write(ui, current, **{**({"muted": False} if name == "score" else {}), **changed})
 
 
-def draw(ui, y):
-    """One line of choices, inside a canvas 1600 wide opened with mouse=True."""
+class Window:
+    """State of the window of the settings, opened from the start screen."""
+
+    def __init__(self):
+        self.opened = False
+        self.unrolled = False    # the list of the languages is shown
+        self.held = None         # volume whose slider follows the pointer
+
+
+WINDOW = Window()
+
+
+def draw(ui):
+    """The window of the settings, in place of the start screen."""
+    from .i18n import LANGUAGES, LOCALE, short_code      # which imports this module
+    from .saves import SCREEN, panel
+
+    ui.begin_canvas((0,1600), (0,850), height=.53, equal=False, background="#122427", mouse=True)
     pointer, current = ui.mouse(), read(ui)
-    for name, title, choices, left in ROWS:
-        ui.label(title, (left, y), "#9bbab6", .95)
-        for index, choice in enumerate(choices):
-            x = left+150+index*105
-            over = pointer is not None and abs(pointer[0]-x) < 52 and abs(pointer[1]-y) < 24
-            chosen = index == current[name]
-            ui.label(choice, (x, y), "#f3d9a1" if chosen else "#f3edda" if over else "#7f9c99", .95)
-            if over and pointer[2] and not chosen:
-                ui.data[SAVE_KEY] = {**current, name: index}
+    clicked = SCREEN.click(pointer)
+
+    def over(x, y, half, tall):
+        return pointer is not None and abs(pointer[0]-x) < half and abs(pointer[1]-y) < tall
+
+    free = not WINDOW.unrolled               # the list hides what is under it
+    ui.label("Settings", (800,765), "#f3d9a1", 2.2)
+    ui.label("Graphics", (590,640), "#9bbab6", 1.3, "left")
+    for index, choice in enumerate(GRADES):
+        x = 730+index*220
+        here, chosen = free and over(x, 640, 100, 30), index == current["quality"]
+        panel(ui, x, 640, 100, 30, here or chosen, choice, 1.15)
+        if here and clicked and not chosen:
+            write(ui, current, quality=index)
+            ui.pressed = True
+    if WINDOW.held and not (pointer is not None and pointer[2]):
+        WINDOW.held, ui.pressed = None, True         # a click, at the new volume
+    for row, (name, title) in enumerate(VOLUMES):
+        y, off = 545-row*95, name == "score" and current["muted"]
+        ui.label(title, (590,y), "#9bbab6", 1.3, "left")
+        left, right = 645, 1010 if name == "score" else 1170
+        if free and clicked and over((left+right)/2, y, (right-left)/2+15, 30):
+            WINDOW.held = name
+        if WINDOW.held == name:
+            value = round(max(0., min(1., (pointer[0]-left)/(right-left)))*100)
+            if value != current[name] or off:
+                current.update({name: value, "muted": current["muted"] and name != "score"})
+                write(ui, current)
+                off = False
+        at = left+(right-left)*current[name]/100
+        for end, color in ((right, "#1c303c"), (at, "#4b6468" if off else "#9fd08a")):
+            if end > left:
+                ui.polygon(((left,y-6), (end,y-6), (end,y+6), (left,y+6)), fill=color)
+        ui.circle((at,y), 15, fill="#6f8a88" if off else "#eed39a")
+        ui.label(f"{current[name]} %", (right+60,y), "#6f8a88" if off else "#f3edda", 1.15)
+        if name == "score":
+            here = free and over(1190, y, 80, 30)
+            panel(ui, 1190, y, 80, 30, here or off, "Muted  |  U", 1.)
+            if here and clicked:
+                mute(ui)
                 ui.pressed = True
+    y = 355
+    ui.label("Language", (590,y), "#9bbab6", 1.3, "left")
+    box = over(950, y, 320, 30)
+    names = dict((short_code(code), name) for code, name in LANGUAGES)
+    if WINDOW.unrolled:
+        for index, (code, name) in enumerate(LANGUAGES):
+            line = y-58-index*42
+            here = over(950, line, 320, 21)
+            panel(ui, 950, line, 320, 21, here, "")
+            ui.label(name, (950,line), "#f3d9a1" if short_code(code) == LOCALE.get() else "#f3edda", 1.05)
+            if here and clicked:
+                ui.set_language(code)
+                ui.pressed = True
+    panel(ui, 950, y, 320, 30, box, names.get(LOCALE.get(), names["en"]), 1.15)
+    tip = 6 if WINDOW.unrolled else -6
+    ui.polygon(((1226,y-tip), (1250,y-tip), (1238,y+tip)), fill="#eed39a")
+    back = free and over(800, 55, 160, 28)
+    if free:
+        panel(ui, 800, 55, 160, 28, back, "Back", 1.2)
+    leave = ui.key("escape")
+    if WINDOW.unrolled:
+        WINDOW.unrolled = not (clicked or leave)
+    elif clicked and box:
+        WINDOW.unrolled = True
+    elif clicked and back or leave or ui.key("m"):
+        WINDOW.opened = False
+    ui.end_canvas()

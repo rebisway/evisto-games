@@ -168,6 +168,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         if(index==9) tip=mix(vec3(.66,.60,.44),vec3(.60,.82,.40),restored(9,harmony));
         tip=mix(mix(vec3(dot(tip,vec3(.33))),tip,.6)*.9,tip,restored(index,harmony));
         color=mix(tip*.4,tip,clamp(fract(p.y)*1.8,0.,1.));
+        if(index!=2 && index!=6) color=mix(color,blossom(p,color,vec3(.96,.86,.52),vec3(.74,.62,.96)),restored(index,harmony));
     } else if(item==M_CROWN) {
         int index=int(uv.y+.5);
         vec3 leaf=index==5?vec3(.24,.19,.42):index==2?vec3(.20,.15,.14):index==3||index==4?vec3(.62,.72,.44):vec3(.20,.40,.20);

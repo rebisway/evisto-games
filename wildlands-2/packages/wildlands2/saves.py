@@ -63,9 +63,13 @@ def write(ui, scenario, key, value, plots, maps):
 def save(ui, scenario, session, plots, maps):
     """Save the present game on request, with a message."""
     problem = write(ui, scenario, session.save_key, ui.data.get(session.save_key), plots, maps)
-    SCREEN.message, SCREEN.until = problem or "Game saved.", ui.time()+SHOWN
+    show(ui, problem or "Game saved.")
     if not problem:
         session.event = "success"
+
+
+def show(ui, text):
+    SCREEN.message, SCREEN.until = text, ui.time()+SHOWN
 
 
 def message(ui):

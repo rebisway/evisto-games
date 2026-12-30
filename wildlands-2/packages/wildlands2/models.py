@@ -5,8 +5,9 @@ import math
 
 from .creatures import BEE_POSES, BIRD_POSES, CREATURES
 from .finale import FinaleMeshes, cuboid
+from .meadow import BUSH
 from .render import quad
-from .voxels import (BELT, BLUE, BRONZE, BULB, CANOPY, CLOTHING, CROP, FLUID, FRAME, GLASS, GREEN, HULL, PIPE,
+from .voxels import (BELT, BLUE, BRONZE, BULB, CANOPY, CLOTHING, CROP, FLUID, FRAME, GLASS, GREEN, HULL, LEAF, PIPE,
                      RED, SOLAR, TRUNK, VIOLET)
 from .world import LIT, STONE
 
@@ -226,6 +227,9 @@ def helmet(vertices):
 
 
 CATALOG = {
+    BUSH: boxes(((0, .2, 0), (.62, .4, .56), CANOPY), ((.3, .15, .26), (.4, .3, .38), LEAF),
+                ((-.28, .13, -.24), (.4, .26, .42), LEAF), ((-.05, .46, .06), (.36, .2, .34), CANOPY),
+                ((-.24, .1, .34), (.24, .2, .24), CANOPY)),
     "drone": drone, "tower": tower, "dish": dish, "solar": panel, "ship": ship,
     "fern": fern, "palm": palm, "bulb": bulb, "sprout": sprout, "crystals": crystal, "helmet": helmet, "visor": visor,
     "leaf": boxes(((0, 1., 0), (.5, 2., .14), HULL), ((.17, 1., 0), (.05, 1.7, .17), GREEN)),

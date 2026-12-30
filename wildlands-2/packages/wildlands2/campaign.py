@@ -8,6 +8,7 @@ from .awakening import Awakening
 from .depths import SILL, Depths, depths_architecture
 from .forge import AncientForge, forge_architecture
 from .islands import SkyIslands, islands_architecture
+from .meadow import SECOND, scatter
 from .observatory import Observatory, observatory_architecture
 from .power_grid import PowerGrid, plateau_architecture
 from .sanctuary import Sanctuary, sanctuary_architecture
@@ -98,7 +99,7 @@ class Campaign:
         self.dirty = set()
         self.loaded = set()
         self.center = None
-        self.radius, self.grass = RADIUS, True   # see settings.VALLEY
+        self.radius, self.grass = RADIUS, 2   # see settings.VALLEY
         self.bridge_was_open = False
         self.sanctuary_pass_was_open = False
         self.landmarks = valley_landmarks(GROUND, STONE, PLANK, LIT)
@@ -404,17 +405,19 @@ class Campaign:
             district.quest.dirty.clear()
         return visible,upcoming,preview_center
 
-    @staticmethod
-    def plants(x,y,z):
-        """Two crossed cards of grass or flowers on some of the grass blocks."""
+    def plants(self,x,y,z):
+        """Crossed cards of grass or flowers on some of the grass blocks, seen from both sides."""
         seed = (x*73856093 ^ z*19349663) & 0x7fffffff
-        if seed%5:
+        thick = self.grass > 1
+        # The thick meadows grow in patches.
+        if seed%5 and not (thick and scatter(x,z) < .3+.5*math.sin(x*.31+math.sin(z*.17)*2)*math.sin(z*.27)):
             return
-        material = FLOWER if seed%7 == 0 else TUFT
-        for (a,b),(c,d) in (((.1,.15),(.9,.85)),((.15,.9),(.85,.1))):
-            corners = ((x+a,y,z+b),(x+c,y,z+d),(x+c,y+.6,z+d),(x+a,y+.6,z+b))
-            yield corners,(0,1,0),material
-            yield corners[::-1],(0,1,0),material
+        flowers = seed%7 == 0 or thick and seed%5 and scatter(z,x) < .5*math.sin(x*.13+z*.11)
+        cards = [((.1,.15),(.9,.85)),((.15,.9),(.85,.1))]
+        if thick and scatter(x,z+13) < SECOND:
+            cards += [((.45,.1),(.95,.45)),((.5,.5),(.9,.1))] if seed%2 else [((.05,.5),(.5,.95)),((.1,.95),(.55,.6))]
+        for (a,b),(c,d) in cards:
+            yield ((x+a,y,z+b),(x+c,y,z+d),(x+c,y+.6,z+d),(x+a,y+.6,z+b)),(0,1,0),FLOWER if flowers else TUFT
 
     def faces(self, chunk):
         cx,cz = chunk

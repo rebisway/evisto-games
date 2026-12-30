@@ -6,6 +6,8 @@
   "layout": "free",
   "slide_color": "#102322",
   "slide_numbers": false,
+  "autostart": true,
+  "full_script": true,
   "apps": [
     {
       "name": "Wildlands 2",

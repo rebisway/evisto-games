@@ -32,7 +32,7 @@ class VoxelWorld:
     NEAR = 3                 # chunks meshed around the player
     SITES = 7                # chunks with structures stay visible up to this distance
     BUDGET = .008            # seconds of meshing per frame
-    grass = True
+    grass = 2                # density of the plants, see meadow
     size = 704
 
     def __init__(self):
@@ -153,7 +153,8 @@ class VoxelWorld:
         return near | far
 
     def decorate(self, vertices, chunk):
-        """Add the small plants of a chunk."""
+        """Add the small plants of a chunk by small steps."""
+        return ()
 
     def faces(self, chunk):
         """Vertices of a chunk, or of its structures alone for a key which ends with True."""
@@ -167,7 +168,7 @@ class VoxelWorld:
         yield from self.blocks(vertices, chunk)
         if len(chunk) == 2:
             yield
-            self.decorate(vertices, chunk)
+            yield from self.decorate(vertices, chunk)
 
     def blocks(self, vertices, chunk):
         bare, chunk = len(chunk) == 3, chunk[:2]

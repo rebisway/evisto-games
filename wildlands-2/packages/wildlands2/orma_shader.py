@@ -9,7 +9,16 @@ from .hotbar import tool_shader
 from .render import SHADER
 from .wind import windy
 
-NOISE = SHADER[:SHADER.index("vec3 sky(")]
+NOISE = SHADER[:SHADER.index("vec3 sky(")]+"""
+// Flowers at the tip of some tufts, in patches.
+vec3 blossom(vec3 p, vec3 color, vec3 first, vec3 second) {
+    if(QUALITY<2) return color;
+    vec2 spot=floor(p.xz);
+    float kind=hash2(spot+3.);
+    if(kind>.5 || valueNoise(spot*.14+5.)<.5) return color;
+    return mix(color,kind<.27?first:second,smoothstep(.27,.33,fract(p.y)));
+}
+"""
 
 MATERIALS = "".join(f"const int M_{name}={value};\n" for name, value in vars(voxels).items()
                     if name.isupper() and isinstance(value, int) and value != voxels.GROUND
@@ -75,8 +84,8 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         float grown=clamp((climate-floor(uv.y)*.01)*9.,0.,1.);
         if(fract(uv.y)>grown || grown<=0.) discard;
         if(item==M_TUFTS) {
-            float across=(p.x+p.z)*9.;
-            if(fract(p.y)>.15+.45*hash2(vec2(floor(across),floor(p.x))) || abs(fract(across)-.5)>.42-fract(p.y)*.5) discard;
+            float across=p.x*13.;
+            if(fract(p.y)>.15+.45*hash2(vec2(floor(across),floor(p.z))) || abs(fract(across)-.5)>.42-fract(p.y)*.5) discard;
         }
     }
     bool top=abs(n.y)>.5;
@@ -142,7 +151,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     else if(item==M_PAD) { vec2 slab=abs(fract(cell*.5)-.5);
         color=mix(vec3(.46,.47,.48),vec3(.66,.66,.64),coarse)*(.8+.2*smoothstep(.0,.05,edge));
         if(max(slab.x,slab.y)>.47) color=vec3(.80,.58,.26); }
-    else if(item==M_TUFTS) color=mix(vec3(.14,.30,.12),vec3(.55,.68,.28),fract(p.y)*1.8);
+    else if(item==M_TUFTS) color=blossom(p,mix(vec3(.14,.30,.12),vec3(.55,.68,.28),fract(p.y)*1.8),vec3(.66,.42,.92),vec3(.98,.62,.24));
     else if(item==M_CONSOLE) { color=vec3(.20,.24,.28)*(.8+.3*coarse);
         color*=.75+.25*smoothstep(0.,.05,edge);
         if(top && edge>.12) { color=vec3(.08,.26,.33); if(fract(cell.y*6.)<.3 && fract(cell.x*3.)<.7) { color=vec3(.36,.78,.76); glowing=.2; } }

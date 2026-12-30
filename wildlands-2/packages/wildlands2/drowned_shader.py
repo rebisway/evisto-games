@@ -114,6 +114,7 @@ vec4 surface(vec3 p, vec3 w, vec3 normal, vec2 uv, float fallen) {
     else if(item==M_TUFTS) {
         vec3 tip=uv.y>.5?mix(vec3(.34,.56,.32),vec3(.56,.72,.30),bare):vec3(.58,.74,.32);
         color=mix(tip*.4,tip,clamp(fract(p.y)*1.8,0.,1.));
+        if(uv.y<.5) color=blossom(p,color,vec3(.98,.56,.48),vec3(.97,.94,.80));
     } else if(item==M_LAMP) { color=vec3(1.,.86,.52); glowing=.9; }
     else if(item==M_GLOW) { color=mix(vec3(.20,.90,.78),vec3(.62,1.,.90),.5+.5*sin(param[0].w*1.7+p.x+p.z)); glowing=.9; }
     else if(item==M_BUBBLE) { color=vec3(.80,.96,1.); glowing=.5; opacity=.5; }

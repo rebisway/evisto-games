@@ -25,12 +25,12 @@ FREE_COMMANDS = (
     ("WASD / ZQSD / Wheel", "Move"), ("Arrows / Mouse", "Look"), ("Shift", "Run"), ("Space", "Jump"),
     ("T", "Fly / land"), ("Space / C", "Up / down in flight"), ("B", "First / third person"),
     ("F / Left click", "Remove a block"), ("G / Right click", "Place a block"), ("1-7", "Material"),
-    ("V", "Save"), ("M", "Menu"),
+    ("V", "Save"), ("U", "Music on / off"), ("M", "Menu"),
 )
 TUTORIAL_COMMANDS = (
     ("WASD / ZQSD / Wheel", "Move"), ("Arrows / Mouse", "Look"), ("Shift", "Run"), ("Space", "Jump"),
     ("B", "First / third person"), ("F / E / Left click", "Interact"),
-    ("G / Right click", "Place a torch"), ("M", "Menu"),
+    ("G / Right click", "Place a torch"), ("U", "Music on / off"), ("M", "Menu"),
 )
 # Tutorial steps: one gesture each.
 STEPS = (

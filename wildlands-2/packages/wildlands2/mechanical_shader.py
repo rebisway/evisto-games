@@ -179,7 +179,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     else if(item==M_VIOLET) { color=mix(vec3(.30,.20,.52),vec3(.66,.50,.92),fract(p.y*.6+coarse)); glowing=.18; }
     else if(item==M_SILICA) color=mix(vec3(.62,.60,.56),vec3(.93,.91,.84),fine);
     else if(item==M_SOIL || item==M_HUMUS) color=mix(vec3(.26,.18,.11),vec3(.48,.35,.22),(.5+.5*sin(p.x*12.566))*.5+fine*.5);
-    else if(item==M_TUFTS) { vec3 tip=mix(vec3(.72,.62,.28),vec3(.58,.76,.32),clean); color=mix(tip*.42,tip,clamp(fract(p.y)*1.8,0.,1.)); }
+    else if(item==M_TUFTS) { vec3 tip=mix(vec3(.72,.62,.28),vec3(.58,.76,.32),clean); color=mix(tip*.42,tip,clamp(fract(p.y)*1.8,0.,1.)); color=blossom(p,color,vec3(.94,.42,.22),vec3(.98,.88,.60)); }
     else if(item==M_CROWN) color=mix(vec3(.16,.32,.17),vec3(.28,.46,.22),coarse);
     else if(item==M_CANOPY || item==M_LEAF) color=mix(vec3(.12,.28,.13),vec3(.38,.56,.24),coarse*.5+fine*.5)*(.82+.25*n.y);
     else if(item==M_CROP) color=mix(vec3(.22,.36,.12),vec3(.56,.70,.26),fine);

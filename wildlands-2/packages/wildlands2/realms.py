@@ -4,9 +4,11 @@ from array import array
 from functools import lru_cache
 import math
 
+from . import meadow
+from .meadow import scatter
 from .orma import Blueprint, noise, smooth
 from .voxels import (BLUE, BRONZE, CROWN, DARK, FLUID, FRAME, GLASS, GROUND, HULL, ORE, PAD, RED,
-                     RELIC, ROAD, SILICA, SOIL, SOLAR, TRUNK, TUFTS, VIOLET, VoxelWorld)
+                     RELIC, ROAD, SILICA, SOIL, SOLAR, TRUNK, VIOLET, VoxelWorld)
 
 SIZE = 576
 FLOOR, ABYSS = GROUND+1, 14
@@ -103,12 +105,8 @@ def plant(gx, gz):
 GRASS = (.20, .26, .035, .17, .12, .20, 0., .34, .12, .17)
 
 
-def scatter(x, z):
-    """Even random number of a cell, from 0 to 1: a plain product would draw rows."""
-    seed = (x*0x1f1f1f1f ^ z*0x5f356495) & 0xffffffff
-    seed = (seed ^ seed >> 15)*0x2c1b3c6d & 0xffffffff
-    seed = (seed ^ seed >> 12)*0x297a2d39 & 0xffffffff
-    return (seed ^ seed >> 15)/0x100000000
+# Those where bushes grow.
+GREEN_REALMS = {0, 1, 3, 7, 9}
 
 
 class Realms(VoxelWorld):
@@ -157,35 +155,28 @@ class Realms(VoxelWorld):
         return height
 
     def decorate(self, vertices, chunk):
-        if self.grass:
-            self.tufts(vertices, chunk)
+        return meadow.tufts(self, vertices, chunk)
 
-    def tufts(self, vertices, chunk):
+    def meadow(self, x, z, chance, lush):
         """Grass, coloured by the shader for each realm."""
-        size = self.CHUNK
-        x0, z0 = chunk[0]*size, chunk[1]*size
-        for x in range(x0, x0+size):
-            for z in range(z0, z0+size):
-                index, _ = realm(x, z)
-                chance = scatter(x, z)
-                if chance >= 2*GRASS[index] or chance >= 2*GRASS[index]*smooth(.25, .75, noise(x/5.+9, z/5.)):
-                    continue
-                if (x, FLOOR, z) in self.base or (x, GROUND, z) in self.base:
-                    continue
-                if (x, GROUND, z) in self.changes or border(x, z) > -1 or root_distance(x, z) < 3:
-                    continue
-                y, tall, turn = elevation(x, z)+1, .42+.36*scatter(z, x), .6*scatter(x+7, z)
-                for angle in (.45+turn, -1.05+turn):         # never close to the z axis: the blades are cut along x
-                    c, d = .5+.52*math.cos(angle), .5+.52*math.sin(angle)
-                    a, b = 1-c, 1-d
-                    corners = tuple((*corner, 0, 1, 0, TUFTS, index) for corner in
-                                    ((x+a, y, z+b), (x+c, y, z+d), (x+c, y+tall, z+d), (x+a, y+tall, z+b)))
-                    for corner in (0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0):
-                        vertices.extend(corners[corner])
+        index, _ = realm(x, z)
+        share = 2*GRASS[index]*lush
+        if chance >= share or chance >= share*smooth(.25, .75, noise(x/5.+9, z/5.)):
+            return None
+        if (x, FLOOR, z) in self.base or (x, GROUND, z) in self.base:
+            return None
+        if (x, GROUND, z) in self.changes or border(x, z) > -1 or root_distance(x, z) < 3:
+            return None
+        return elevation(x, z), .42, index
+
+    @staticmethod
+    def wild(x, z):
+        index, away = realm(x, z)
+        return away > FLAT+1.5 and index in GREEN_REALMS and border(x, z) < -3
 
     def copies(self, chunk):
         """Plants of a chunk: kind -> 8 numbers each, from the corner of the chunk."""
-        if chunk not in self.grouped:
+        if (chunk, self.grass) not in self.grouped:
             size, found = self.CHUNK, {}
             x0, z0 = chunk[0]*size, chunk[1]*size
             for gx in range(x0//6, (x0+size)//6+1):
@@ -197,8 +188,11 @@ class Realms(VoxelWorld):
                         found.setdefault(kind, array("f")).extend((
                             x+.5-x0, elevation(x, z)+1-GROUND, z+.5-z0, .85+.7*noise(x*1.1, z*1.9),
                             0., math.sin(turn), 0., math.cos(turn)))
-            self.grouped[chunk] = found
-        return self.grouped[chunk]
+            for (x, y, z), scale, turn in meadow.bushes(self, chunk):
+                found.setdefault(meadow.BUSH, array("f")).extend((
+                    x-x0, y-GROUND, z-z0, scale, 0., math.sin(turn), 0., math.cos(turn)))
+            self.grouped[chunk, self.grass] = found
+        return self.grouped[chunk, self.grass]
 
 
 # Small islands which float around: offset from a realm, height and size. Two of them are raised above the relief.

@@ -15,11 +15,10 @@ from .voxels import FLUID, HUMUS, ROAD, SAND, SOIL
 from .world import GRASS, PLANK, WATER
 
 FOLDER = "assets/sounds/"
-GAINS = (0., .4, 1.)         # by position of the setting
 MUSIC = "assets/music/"
 TRACKS = {"wildlands2_builders_world": "valley", "wildlands2_orma_world": "planet", "wildlands2_realms_world": "realms",
           "wildlands2_drowned_world": "sea", "wildlands2_mechanical_world": "works"}     # by save; "home" elsewhere
-SCORES = (0., .22, .5)       # loudness of the music, by position of the setting
+SCORE = .8                   # loudness of the music at its full volume
 SWELL = 3.                   # seconds for a piece to come or go
 HUSH = 6.                    # seconds without music after a note of a puzzle, which must be heard
 # Loops of the realms of campaign C, in the order of its sites.
@@ -80,7 +79,7 @@ class Sounds:
     def __init__(self):
         self.session = self.last = None
         self.levels = {}     # loops being played: name -> loudness
-        self.scores = {}     # the same for the pieces of music
+        self.scores = {}     # pieces of music being played: name -> share of the volume
         self.hush = 0.       # time until which the music keeps quiet
         self.walked = self.water = 0.
         self.next_call = self.next_shore = self.stored = self.next_chime = self.next_creak = 0.
@@ -88,7 +87,7 @@ class Sounds:
     def effect(self, ui, name, volume=1.):
         ui.sound(FOLDER+name+".wav", volume=volume*self.gain)
 
-    def music(self, ui, session, setting, hidden):
+    def music(self, ui, session, volume, hidden):
         """Fade the music towards the piece of the scenario, or that of its finale."""
         name = "home"
         if session is not None:
@@ -100,17 +99,17 @@ class Sounds:
             self.hush = clock+HUSH
         for piece in {name, *self.scores}:
             level = self.scores.get(piece, 0.)
-            goal = SCORES[setting] if piece == name and clock >= self.hush else 0.
-            if not level and not goal:
+            goal = 1. if piece == name and clock >= self.hush else 0.
+            if not level and not (goal and volume):
                 continue
             # It leaves faster before a puzzle.
-            step = SCORES[-1]*dt/(.4 if clock < self.hush else SWELL)
+            step = dt/(.4 if clock < self.hush else SWELL)
             self.scores[piece] = level = level+max(-step, min(step, goal-level))
-            ui.sound(MUSIC+piece+".mp3", volume=level, loop=True)
+            ui.sound(MUSIC+piece+".mp3", volume=level*volume*SCORE, loop=True)
 
     def frame(self, ui, session, setting, music):
-        """Play the sounds of the frame just drawn."""
-        self.gain = GAINS[setting]
+        """Play the sounds of the frame just drawn, for two volumes from 0 to 1."""
+        self.gain = setting
         notes = self.notes(session, setting)
         if not ui.active():
             return

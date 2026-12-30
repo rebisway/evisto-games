@@ -16,7 +16,7 @@ COMMANDS = (
     ("F / E / Left click", "Interact"), ("G / Right click", "Place a torch"),
     ("7 8 9", "Quick slots"), ("0", "Stow"), ("I", "Inventory"), ("K", "Workshop"), ("O", "Map"),
     ("P", "Overlook"), ("J", "Parchment"), ("L", "Help: clue, place, solution"), ("R", "Replay a mission ending"),
-    ("V", "Save"), ("M", "Menu"),
+    ("V", "Save"), ("U", "Music on / off"), ("M", "Menu"),
 )
 
 

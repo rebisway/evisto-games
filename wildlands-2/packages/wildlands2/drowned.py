@@ -4,9 +4,10 @@ from array import array
 from functools import lru_cache
 import math
 
+from . import meadow
+from .meadow import scatter
 from .orma import Blueprint, lattice, smooth
-from .realms import scatter
-from .voxels import (BLUE, BRONZE, DARK, FRAME, GLASS, GROUND, HULL, ORE, PAD, PIPE, RELIC, ROCK, SAND, SOIL, TUFTS,
+from .voxels import (BLUE, BRONZE, DARK, FRAME, GLASS, GROUND, HULL, ORE, PAD, PIPE, RELIC, ROCK, SAND, SOIL,
                      Terrain, VoxelWorld)
 
 SIZE = 608
@@ -237,33 +238,29 @@ class Drowned(VoxelWorld):
 
     # Plants.
     def decorate(self, vertices, chunk):
-        if not self.grass:
-            return
-        size = self.CHUNK
-        x0, z0 = chunk[0]*size, chunk[1]*size
-        for x in range(x0, x0+size):
-            for z in range(z0, z0+size):
-                y = elevation(x, z)
-                land = y >= GROUND
-                share = .34 if land else .16 if y > 28 else 0.
-                chance = scatter(x, z)
-                if chance >= 2*share*smooth(.3, .75, noise(x/5.+9, z/5.)) or avenue(x, z) < 3 or tower(x, z) is not None:
-                    continue
-                if any((x, level, z) in cells for level in (y, y+1) for cells in (self.base, self.changes)):
-                    continue
-                tall, turn = (.42 if land else .55)+.4*scatter(z, x), .6*scatter(x+7, z)
-                for angle in (.45+turn, -1.05+turn):         # never close to the z axis: the blades are cut along x
-                    c, d = .5+.52*math.cos(angle), .5+.52*math.sin(angle)
-                    a, b = 1-c, 1-d
-                    corners = tuple((*corner, 0, 1, 0, TUFTS, 0 if land else 1) for corner in
-                                    ((x+a, y+1, z+b), (x+c, y+1, z+d), (x+c, y+1+tall, z+d), (x+a, y+1+tall, z+b)))
-                    for corner in (0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0):
-                        vertices.extend(corners[corner])
+        return meadow.tufts(self, vertices, chunk)
+
+    def meadow(self, x, z, chance, lush):
+        y = elevation(x, z)
+        land = y >= GROUND
+        share = 2*lush*(.34 if land else .16 if y > 28 else 0.)
+        if chance >= share or chance >= share*smooth(.3, .75, noise(x/5.+9, z/5.)):
+            return None
+        if avenue(x, z) < 3 or tower(x, z) is not None:
+            return None
+        if any((x, level, z) in cells for level in (y, y+1) for cells in (self.base, self.changes)):
+            return None
+        return y, .42 if land else .55, 0 if land else 1
+
+    @staticmethod
+    def wild(x, z):
+        """Bushes only grow on the islands: the sea has its own."""
+        return elevation(x, z) > GROUND and open_ground(x, z)
 
     def copies(self, chunk):
         """Plants of a chunk: kind -> 8 numbers each, from the corner of the chunk."""
         dry = self.climate > .97
-        if (chunk, dry) not in self.grouped:
+        if (chunk, dry, self.grass) not in self.grouped:
             size, found = self.CHUNK, {}
             x0, z0 = chunk[0]*size, chunk[1]*size
             for gx in range(x0//6, (x0+size)//6+1):
@@ -276,8 +273,11 @@ class Drowned(VoxelWorld):
                             kind = DRIED.get(kind, kind)
                         found.setdefault(kind, array("f")).extend((
                             x+.5-x0, y-GROUND, z+.5-z0, .85+.6*noise(x*1.1, z*1.9), 0., math.sin(turn), 0., math.cos(turn)))
-            self.grouped[chunk, dry] = found
-        return self.grouped[chunk, dry]
+            for (x, y, z), scale, turn in meadow.bushes(self, chunk):
+                found.setdefault(meadow.BUSH, array("f")).extend((
+                    x-x0, y-GROUND, z-z0, scale, 0., math.sin(turn), 0., math.cos(turn)))
+            self.grouped[chunk, dry, self.grass] = found
+        return self.grouped[chunk, dry, self.grass]
 
 
 # Structures.

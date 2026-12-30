@@ -4,11 +4,11 @@ from array import array
 from functools import lru_cache
 import math
 
-from . import railway
+from . import meadow, railway
 from .orma import Blueprint, noise, smooth
 from .railway import rail_distance
 from .realms import column, paved, scatter, shell
-from .voxels import CROWN, FLUID, GLASS, GROUND, HULL, ORE, PAD, ROAD, TUFTS, VoxelWorld
+from .voxels import CROWN, FLUID, GLASS, GROUND, HULL, ORE, PAD, ROAD, VoxelWorld
 
 (PLATE, RUST, STEEL, GRATE, BRICK, TIMBER, BRASS, TEAL, WINDOW, COAL, SEAM, KEEL, BALLAST, SHUTTER, MOSS, VEIN) = range(140, 156)
 SIZE = 704
@@ -174,34 +174,26 @@ class Mechanical(VoxelWorld):
         return 0 < y-elevation(x, z) <= 2
 
     def decorate(self, vertices, chunk):
-        if self.grass:
-            self.tufts(vertices, chunk)
+        return meadow.tufts(self, vertices, chunk)
 
-    def tufts(self, vertices, chunk):
+    def meadow(self, x, z, chance, lush):
         """Grass between the plates."""
-        size = self.CHUNK
-        x0, z0 = chunk[0]*size, chunk[1]*size
-        for x in range(x0, x0+size):
-            for z in range(z0, z0+size):
-                if scatter(x, z) > .34 or noise(x/10.+3, z/10.) > .56 or inside(x, z) < 2:
-                    continue
-                y = elevation(x, z)
-                if y > GROUND+20 or (x, y+1, z) in self.base or (x, y, z) in self.base or (x, y, z) in self.changes:
-                    continue
-                if y == GROUND and min(road_distance(x, z), rail_distance(x, z)+.4) < 3:
-                    continue
-                tall, turn = .32+.4*scatter(z, x), .6*scatter(x+7, z)
-                for angle in (.45+turn, -1.05+turn):
-                    c, d = .5+.52*math.cos(angle), .5+.52*math.sin(angle)
-                    a, b = 1-c, 1-d
-                    corners = tuple((*corner, 0, 1, 0, TUFTS, 0) for corner in
-                                    ((x+a, y+1, z+b), (x+c, y+1, z+d), (x+c, y+1+tall, z+d), (x+a, y+1+tall, z+b)))
-                    for corner in (0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0):
-                        vertices.extend(corners[corner])
+        if chance > .34*lush or noise(x/10.+3, z/10.) > .56 or inside(x, z) < 2:
+            return None
+        y = elevation(x, z)
+        if y > GROUND+20 or (x, y+1, z) in self.base or (x, y, z) in self.base or (x, y, z) in self.changes:
+            return None
+        if y == GROUND and min(road_distance(x, z), rail_distance(x, z)+.4) < 3:
+            return None
+        return y, .32, 0
+
+    @staticmethod
+    def wild(x, z):
+        return openness(x, z) > 1.5
 
     def copies(self, chunk):
         """Plants and old parts of a chunk: kind -> 8 numbers each, from the corner of the chunk."""
-        if chunk not in self.grouped:
+        if (chunk, self.grass) not in self.grouped:
             size, found = self.CHUNK, {}
             x0, z0 = chunk[0]*size, chunk[1]*size
             for gx in range(x0//7, (x0+size)//7+1):
@@ -212,8 +204,11 @@ class Mechanical(VoxelWorld):
                         turn = math.pi*scatter(z, x)
                         found.setdefault(kind, array("f")).extend((
                             x+.5-x0, elevation(x, z)+1-GROUND, z+.5-z0, .8+.6*scatter(x+3, z), 0., math.sin(turn), 0., math.cos(turn)))
-            self.grouped[chunk] = found
-        return self.grouped[chunk]
+            for (x, y, z), scale, turn in meadow.bushes(self, chunk):
+                found.setdefault(meadow.BUSH, array("f")).extend((
+                    x-x0, y-GROUND, z-z0, scale, 0., math.sin(turn), 0., math.cos(turn)))
+            self.grouped[chunk, self.grass] = found
+        return self.grouped[chunk, self.grass]
 
 
 TILE = 88
