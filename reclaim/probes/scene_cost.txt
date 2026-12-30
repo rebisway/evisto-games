@@ -5,5 +5,5 @@ scripts allow
 present
 wait 60
 goto {slide}
-wait 1500
+wait 4500
 channels "{out}/values.txt" end

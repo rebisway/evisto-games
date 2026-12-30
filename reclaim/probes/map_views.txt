@@ -1,0 +1,30 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 60
+goto {slide}
+wait 900
+channels "{out}/values.txt" whole
+shot {out}/map_whole.png
+key v
+wait 900
+channels "{out}/values.txt" start
+shot {out}/map_start.png
+key v
+wait 900
+channels "{out}/values.txt" low
+shot {out}/map_low.png
+key v
+wait 900
+channels "{out}/values.txt" near
+shot {out}/map_near.png
+key v
+wait 900
+channels "{out}/values.txt" horizon
+shot {out}/map_horizon.png
+key v
+wait 900
+channels "{out}/values.txt" camp
+shot {out}/map_camp.png

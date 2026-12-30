@@ -1,39 +1,57 @@
-"""Probe: time of a picture of the quarry, by quality level and by samples per pixel. The screen caps the frames, so the scene is
+"""Probe: time of a picture of the quarry, by quality level and by view. The screen caps the frames, so the scene is
 drawn COPIES times in each of them."""
-from dataclasses import replace
+import math
 import time
 
 from reclaim.game import Game, register
 from reclaim.quality import LEVELS
 
-COPIES = 8
-FRAMES = 60         # timed, once the relief and its objects are there
-CASES = [(level, level.samples) for level in LEVELS] + [(LEVELS[2], samples) for samples in (1, 2, 8)]
+COPIES = 5
+FRAMES = 30         # timed, once the relief and its objects are there
+VIEWS = {"whole": (262, 262, 35, 45, 560), "start": (262, 262, 35, 38, 300), "low": (200, 330, 200, 18, 130),
+         "horizon": (262, 262, 250, 7, 170), "near": (425, 150, 60, 22, 34)}
+CASES = [(level, view) for level in LEVELS for view in VIEWS]
 
 register(ui)
 ui.register("cost_done", "out", kind="number")
-for level, samples in CASES:
-    ui.register(f"cost_{level.name}_{samples}", "out", kind="number")
+for level, view in CASES:
+    for name in ("ms", "python", "load", "objects"):
+        ui.register(f"cost_{level.name}_{view}_{name}", "out", kind="number")
 game = Game()
-game.camera.update(game.world.terrain, 0, side=0, ahead=0, turn=0, tilt=0, notches=0, aim=None)
 case = 0
-times = []
+since = None
+times, costs = [], []
 
 
 def draw(ui):
-    global case
+    global case, since
     if case == len(CASES):
         ui.shared["cost_done"] = 1
         return
-    level, samples = CASES[case]
-    level = replace(level, samples=samples)
-    world, camera, renderer = game.world, game.camera, game.renderer
-    for _ in range(COPIES):
-        renderer.draw(ui, world.terrain, camera, level, None, None, 604)
-    if renderer.waiting(world.terrain, level, camera.x, camera.z):
+    level, view = CASES[case]
+    x, z, yaw, pitch, distance = VIEWS[view]
+    terrain, camera, renderer = game.world.terrain, game.camera, game.renderer
+    camera.x, camera.z, camera.yaw, camera.pitch = x, z, math.radians(yaw), math.radians(pitch)
+    camera.distance = camera.wanted = distance
+    camera.update(terrain, 1)
+    now = time.perf_counter()
+    since = since or now
+    if renderer.waiting(terrain, level, camera.eye) or renderer.changed or renderer.level != level:
+        renderer.draw(ui, terrain, camera, level, None, None, 604)
         return
-    times.append(time.perf_counter())
-    if len(times) == FRAMES + 20:
-        ui.shared[f"cost_{level.name}_{samples}"] = 1000 * (times[-1] - times[20]) / (FRAMES - 1) / COPIES
+    name = f"cost_{level.name}_{view}_"
+    if not times:
+        ui.shared[name + "load"] = now - since
+    for _ in range(COPIES):
+        renderer.draw(ui, terrain, camera, level, None, None, 604)
+    times.append(now)
+    if len(times) == FRAMES + 8:
+        ui.shared[name + "ms"] = 1000 * (times[-1] - times[8]) / (FRAMES - 1) / COPIES
+        start = time.perf_counter()
+        for _ in range(20):
+            renderer.waiting(terrain, level, camera.eye)
+        ui.shared[name + "python"] = 1000 * (time.perf_counter() - start) / 20
+        ui.shared[name + "objects"] = sum(len(t) // 8 for block in renderer.objects.values() for t in block.values())
         times.clear()
+        since = None
         case += 1

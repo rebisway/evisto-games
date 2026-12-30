@@ -7,6 +7,7 @@ from .light import corner_light
 from .terrain import CHUNK
 
 STONE, TUFT = range(2)
+PART = 60               # places drawn at random in a part
 LIGHTS = 4              # shades of an object: the light of its place, rounded
 
 
@@ -58,18 +59,20 @@ def tuft():
     return vertices
 
 
-def scatter(terrain, cx, cz, tries):
-    """Objects of a chunk: {(kind, light): transforms}. The places never move, only what grows or lies there.
-    More `tries` add objects to the same ones."""
-    rng = Random(cx * 7919 + cz * 104729 + 1)
+def scatter(terrain, cx, cz, part):
+    """Some objects of a chunk: {(kind, light): transforms}. The places never move, only what grows or lies there.
+    Each part adds objects to those of the others."""
+    rng = Random(cx * 7919 + cz * 104729 + part * 15485863 + 1)
     found = {}
     size = terrain.cell_m
-    for _ in range(tries):
+    for _ in range(PART):
         x, z = ((c * CHUNK + rng.random() * CHUNK) * size for c in (cx, cz))
         pick, big, turn, lean = rng.random(), rng.random(), rng.random() * math.pi, rng.uniform(-.25, .25)
         i, j = terrain.cell(x, z)
         y, steep = terrain.height(x, z), terrain.slope((i, j))
-        if y > 14.5 and steep < .35:
+        if terrain.soil(i, j) < .4:
+            if steep > .5:
+                continue
             kind, scale = (TUFT, .35 + .5 * big) if pick < .93 else (STONE, .1 + .3 * big ** 3)
         elif steep < .45 and pick < .55:
             # rubble gathers at the foot of the walls

@@ -6,15 +6,15 @@ from dataclasses import dataclass
 class Level:
     name: str
     fine: int           # drawn squares along the side of a cell
-    tries: int          # places of stones and tufts drawn at random in a chunk
+    parts: int          # of the stones and tufts of the nearest chunks
     octaves: int        # layers of the noise of the materials
     close: bool         # pebbles and bumps of the ground
-    reach: float        # metres around the point looked at where the relief is fine and has objects
+    reach: float        # metres from the eye where the relief is finer and has objects
     samples: int        # per pixel, for the edges
 
 
-LEVELS = (Level("low", 1, 60, 2, False, 110, 1), Level("medium", 2, 240, 4, False, 160, 2),
-          Level("high", 3, 600, 5, True, 260, 4), Level("ultra", 4, 1500, 6, True, 450, 8))
+LEVELS = (Level("low", 1, 1, 2, False, 150, 1), Level("medium", 2, 4, 4, False, 220, 2),
+          Level("high", 3, 10, 5, True, 260, 4), Level("ultra", 4, 25, 6, True, 420, 8))
 CHOICES = ("auto", *(level.name for level in LEVELS))
 SAVE_KEY = "reclaim_quality_choice"    # in ui.data, kept with the presentation; a channel of this name would overwrite it
 START = 2                       # level of the automatic choice, before it goes down
