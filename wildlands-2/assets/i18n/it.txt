@@ -1065,6 +1065,7 @@ Sound => Audio
 Muted => Muto
 Quiet => Basso
 Loud => Alto
+Music => Musica
 The Ten Elemental Realms => I dieci regni elementali
 The Drowned Lands => Le terre sommerse
 The Mechanical World => Il mondo meccanico

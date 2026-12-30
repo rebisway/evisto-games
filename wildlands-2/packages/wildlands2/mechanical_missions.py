@@ -10,7 +10,7 @@ from .line import RIDES
 from .mechanical import (CANAL, CELLAR, FACTORY, FAR_RIDGE, GRATE, HEART, HILL, JOINT, JUNCTION, POWER, RIDGE, ROBOTS, SCHOOL,
                          SCHOOL_DOOR, SHAFT, SHUTTER_DOOR, STEAM, TIMBER, TOWER, WORKSHOP, WORKSHOP_DOOR, elevation)
 from .mechanical_puzzles import (Bend, Boiler, Carry, Clocks, Conveyor, Counter, Crane, Crew, Descent, Gearing, Grow, Haul, Latch, Logic,
-                                 Needle, Program, Tour, Winch)
+                                 Needle, Program, Tour, Winch, elevator)
 from .orma_missions import Mission, area, grid
 from .puzzles import Pipes, Web
 from .realms_puzzles import Match, Pairs, Seek
@@ -291,7 +291,7 @@ def junction():
         return [((x0+x, GROUND, z0+8+2*index+row), TIMBER if x else GRATE) for x in (-1, 0, 1) for row in (0, 1)]
 
     def cabin(brush, share):
-        brush.add("cage", (TOWER[0]+.5, FLOOR+share*(RIDES["tower"].ends[1][1]-FLOOR), TOWER[1]+.5))
+        elevator(brush, (TOWER[0]+.5, FLOOR+share*(RIDES["tower"].ends[1][1]-FLOOR), TOWER[1]+.5))
 
     return Mission("E07", "E07 - Transport", JUNCTION, [
         Build("Lay thirty rails and eight supports", "A straight line needs few parts.", "Press N until the site is complete.",

@@ -1,4 +1,4 @@
-"""Graphics quality and sound volume, kept with the presentation and shared by every scenario."""
+"""Graphics quality, volumes of the sounds and of the music, kept with the presentation and shared by every scenario."""
 
 from functools import lru_cache
 
@@ -6,9 +6,12 @@ from .stored import unpack
 
 LOW, MEDIUM, HIGH = range(3)
 SAVE_KEY = "wildlands2_settings"
-ROWS = (("quality", "Graphics", ("Low", "Medium", "High"), 330),
-        ("sound", "Sound", ("Muted", "Quiet", "Loud"), 960))
-DEFAULT = {"quality": HIGH, "sound": 2}
+ROWS = (("quality", "Graphics", ("Low", "Medium", "High"), 115),
+        ("sound", "Sound", ("Muted", "Quiet", "Loud"), 625),
+        ("music", "Music", ("Muted", "Quiet", "Loud"), 1135))
+# Shadows of the sun, by quality: radius around the player, and pixels of their picture.
+SHADOWS = (None, (28., 1024), (46., 2048))
+DEFAULT = {"quality": HIGH, "sound": 2, "music": 2}
 # Valley maps, by quality: chunks drawn around the player, plants and dark corners.
 VALLEY = ((4, False, False), (5, True, True), (6, True, True))
 # Expedition worlds: detailed chunks, reach of the structures and of the tree crowns, meshing time, grass.
@@ -62,8 +65,8 @@ def draw(ui, y):
     for name, title, choices, left in ROWS:
         ui.label(title, (left, y), "#9bbab6", .95)
         for index, choice in enumerate(choices):
-            x = left+150+index*130
-            over = pointer is not None and abs(pointer[0]-x) < 62 and abs(pointer[1]-y) < 24
+            x = left+150+index*105
+            over = pointer is not None and abs(pointer[0]-x) < 52 and abs(pointer[1]-y) < 24
             chosen = index == current[name]
             ui.label(choice, (x, y), "#f3d9a1" if chosen else "#f3edda" if over else "#7f9c99", .95)
             if over and pointer[2] and not chosen:

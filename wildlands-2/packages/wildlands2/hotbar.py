@@ -6,7 +6,7 @@ from .campaign import AWAKENING, DEPTHS, FORGE, HEIGHT, SIZE
 from .item_models import PALETTE, preview_vertices
 from .render import SHADER
 from .wind import windy
-from .world import FLOWER, TUFT
+from .world import FLOWER, TUFT, WATER
 
 SLOTS = (("7","axe","axe","Axe"),("8","pick","reinforced pickaxe","Pickaxe"),
          ("9","torch","torches","Torch"))
@@ -43,7 +43,7 @@ def tool_shader(source):
     }}""")
 
 
-TOOL_SHADER = windy(tool_shader(SHADER), (TUFT, FLOWER))
+TOOL_SHADER = windy(tool_shader(SHADER), (TUFT, FLOWER), clear=(WATER,))
 
 
 class Hotbar:
@@ -157,11 +157,11 @@ class Hotbar:
                             eye[2]+cs*depth-sn*right)
 
                 offset = (.36-sweep*.22, -.37+sweep*.09, .82+sweep*.14)
-                result.append({"mesh":self.mesh(ui,item),"at":place(*offset),"scale":.30,
+                result.append({"mesh":self.mesh(ui,item),"at":place(*offset),"scale":.30,"shadow":False,
                                "turn":(yaw/math.tau-.12-sweep*.16,.06+sweep*.23-pitch/math.tau,-.07+sweep*.11)})
                 if item!="hand":
                     grip = place(offset[0]-.064, offset[1]-.144, offset[2]-.05)
-                    result.append({"mesh":self.mesh(ui,"grip"),"at":grip,"scale":.29,
+                    result.append({"mesh":self.mesh(ui,"grip"),"at":grip,"scale":.29,"shadow":False,
                                    "turn":(yaw/math.tau,-.03+sweep*.15-pitch/math.tau,-.09+sweep*.11)})
         self.swing = max(0.,self.swing-dt)
         return result

@@ -10,6 +10,7 @@ PITCH_LIMIT = 1.47
 MOUSE_SPEED = .0024
 WALK, RUN = 4.25, 6.
 GRAVITY, JUMP_SPEED = 19., 7.
+STICK = .3                   # the feet follow a floor which moves less than this in a frame
 
 
 class Controls:
@@ -18,6 +19,7 @@ class Controls:
         self.third_person = bool(third_person)
         self.glide = 0.          # blocks still to walk for the mouse wheel
         self.lift = self.speed_up = 0.
+        self.floor = 0.          # height of what carries the player above the blocks, see footing.py
         self.stride = self.activity = 0.
         self.captured = False
         self.buttons = [False, False]
@@ -68,14 +70,21 @@ class Controls:
         sn, cs = math.sin(session.yaw), math.cos(session.yaw)
         return (sn*forward+cs*side)*step, (cs*forward-sn*side)*step
 
-    def jump(self, wanted, dt):
-        """A hop above the ground height; it does not climb over obstacles."""
-        if wanted and not self.lift:
+    @property
+    def airborne(self):
+        return self.lift > self.floor
+
+    def jump(self, wanted, dt, floor=0.):
+        """A hop above the ground height; it does not climb over blocks. `floor` is the top of a crate or a platform."""
+        if not self.speed_up and abs(self.lift-floor) < STICK:       # carried up or down
+            self.lift = floor
+        self.floor = floor
+        if wanted and not self.airborne:
             self.speed_up = JUMP_SPEED
-        if self.lift or self.speed_up > 0:
+        if self.airborne or self.speed_up > 0:
             self.speed_up -= GRAVITY*dt
-            self.lift = max(0., self.lift+self.speed_up*dt)
-            if not self.lift:
+            self.lift = max(floor, self.lift+self.speed_up*dt)
+            if not self.airborne:
                 self.speed_up = 0.
 
     def animate(self, distance, dt):
@@ -148,7 +157,7 @@ class Controls:
 
     def pace(self):
         """Swing and pace of the legs."""
-        if self.lift:
+        if self.airborne:
             return 0., 0.
         return math.sin(self.stride)*self.activity*.1, math.cos(self.stride)*self.activity
 
@@ -160,7 +169,9 @@ class Controls:
         # A little behind the eyes, as under a leaning head.
         base = (x-.16*math.sin(session.yaw), y+self.lift, z-.16*math.cos(session.yaw))
         gait, step = self.pace()
-        return session.finale_meshes.legs(ui, base, gait, session.yaw+math.pi, step)
+        # Without the rest of the body, their shadow would look wrong.
+        return [{**draw, "shadow": False}
+                for draw in session.finale_meshes.legs(ui, base, gait, session.yaw+math.pi, step)]
 
     def avatar(self, ui, session):
         """Scene draws of the player seen from behind, with the equipped tool."""

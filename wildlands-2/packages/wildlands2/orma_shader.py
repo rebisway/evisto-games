@@ -157,7 +157,7 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     else if(item==16) color=vec3(.86,.86,.82);
     else if(item==17) color=vec3(.72,.50,.36);
     else if(item==18) color=vec3(.82,.46,.18);
-    float sun=max(dot(n,normalize(vec3(-.55,.86,-.42))),0.);
+    float sun=max(dot(n,normalize(vec3(-.55,.86,-.42))),0.)*(.32+.68*sunlight());
     float corner=1.-.17*clamp(uv.y,0.,3.);
     if(item==M_TUFTS || item==M_CROWN) corner=1.;
     vec3 ambient=mix(vec3(.60,.50,.58),vec3(.56,.64,.72),climate)*(.86+.18*n.y);
@@ -167,4 +167,5 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     float haze=smoothstep(40.,430.,away);
     return vec4(mix(color,horizon(climate),pow(haze,.7)*.88),1.);
 }
-"""), (voxels.TUFTS,), (voxels.CANOPY,), (voxels.CROP,))
+"""), (voxels.TUFTS,), (voxels.CANOPY,), (voxels.CROP,),
+                    clear=(voxels.FAR, voxels.CROWN, voxels.GLASS))

@@ -7,7 +7,8 @@ from array import array
 import math
 
 from .finale import cuboid
-from .rig_models import crate, fixed, moving, pan, ropes
+from .hoists import balanced, pulleys
+from .rig_models import PULLEY, crate, fixed, moving, pan, ropes
 from .rigs import KINDS
 from .secrets import CRATE
 from .surroundings import upload
@@ -81,6 +82,7 @@ class Bodies:
         self.caches = {}         # index of the secret -> number of crates
         self.rig, self.aim = None, 0.        # mechanism in the world, place asked to its motor
         self.value = None                    # place of its joint at the previous frame
+        self.solids = []                     # (middle, half extents) of what carries or stops the player
         self.moving = self.sliding = 0.      # speed of the mechanism, and of the fastest crate
         self.ball, self.rolling = False, (0., 0., 0.)
 
@@ -278,6 +280,7 @@ class Bodies:
         """Move the bodies with the player and show them."""
         journey, meshes, result = getattr(session, "journey", None), session.finale_meshes, []
         self.moving = self.sliding = 0.
+        self.solids.clear()
         self.play(ui, session)
         caches = [(index, secret, self.cache(ui, session, index, secret, clock)) for index, secret in
                   enumerate(journey.secrets if journey else ()) if secret.plates]
@@ -312,8 +315,9 @@ class Bodies:
         for index, secret, loaded in caches:
             if loaded is None:
                 continue
-            show(upload(ui, meshes, "crate", lambda vertices: crate(vertices, journey.valley)),
-                 self.places(ui, f"crates {index}"))
+            places = self.places(ui, f"crates {index}")
+            self.solids.extend((tuple(places[start:start+3]), (CRATE/2,)*3) for start in range(0, len(places), 8))
+            show(upload(ui, meshes, "crate", lambda vertices: crate(vertices, journey.valley)), places)
             for spot in secret.plates:
                 lit = spot in loaded
                 mesh = upload(ui, meshes, ("plate", lit), lambda vertices: plate(vertices, journey.valley, lit))
@@ -348,7 +352,24 @@ class Bodies:
                            "at": tuple(map(sum, zip(foot, KINDS[rig.kind].center)))})
         result.append({"mesh": upload(ui, meshes, ("rig stand", rig.name), lambda vertices: fixed(vertices, rig, valley)),
                        "at": foot})
+        if rig.kind == "lift":
+            part = KINDS["lift"]
+            self.solids.append(((foot[0], foot[1]+part.center[1]+value, foot[2]), tuple(size/2 for size in part.size)))
         chains, pans = ropes(rig.kind, value) if current or rig.kind != "bridge" else ([], [])
+        if rig.kind == "lift" and hasattr(session, "hoists"):        # a real counterweight
+            def above(x, y):
+                return foot[0]+x, foot[1]+y, foot[2]
+
+            chains, pans = [], []
+            result.extend(balanced(ui, session.hoists, meshes, rig.name, above(0, .3+value), (above(0, PULLEY), above(2.7, PULLEY)),
+                                   above(2.7, 6.5-value), foot))
+
+            def gantry(vertices):
+                pulleys(vertices, -2.7)
+                cuboid(vertices, (3.45, -3.4, 0), (.24, 7.6, .24), FRAME)
+                cuboid(vertices, (3.1, .3, 0), (.9, .16, .3), FRAME)
+
+            result.append({"mesh": upload(ui, meshes, "gantry", gantry), "at": above(0, PULLEY)})
         links = array("f")
         for start, end in chains:
             count = max(1, round(math.dist(start, end)/LINK))
@@ -363,6 +384,7 @@ class Bodies:
             spot = rig.spots.get(number) if current else rest(rig.plates[load]) if load >= 0 else None
             if spot:
                 weight = rig.weights[number] if rig.marked else 0
+                self.solids.append((tuple(map(sum, zip(spot, rig.shift))), (CRATE/2,)*3))
                 result.append({"mesh": upload(ui, meshes, ("rig crate", weight), lambda vertices: crate(vertices, valley, weight)),
                                "at": tuple(map(sum, zip(spot, rig.shift))), "scale": CRATE})
         for index, cell in enumerate(rig.plates):

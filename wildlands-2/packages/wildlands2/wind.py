@@ -1,7 +1,11 @@
-"""Wind in the grass and the leaves, and current in the weeds: the graphics card moves the vertices."""
+"""What the graphics card does to the vertices: wind in the grass and the leaves, current in the weeds, and shadows.
+
+The picture of the shadows is made without the shader of the pixels: what this one cuts out would cast its whole shape.
+"""
 
 START = "    vec3 n=normalize(normal);\n"
-MOVES = {}                   # shader -> its function for the vertices
+SKY, GLOW = 19, 22           # materials of the sky and of the balls of light
+MOVES = {}                   # shader -> its function for the vertices, and the direction of its sun
 
 # Both functions depend on the place alone: the shader of the pixels takes the motion off to find the pattern of a leaf.
 BREEZE = """
@@ -20,21 +24,26 @@ vec3 flutter(vec3 p) {
 """
 
 
+# The camera of the shadows has no perspective.
+CASTING = "abs(param[4].w)+abs(param[5].w)+abs(param[6].w)<1e-6"
+
+
 def among(items):
     return " || ".join(f"item=={item}" for item in items) or "false"
 
 
-def windy(shader, grass, leaves=(), stems=(), wet="false", copy="param[3].y<25."):
+def windy(shader, grass, leaves=(), stems=(), wet="false", copy="param[3].y<25.", clear=(), sun=(-.4984, .7793, -.3806)):
     """The shader with its plants in the wind.
 
     grass: cards of blades; leaves: blocks of foliage; stems: thin plants held by their foot. `wet` tells the blades
-    under water. `copy` tells the models from the blocks of the ground, which never move.
+    under water. clear: what casts no shadow, besides the grass. sun: its direction. `copy` tells the models from the blocks of the ground, which never move.
     """
     moving = f"({copy}) && ({among(leaves)})"
     vertex = BREEZE+f"""
 vec3 move(vec3 position, vec3 normal, vec2 uv, vec3 at) {{
     if(param[3].w<-.5) return position;                  // flags and balls
     int item=int(uv.x+.5);
+    if(({CASTING}) && ({among((*grass, *clear, SKY, GLOW))})) return vec3(0.);
     if({among(grass)}) return position+bent(position,{wet});
     if({moving}) return position+flutter(position);
     if(({copy}) && ({among(stems)})) return position+flutter(position)*clamp(position.y-at.y,0.,3.);
@@ -45,5 +54,5 @@ vec3 move(vec3 position, vec3 normal, vec2 uv, vec3 at) {{
     made = BREEZE+shader.replace(START, START+f"""    if({among(grass)}) p-=bent(p-bent(p,{wet}),{wet});
     else if({moving}) p-=flutter(p);
 """)
-    MOVES[made] = vertex
+    MOVES[made] = vertex, sun
     return made

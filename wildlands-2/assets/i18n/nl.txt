@@ -1065,6 +1065,7 @@ Sound => Geluid
 Muted => Uit
 Quiet => Zacht
 Loud => Luid
+Music => Muziek
 The Ten Elemental Realms => De tien elementenrijken
 The Drowned Lands => De verzonken landen
 The Mechanical World => De mechanische wereld

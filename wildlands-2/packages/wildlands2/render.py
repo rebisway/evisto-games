@@ -155,7 +155,8 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         color=mix(vec3(.25,.13,.69),vec3(.57,.98,1.),smoothstep(.26,.72,shimmer));
         return vec4(color,1.);
     }
-    float sun=max(dot(n,normalize(vec3(-.55,.86,-.42))),0.);
+    // The lamp of the galleries casts no shadow.
+    float sun=max(dot(n,normalize(vec3(-.55,.86,-.42))),0.)*(param[3].w>1.5 && param[3].w<2.5?1.:.32+.68*sunlight());
     // Cool light from the sky, warm light from the sun, darker corners from uv.y.
     float corner=1.-.17*clamp(uv.y,0.,3.);
     color*=(vec3(.55,.63,.72)*(.86+.18*n.y)+vec3(.68,.56,.37)*sun)*corner;

@@ -10,7 +10,7 @@ the place in the world of a point of any model. The distant relief holds there t
 from . import drowned
 from .hotbar import tool_shader
 from .orma_shader import MATERIALS, NOISE
-from .voxels import CANOPY, CROP, TUFTS
+from .voxels import CANOPY, CROP, FAR, GLASS, TUFTS
 from .wind import windy
 
 OWN = "".join(f"const int M_{name}={getattr(drowned, name)};\n" for name in
@@ -135,6 +135,8 @@ vec4 surface(vec3 p, vec3 w, vec3 normal, vec2 uv, float fallen) {
     float corner=1.-.17*clamp(uv.y,0.,3.);
     if(item==M_TUFTS || item==M_CORAL || item==M_KELP || item==M_TOWER && uv.y>5.) corner=1.;
     float under=clamp((level-w.y)*.05,0.,1.), sun=max(dot(n,normalize(param[0].xyz)),0.)*(1.-.55*under);
+    // The water scatters the light: the shadows fade with the depth.
+    sun*=mix(.32+.68*sunlight(),1.,clamp((level-w.y)*.08,0.,1.));
     vec3 ambient=mix(vec3(.50,.60,.68),vec3(.54,.72,.78),under)*(.86+.20*n.y);
     return vec4(mix(color*(ambient+vec3(.76,.70,.56)*sun)*corner,color*1.2,glowing),glowing);
 }
@@ -279,4 +281,5 @@ vec4 shade(vec3 q, vec3 normal, vec2 uv) {
     } else color=through(color,away*(1.-dry),mix(sunk,under,.5));
     return vec4(color,1.);
 }
-""", (TUFTS,), (CANOPY,), (CROP, drowned.KELP), wet="uv.y>.5", copy="param[3].w<100.")
+""", (TUFTS,), (CANOPY,), (CROP, drowned.KELP), wet="uv.y>.5", copy="param[3].w<100.",
+                       clear=(FAR, GLASS, drowned.BUBBLE), sun=(.40, .82, -.41))
