@@ -50,6 +50,8 @@ def between(a, b):
 
 
 class Shape:
+    finest = 0.         # metres: what is thinner is left out, and the curves have no smaller steps, see simpler()
+
     def __init__(self):
         self.vertices = array("f")
 
@@ -68,6 +70,8 @@ class Shape:
 
     def box(self, at, size, paint, turn=(0., 0., 0.), tone=1., narrow=1.):
         """Box around a point, turned by yaw, pitch and roll; `narrow` is the size of its top."""
+        if sorted(size)[1] < self.finest:
+            return self
         place = turned(at, turn)
         x, y, z = (v / 2 for v in size)
         low = [place(p) for p in ((-x, -y, -z), (x, -y, -z), (x, -y, z), (-x, -y, z))]
@@ -84,6 +88,11 @@ class Shape:
         """Smooth solid through ovals: (height, half width, half depth, shift in x, shift in z), the last two 0 when left out.
         `square` below 1 makes them squarer, `rough` dents them, `pleats` folds them, the most at the ends;
         without `ends` it is left open."""
+        if self.finest:
+            widest = 2 * max(max(ring[1:3]) for ring in rings)
+            if widest < self.finest:
+                return self
+            sides = min(sides, max(5, round(math.pi * widest / (3 * self.finest))))
         place, rng = turned(at, turn), Random(seed)
         count, points = len(rings), []
         for n, ring in enumerate(rings):
@@ -142,6 +151,9 @@ class Shape:
 
     def sheet(self, surface, columns, rows, paint, tone=1., thick=.008, inner=.75):
         """Thin sheet with two faces: `surface(u, v)` gives the point for u and v from 0 to 1."""
+        if self.finest:
+            columns = self.fewer(columns, [surface(i / columns, .5) for i in range(columns + 1)])
+            rows = self.fewer(rows, [surface(.5, j / rows) for j in range(rows + 1)])
         grid = [[surface(i / columns, j / rows) for i in range(columns + 1)] for j in range(rows + 1)]
         normals = [[across(between(grid[max(0, j - 1)][i], grid[min(rows, j + 1)][i]),
                            between(grid[j][max(0, i - 1)], grid[j][min(columns, i + 1)])) for i in range(columns + 1)] for j in range(rows + 1)]
@@ -156,6 +168,23 @@ class Shape:
                             normal = tuple(-n for n in normal)
                         self.add(point, normal, paint, shade, (i + a) / columns, (j + b) / rows)
         return self
+
+
+    def fewer(self, count, line):
+        """Steps enough for a line of a sheet: half as many while they stay too small to see."""
+        step = sum(math.dist(a, b) for a, b in zip(line, line[1:])) / count
+        while count > 3 and count % 2 == 0 and step < 3 * self.finest:
+            count, step = count // 2, 2 * step
+        return count
+
+
+def simpler(make, finest, *values):
+    """The same model for the eye far away, without what is smaller than `finest` metres."""
+    Shape.finest = finest
+    try:
+        return make(*values)
+    finally:
+        Shape.finest = 0.
 
 
 def level(tone):

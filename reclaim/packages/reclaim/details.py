@@ -11,8 +11,8 @@ PART = 60               # places drawn at random in a part
 LIGHTS = 4              # shades of an object: the light of its place, rounded
 
 
-def stone():
-    """Octahedron cut twice, dented, with flat faces."""
+def stone(simple=False):
+    """Octahedron cut twice, dented, with flat faces; not cut when it is simple, for the eye far away."""
     rng = Random(5)
     faces = [((sx, 0, 0), (0, sy, 0), (0, 0, sz)) for sx in (1, -1) for sy in (1, -1) for sz in (1, -1)]
     dents = {}
@@ -27,7 +27,7 @@ def stone():
     vertices = array("f")
     for a, b, c in faces:
         ab, bc, ca = (tuple((u + v) / 2 for u, v in zip(p, q)) for p, q in ((a, b), (b, c), (c, a)))
-        for face in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)):
+        for face in ((a, b, c),) if simple else ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)):
             p, q, r = map(dented, face)
             u, v = [q[k] - p[k] for k in range(3)], [r[k] - p[k] for k in range(3)]
             n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
@@ -39,20 +39,20 @@ def stone():
     return vertices
 
 
-def tuft():
+def tuft(blades=13, wide=.035):
     """Thin blades bent outwards; uv.y goes from the root to the tip."""
     rng = Random(8)
     vertices = array("f")
-    for k in range(13):
+    for k in range(blades):
         angle = k * 2.4 + rng.uniform(-.4, .4)
         out, side = (math.cos(angle), math.sin(angle)), (-math.sin(angle), math.cos(angle))
-        root, tall, bend, wide = rng.uniform(.02, .16), rng.uniform(.6, 1.1), rng.uniform(.1, .5), .035
+        root, tall, bend = rng.uniform(.02, .16), rng.uniform(.6, 1.1), rng.uniform(.1, .5)
 
         def at(t, s):
             far = root + bend * t * t
             half = wide * s * (1 - t)
             return (out[0] * far + side[0] * half, tall * t, out[1] * far + side[1] * half,
-                    .35 * out[0], .94, .35 * out[1], k / 13, t)
+                    .35 * out[0], .94, .35 * out[1], k / blades, t)
         low, middle, tip = (at(0, -1), at(0, 1)), (at(.55, -1), at(.55, 1)), at(1, 0)
         for corner in (low[0], low[1], middle[0], middle[0], low[1], middle[1], middle[0], middle[1], tip):
             vertices.extend(corner)

@@ -7,15 +7,18 @@ from .camera import FOV
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
-from .shader import SHADER
+from .shader import CELLS, GUARD, SHADER, TEXELS
 from .shadows import SHADOW
 from .shapes import PAINTS
 from .terrain import CHUNK, SUN
 
 WORK = .005         # seconds given to the relief in a frame; a piece of work is never cut
-BLOCK = 4           # chunks along the side of a block, whose objects are drawn together
+BLOCK = 2           # chunks along the side of a block, whose objects are drawn together
+PLAIN = {STONE: 230., TUFT: 75.}    # metres from the eye where simple stones and tufts are enough
+ABOVE = 1.          # metres of what stands on the relief of a block
 LATER = 60.         # metres: the objects of a chunk come with the relief this much further
 NOWHERE = (-9e5, -9e5)
+NOISE = "assets/noise.png"
 SKY = "#B9C7CC"
 # param[3]: cell under the pointer, then selected cell
 
@@ -41,6 +44,7 @@ class Renderer:
         self.country = None     # mesh of the ground around the map
         self.making = None      # generator at work on it
         self.shapes = {}
+        self.tops, self.measured = {}, None     # highest points of the squares, and the relief they are of
         self.level = None
         self.uploads = 0
 
@@ -107,6 +111,16 @@ class Renderer:
         while self.changed and not out_of_time():
             self.gather(self.changed.pop())
 
+    def top(self, terrain, key, side=BLOCK):
+        """Highest point of a square of chunks."""
+        if self.measured != terrain.version:
+            self.measured = terrain.version
+            self.tops.clear()
+        if (key, side) not in self.tops:
+            x, z, cells = key[0] * side * CHUNK, key[1] * side * CHUNK, side * CHUNK
+            self.tops[key, side] = max(max(terrain.heights[j * terrain.side + x:j * terrain.side + x + cells + 1]) for j in range(z, z + cells + 1))
+        return self.tops[key, side]
+
     def go_on_with_country(self, ui, terrain, out_of_time):
         """The country around never changes: it is made once, a few rows at a time."""
         if self.country is not None:
@@ -146,20 +160,22 @@ class Renderer:
         in cells. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER % (*SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
+            self.shader = SHADER % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()))
         eye = camera.eye
         self.update_ground(ui, terrain, level, eye)
+        camera.look_around(terrain)
         if self.sky is None:
             self.sky = ui.mesh_upload(*dome())
-            self.shapes = {STONE: (ui.mesh_upload(stone()), "#808080"), TUFT: (ui.mesh_upload(tuft()), "#C0C0C0")}
+            self.shapes = {STONE: (ui.mesh_upload(stone()), ui.mesh_upload(stone(True)), "#808080"),
+                           TUFT: (ui.mesh_upload(tuft()), ui.mesh_upload(tuft(5, .07)), "#C0C0C0")}
         marks = (*(hovered or NOWHERE), *(selected or NOWHERE))
         sees = camera.sight()
         size, tall = CHUNK * terrain.cell_m, (terrain.highest - terrain.lowest) / 2
         near = []
         for key, made in self.meshes.items():
             place = middle(terrain, key)
-            if sees(*place, math.hypot(.71 * size, tall)):
+            if sees(*place, math.hypot(.71 * size, tall)) and not camera.hidden(terrain, place[0], self.top(terrain, key, 1), place[2], .71 * size):
                 near.append((math.dist(place, eye), made))
         # the nearest first: what they hide is not worked out
         near.sort(key=lambda chunk: chunk[0])
@@ -171,17 +187,19 @@ class Renderer:
             draws.append({"mesh": handle, "color": relief, "params": marks})
         size *= BLOCK
         for block, together in self.objects.items():
-            if not sees(*middle(terrain, block, CHUNK * BLOCK), math.hypot(.71 * size, tall)):
+            place = middle(terrain, block, CHUNK * BLOCK)
+            if not sees(*place, math.hypot(.71 * size, tall)) or camera.hidden(terrain, place[0], self.top(terrain, block) + ABOVE, place[2], .71 * size):
                 continue
+            nearest = math.dist(place, eye) - .71 * size
             for (kind, light), transforms in together.items():
-                mesh, color = self.shapes[kind]
-                draws.append({"mesh": mesh, "transforms": transforms, "color": color,
+                fine, simple, color = self.shapes[kind]
+                draws.append({"mesh": simple if nearest > PLAIN[kind] else fine, "transforms": transforms, "color": color,
                               "params": ((light + .5) / LIGHTS, 0, 0, 0), "pick": False})
         if self.country is not None:
             draws.append({"mesh": self.country, "color": "#000000", "params": (*NOWHERE, *NOWHERE), "pick": False})
         draws.append({"mesh": self.sky, "at": eye, "scale": 1.2 * HORIZON, "color": "#FFFFFF", "pick": False})
         hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=FOV, near=camera.nearest,
-                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, hover=True,
+                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE,), hover=True,
                          samples=level.samples)
         if not hit:
             return None

@@ -1,6 +1,8 @@
 """Camera turning around a point of the ground."""
 import math
 
+from .horizon import Horizon
+
 NEAREST, FARTHEST = 6., 620.
 FOV = 36        # degrees, from bottom to top
 WIDEST = 2.4    # width of the picture for a height of 1, or a little more
@@ -14,6 +16,7 @@ class Camera:
         self.y = None
         self.yaw, self.pitch = math.radians(35), math.radians(38)
         self.distance = self.wanted = 300.
+        self.horizon = Horizon()
 
     def update(self, terrain, dt, side=0, ahead=0, turn=0, tilt=0, notches=0, aim=None):
         """Apply the inputs of a frame; `aim` is the (x, z) point which the zoom comes closer to."""
@@ -56,6 +59,14 @@ class Camera:
         return (self.x - flat * math.sin(self.yaw),
                 max(self.floor, self.y + self.distance * math.sin(self.pitch)),
                 self.z - flat * math.cos(self.yaw))
+
+    def look_around(self, terrain):
+        """Find a part of what the relief hides, once a frame."""
+        self.horizon.update(terrain, self.eye)
+
+    def hidden(self, terrain, x, y, z, radius):
+        """Whether the relief hides a ball whose top is at the height `y`."""
+        return self.horizon.hides(terrain, self.eye, x, y, z, radius)
 
     def sight(self):
         """A function which tells whether a ball (x, y, z, radius) may be in the picture."""

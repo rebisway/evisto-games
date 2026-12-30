@@ -11,6 +11,7 @@ from .terrain import SUN
 from .turns import yaw
 
 REACH = 36.         # metres around the middle of a ruin which hold all of it and its shadow
+HIGH = {"bucket_wheel": 20.}     # metres, for those above the 11 m of the others
 LIFT = .06          # metres of a shadow above the ground
 SINK = .2           # metres a ruin may go down so that none of its feet hangs in the air
 STEP = .8           # metres between the points of a shadow
@@ -34,13 +35,18 @@ class RuinView:
     def forget(self):
         self.shown = None
 
-    def visible(self, things, ui, terrain, sees):
+    def visible(self, things, ui, terrain, camera, sees):
         """[(element of scene3d, what its copy is)] of the ruins which may be in the picture."""
         state = terrain.version, things.brush
         if self.shown != state:
             self.shown = state
             self.draws = [self.make(things, ui, terrain, number, ruin) for number, ruin in enumerate(RUINS)]
-        return [draw for middle, together in self.draws if sees(*middle, REACH) for draw in together]
+        found = []
+        for (middle, (body, *shadow)), ruin in zip(self.draws, RUINS):
+            if sees(*middle, REACH) and not camera.hidden(terrain, middle[0], middle[1] + HIGH.get(ruin.kind, 11.), middle[2], REACH):
+                mesh = things.far_mesh(ui, ruin.kind, MAKERS[ruin.kind], math.dist(middle, camera.eye) / ruin.scale)
+                found += ({**body[0], "mesh": mesh}, body[1]), *shadow
+        return found
 
     def make(self, things, ui, terrain, number, ruin):
         height = terrain.height(ruin.x, ruin.z)
@@ -53,7 +59,7 @@ class RuinView:
             ui.mesh_update(self.patches[number], vertices)
         else:
             self.patches[number] = ui.mesh_upload(vertices)
-        return middle, (({"mesh": things.mesh(ui, ruin.kind, MAKERS[ruin.kind]), "transforms": array("f", (*middle, ruin.scale, *yaw(ruin.turn))),
+        return middle, (({"transforms": array("f", (*middle, ruin.scale, *yaw(ruin.turn))),
                           "color": THING, "params": (things.light(terrain, ruin.x, ruin.z), 0, 0, 0)}, ("ruin", [number])),
                         ({"mesh": self.patches[number], "color": ground_color(terrain, x, z, things.brush), "params": SHADOW, "pick": False}, None))
 

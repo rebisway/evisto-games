@@ -4,7 +4,10 @@
 # param[1].y of the relief: radius of the brush, 25.5 m for 1; its centre then takes the place of the cell under the pointer
 # param[3] of the things: x light of the sun, y mark, from 0 to 1, 2 bright without light, 3 and more colour of an inhabitant
 # param[3] of the stones and tufts: x light of the sun
+# The picture of the noise: cells along its side, texels along a cell, and texels repeated around it for the smaller sizes
+CELLS, TEXELS, GUARD = 30, 32, 32
 SHADER = """
+const float CELLS = %d.0, TEXELS = %d.0, GUARD = %d.0;
 const vec3 SUN = vec3(%f, %f, %f);
 const float SIZE = %f, CELL = %f;
 const int OCTAVES = %d;
@@ -18,33 +21,38 @@ float hash(vec2 p)
     q += dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
 }
-// Smooth noise with gradients on a grid, mostly between 0.2 and 0.8
-float knot(vec2 i, vec2 f, vec2 o)
+// Smooth noise with gradients on a grid, mostly between 0.2 and 0.8; it comes back after `period` cells
+float knot(vec2 i, vec2 f, vec2 o, float period)
 {
-    float a = 6.2832 * hash(i + o);
+    float a = 6.2832 * hash(mod(i + o, period));
     return dot(vec2(cos(a), sin(a)), f - o);
 }
-float value(vec2 p)
+float value(vec2 p, float period)
 {
     vec2 i = floor(p), f = fract(p);
     vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    return 0.5 + 0.75 * mix(mix(knot(i, f, vec2(0, 0)), knot(i, f, vec2(1, 0)), t.x),
-                            mix(knot(i, f, vec2(0, 1)), knot(i, f, vec2(1, 1)), t.x), t.y);
+    return 0.5 + 0.75 * mix(mix(knot(i, f, vec2(0, 0), period), knot(i, f, vec2(1, 0), period), t.x),
+                            mix(knot(i, f, vec2(0, 1), period), knot(i, f, vec2(1, 1), period), t.x), t.y);
 }
-// Layers of noise; those finer than a pixel fade out, so that nothing sparkles from afar
+// Layers of noise; those finer than a pixel fade out, so that nothing sparkles from afar.
+// Close to the eye they are worked out, further they are read in the picture made by tools/make_noise.py
 float layers(vec2 p, float size)
 {
-    float sum = 0.0, strength = 0.5, whole = 0.5 - exp2(float(-OCTAVES - 1));
+    float drawn = CLOSE ? smoothstep(0.7, 1.4, size * TEXELS) : 1.0, kept = 0.0;
+    if (drawn > 0.0)
+        kept = textureLod(image0, (fract(p / CELLS) * CELLS * TEXELS + GUARD) / (CELLS * TEXELS + 2.0 * GUARD), max(0.0, log2(size * TEXELS))).r;
+    if (drawn >= 1.0)
+        return kept;
+    float sum = 0.0, strength = 0.5, whole = 0.5 - exp2(float(-OCTAVES - 1)), period = CELLS;
     for (int k = 0; k < OCTAVES; k++)
     {
-        if (size > 0.6)
-            return clamp(0.5 + 1.35 * (sum + strength * (1.0 - exp2(float(k - OCTAVES))) - whole), 0.0, 1.0);
-        sum += strength * mix(value(p), 0.5, smoothstep(0.2, 0.6, size));
-        p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.3;
+        sum += strength * mix(value(p, period), 0.5, smoothstep(0.2, 0.6, size));
+        p = 2.0 * p + 17.0;
+        period *= 2.0;
         size *= 2.0;
         strength *= 0.5;
     }
-    return clamp(0.5 + 1.35 * (sum - whole), 0.0, 1.0);
+    return mix(clamp(0.5 + 1.35 * (sum - whole), 0.0, 1.0), kept, drawn);
 }
 float outline(vec2 place, vec2 cell, float width, float pixel)
 {
@@ -69,6 +77,15 @@ vec2 pebbles(vec2 p, float size)
         }
     best.x = sqrt(best.x) * (1.0 - smoothstep(0.15, 0.45, size));
     return best;
+}
+// Noise of a wall, worked out only on the sides it is seen from
+float faces(vec2 along_x, vec2 along_z, float side, float size)
+{
+    if (side <= 0.0)
+        return layers(along_x, size);
+    if (side >= 1.0)
+        return layers(along_z, size);
+    return mix(layers(along_x, size), layers(along_z, size), side);
 }
 vec3 lit(vec3 color, vec3 n, float sun, float sky)
 {
@@ -125,7 +142,7 @@ vec4 thing(vec3 position, vec3 n, vec2 uv, float deep)
     }
     else if (matter > 2.5)      // cloth: soft folds, worn threads
     {
-        float fold = layers(st * vec2(3.0, 2.2) + shift, size * 3.0), thread = value(st * 90.0);
+        float fold = layers(st * vec2(3.0, 2.2) + shift, size * 3.0), thread = value(st * 90.0, 4096.0);
         color *= 0.80 + 0.36 * fold + 0.10 * (thread - 0.5) * (1.0 - smoothstep(0.002, 0.008, size));
         bump = min(0.030, 0.06 * pixel / size) * fold;      // in proportion to the piece
     }
@@ -183,7 +200,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     }
     if (kind > 0.3)
     {
-        float grain = value(position.xz * 4.0 + position.y * 3.0);
+        float grain = value(position.xz * 4.0 + position.y * 3.0, 4096.0);
         return hazy(screen(lit(mix(vec3(0.54, 0.51, 0.46), vec3(0.74, 0.71, 0.65), grain), n, param[3].x, 0.75 + 0.25 * n.y)), deep);
     }
 
@@ -202,16 +219,20 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float pixel = max(length(fwidth(position)), 1e-4);
     float fine = layers(place * 0.9, pixel * 0.9);
     float grit = layers(place * 5.0, pixel * 5.0);
-    vec2 stones = CLOSE && pixel < 0.14 ? pebbles(place * 3.2, pixel * 3.2) : vec2(0.0, 0.5);
-    // the walls are seen from two sides, blended where they turn
-    float side = smoothstep(0.35, 0.65, abs(n.x) / (abs(n.x) + abs(n.z) + 1e-4));
+    // the walls are seen from two sides, blended where they turn; the flat ground does without their noise
+    float side = smoothstep(0.35, 0.65, abs(n.x) / (abs(n.x) + abs(n.z) + 1e-4)), wall = 1.0 - smoothstep(0.94, 0.98, n.y);
     float rough = 0.5, clefts = 0.5;
-    if (n.y < 0.99)
+    if (wall > 0.0)
     {
-        rough = mix(layers(position.xy * vec2(0.55, 1.5), pixel * 1.5), layers(position.zy * vec2(0.55, 1.5) + 9.0, pixel * 1.5), side);
-        clefts = mix(layers(position.xy * vec2(1.5, 0.35) + 40.0, pixel * 1.5), layers(position.zy * vec2(1.5, 0.35) + 60.0, pixel * 1.5), side);
+        rough = mix(0.5, faces(position.xy * vec2(0.55, 1.5), position.zy * vec2(0.55, 1.5) + 9.0, side, pixel * 1.5), wall);
+        clefts = mix(0.5, faces(position.xy * vec2(1.5, 0.35) + 40.0, position.zy * vec2(1.5, 0.35) + 60.0, side, pixel * 1.5), wall);
     }
     float steep = 1.0 - smoothstep(0.66, 0.86, n.y + 0.30 * (fine - 0.5));
+    float top = 1.0 - smoothstep(0.25, 0.75, bare + 0.5 * (fine - 0.5));
+    // pebbles only where they can be told apart and are not covered
+    float strewn = CLOSE && pixel < 0.14 ? smoothstep(0.35, 0.60, fine) * (1.0 - 0.75 * top) * (1.0 - steep) : 0.0;
+    vec2 stones = strewn > 0.0 ? pebbles(place * 3.2, pixel * 3.2) : vec2(0.0, 0.5);
+    stones.x *= strewn;
 
     // limestone: uneven beds, broken joints, upright clefts, rusty runs
     float bed = position.y * 0.85 + 1.1 * broad + 0.8 * (rough - 0.5);
@@ -237,7 +258,6 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     grass = mix(grass, dust * 0.94, 0.75 * smoothstep(0.60, 0.72, mottled));
     dust *= mix(vec3(1.0), strata, 0.55);
     vec3 ground = mix(clay, dust, smoothstep(0.4, 3.2, position.y + 1.8 * (fine - 0.5)));
-    float top = 1.0 - smoothstep(0.25, 0.75, bare + 0.5 * (fine - 0.5));
     // woods on the hills around, only as a colour
     float beyond = length(max(max(-place, place - SIZE), 0.0));
     if (beyond > 30.0)
@@ -245,7 +265,6 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
         float woods = smoothstep(30.0, 260.0, beyond) * smoothstep(0.44, 0.58, layers(place * 0.006 + 2.0, pixel * 0.006) + 0.35 * (layers(place * 0.05, pixel * 0.05) - 0.5));
         grass = mix(grass, vec3(0.25, 0.31, 0.21) * (0.8 + 0.4 * fine), woods);
     }
-    stones.x *= smoothstep(0.35, 0.60, fine) * (1.0 - 0.75 * top) * (1.0 - steep);
     ground = mix(ground, grass, top);
     ground = mix(ground, mix(vec3(0.50, 0.47, 0.43), vec3(0.78, 0.76, 0.71), stones.y), smoothstep(0.0, 0.35, stones.x));
     vec3 color = mix(ground, rock, steep);
