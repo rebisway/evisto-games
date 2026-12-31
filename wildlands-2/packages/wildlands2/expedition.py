@@ -419,8 +419,8 @@ class Expedition:
         # The distant relief is hidden where the detailed chunks are ready.
         params = (*params[:3], params[3]+10*max(0, self.mesh.reach))
         self.mark(draws, params, eye, focus)
-        ui.scene3d(draws, eye=eye, target=focus, fov=fov, near=.1, far=VIEW, height=height,
-                   background=self.plot.background, shader=self.plot.shader)
+        self.controls.scene(ui, draws, self.scene is None and not self.overlook, eye=eye, target=focus, fov=fov, near=.1, far=VIEW, height=height,
+                            background=self.plot.background, shader=self.plot.shader)
 
     def mark(self, draws, params, eye, focus):
         """Give each draw what the shader needs to place it."""

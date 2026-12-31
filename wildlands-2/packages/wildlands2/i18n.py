@@ -64,6 +64,9 @@ class LocalizedUI:
     def text(self,text,*args,**kwargs):
         return self.raw.text(translate(text),*args,**kwargs)
 
+    def toast(self,text,*args,**kwargs):
+        return self.raw.toast(translate(text),*args,**kwargs)
+
     def button(self,text,*args,**kwargs):
         used = self.raw.button(translate(text),*args,**kwargs)
         self.pressed = self.pressed or bool(used)
@@ -79,6 +82,8 @@ class LocalizedUI:
     def scene3d(self,draws,**kwargs):
         draws = [self.facing(draw,kwargs["eye"]) if isinstance(draw,dict) and "glow" in draw else draw
                  for draw in draws]
+        if kwargs.get("hover"):                # only the click matters: nothing to look for under the pointer
+            draws = [{**(draw if isinstance(draw,dict) else {"mesh":draw}),"pick":False} for draw in draws]
         draws = glazing.layered(draws)
         sun = None
         if kwargs["shader"] in MOVES:

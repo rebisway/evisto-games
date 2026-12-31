@@ -26,7 +26,7 @@
       "y": 0,
       "width": 1600,
       "height": 900,
-      "notes": "Wildlands 2. Open the parchment with J after finding it. I opens the inventory, K opens the workshop. Move with WASD or ZQSD or the mouse wheel, look with the arrows or click the lower control strip to capture the mouse (Esc releases). Shift runs, Space jumps, B switches between first and third person. F, E, Y or left click interacts; G or right click places a torch.",
+      "notes": "Wildlands 2. Open the parchment with J after finding it. I opens the inventory, K opens the workshop. Move with WASD or ZQSD or the mouse wheel, look with the arrows, or click in the picture to look with the mouse (Esc releases it). Shift runs, Space jumps, B switches between first and third person. F, E, Y or left click interacts; G or right click places a torch.",
       "widgets": [
         {
           "type": "script",

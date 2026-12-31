@@ -851,7 +851,7 @@ def draw_localized(ui, session):
     if session.show_help:
         draw_help(ui,height*.00062)
     else:
-        ui.scene3d(draws,eye=eye,target=focus,fov=67,near=.1,far=115 if session.overlook else 65,height=height,
+        session.controls.scene(ui,draws,not session.overlook,eye=eye,target=focus,fov=67,near=.1,far=115 if session.overlook else 65,height=height,
                    background="#090f17" if underground else "#9ec8cf",shader=TOOL_SHADER)
     destination = world.data["destination"]
     if survival and world.step==0 and not world.parchment:

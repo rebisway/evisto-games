@@ -10,6 +10,7 @@ PITCH_LIMIT = 1.47
 MOUSE_SPEED = .0024
 WALK, RUN = 4.25, 6.
 GRAVITY, JUMP_SPEED = 19., 7.
+INVITED = 8.                 # seconds the player is told how to use the mouse, unless it is done before
 STICK = .3                   # the feet follow a floor which moves less than this in a frame
 
 
@@ -22,6 +23,8 @@ class Controls:
         self.floor = 0.          # height of what carries the player above the blocks, see footing.py
         self.stride = self.activity = 0.
         self.captured = False
+        self.free = None         # time when the player was first told
+        self.used = False        # it has turned the view once
         self.buttons = [False, False]
         self.pads = set()
 
@@ -91,10 +94,26 @@ class Controls:
         self.stride = (self.stride+distance*5.2) % math.tau
         self.activity += (min(1., distance/max(dt, .001)/3.2)-self.activity)*min(1., 12*dt)
 
+    def scene(self, ui, draws, allowed, patient=False, **kwargs):
+        """The 3D view, where a click has the mouse turn the view. `patient`: the message stays until this is done once."""
+        free = bool(allowed and ui.active() and not self.captured)
+        ui.scene3d(draws, hover=free, **kwargs)
+        if not free:
+            return
+        ui.capture_mouse(True)          # goes on in capture(), under the view
+        if self.free is None:
+            self.free = ui.time()
+        if not self.used and (patient or ui.time()-self.free < INVITED):
+            ui.toast("Click in the picture to look around with the mouse", .4)
+
     def capture(self, ui, session, enabled):
         """Call inside a canvas opened with mouse=True. Return (left, right) new clicks."""
         state = ui.capture_mouse(enabled)
         had, self.captured = self.captured, state is not None
+        if self.captured and not had:
+            if not self.used:
+                ui.toast("The mouse turns the view. Esc sets it free.", 4)
+            self.used = True
         if state is None:
             self.buttons = [False, False]
             return False, False

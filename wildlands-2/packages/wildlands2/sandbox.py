@@ -2,6 +2,7 @@
 
 import math
 
+from . import lesson
 from .campaign import AWAKENING, GROUND, HEIGHT, SIZE, Campaign
 from .controls import EYE, GRAVITY, JUMP_SPEED, Controls
 from .finale import FinaleMeshes
@@ -22,13 +23,17 @@ PALETTE = ((GRASS, "Grass", "#66823a"), (STONE, "Stone", "#7d8784"), (PLANK, "Wo
            (LEAVES, "Leaves", "#47702c"), (MASONRY, "Masonry", "#8d8268"),
            (COPPER, "Copper", "#4f9a72"), (LIT, "Light", "#f2c14e"))
 FREE_COMMANDS = (
-    ("WASD / ZQSD / Wheel", "Move"), ("Arrows / Mouse", "Look"), ("Shift", "Run"), ("Space", "Jump"),
+    ("WASD / ZQSD / Wheel", "Move"), ("Arrows / Mouse", "Look"),
+    ("Click in the picture", "Look with the mouse"), ("Esc", "Release the mouse"),
+    ("Shift", "Run"), ("Space", "Jump"),
     ("T", "Fly / land"), ("Space / C", "Up / down in flight"), ("B", "First / third person"),
     ("F / Left click", "Remove a block"), ("G / Right click", "Place a block"), ("1-7", "Material"),
     ("V", "Save"), ("U", "Music on / off"), ("M", "Menu"),
 )
 TUTORIAL_COMMANDS = (
-    ("WASD / ZQSD / Wheel", "Move"), ("Arrows / Mouse", "Look"), ("Shift", "Run"), ("Space", "Jump"),
+    ("WASD / ZQSD / Wheel", "Move"), ("Arrows / Mouse", "Look"),
+    ("Click in the picture", "Look with the mouse"), ("Esc", "Release the mouse"),
+    ("Shift", "Run"), ("Space", "Jump"),
     ("B", "First / third person"), ("F / E / Left click", "Interact"),
     ("G / Right click", "Place a torch"), ("U", "Music on / off"), ("M", "Menu"),
 )
@@ -320,7 +325,7 @@ class Sandbox:
                     if click:
                         self.slot = index
         else:
-            title, status = "Tutorial", STEPS[self.step]
+            title, status = "Tutorial", ""       # told in the band above, see lesson.py
             hint = "H Commands  |  M Menu"
         box(ui, 1560, self.show_help)
         draw_button(ui, "help", 1560)
@@ -329,8 +334,7 @@ class Sandbox:
         ui.label(title, (14,44), "#f3d9a1", .95, "right")
         ui.label(status, (220,44), "#d0e7ca", .95, "right")
         ui.label(message(ui) or hint, (14,17), "#f3d9a1", .85, "right")
-        if not self.controls.captured:
-            ui.label("Click here to capture the mouse", (640,17), "#9bbab6", .75, "right")
+        ui.label("Esc: free the mouse" if self.controls.captured else "Mouse: click in the picture", (640,17), "#f3d9a1", .85, "right")
         over = pointer is not None and pointer[0] > (1025 if self.mode == FREE else 1525)
         left, right = self.controls.capture(ui, self, active and not self.show_help
                                             and (self.controls.captured or not over))
@@ -383,7 +387,9 @@ class Sandbox:
         if self.show_help:
             draw_help(ui, .502, FREE_COMMANDS if self.mode == FREE else TUTORIAL_COMMANDS)
         else:
-            ui.scene3d(draws, eye=eye, target=focus, fov=67, near=.1, far=65, height=810,
-                       background="#9ec8cf", shader=TOOL_SHADER)
+            if self.mode == TUTORIAL:
+                lesson.draw(ui, self.step, STEPS[self.step], len(STEPS)-1)
+            self.controls.scene(ui, draws, True, self.mode == TUTORIAL, eye=eye, target=focus, fov=67, near=.1, far=65,
+                                height=690 if self.mode == TUTORIAL else 810, background="#9ec8cf", shader=TOOL_SHADER)
         self.strip(ui, active)
         return self

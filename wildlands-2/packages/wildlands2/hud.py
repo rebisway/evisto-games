@@ -11,7 +11,7 @@ BUTTONS = (("inventory", 1318, "Inventory  |  I"), ("recipes", 1380, "Workshop  
 ICONS_LEFT = 1088            # clicks right of this never capture the mouse
 COMMANDS = (
     ("WASD / ZQSD / Wheel", "Move"), ("Arrows / Mouse", "Look"),
-    ("Click the bottom line", "Capture the mouse"), ("Esc", "Release the mouse"),
+    ("Click in the picture", "Look with the mouse"), ("Esc", "Release the mouse"),
     ("Shift", "Run"), ("Space", "Jump"), ("C", "Descend in flight"), ("B", "First / third person"),
     ("F / E / Left click", "Interact"), ("G / Right click", "Place a torch"),
     ("7 8 9", "Quick slots"), ("0", "Stow"), ("I", "Inventory"), ("K", "Workshop"), ("O", "Map"),
@@ -102,8 +102,7 @@ def draw_strip(ui,session,title,status,hint,active):
                     session.workshop.toggle(name,session)
     ui.label(tr('{0}  —  {1}',title,status) if status else title,(14,44),"#d0e7ca",.95,"right")
     ui.label(message(ui) or hover or hotbar.notice or hint,(14,17),"#f3d9a1",.85,"right")
-    if not controls.captured:
-        ui.label("Click here to capture the mouse",(830,17),"#9bbab6",.75,"right")
+    ui.label("Esc: free the mouse" if controls.captured else "Mouse: click in the picture", (830,17), "#f3d9a1", .85, "right")
     over_icons = pointer is not None and pointer[0]>ICONS_LEFT
     left,right = controls.capture(ui,session,active and not session.show_help
                                   and (controls.captured or not over_icons))
