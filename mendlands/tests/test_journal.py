@@ -6,17 +6,19 @@ import math
 import sys
 import unittest
 import wave
+from unittest.mock import patch
 
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "packages"))
 
+from mendlands.camp import FIRE
 from mendlands.game import Game
 from mendlands.journal import MOMENTS
 from mendlands.nature import flourish
 from mendlands.photos import COLORS, HIGH, WIDE, PhotoCamera, Photos, opened, quantized
 from mendlands.record import pack, unpack
 from mendlands.sky import LEAN, NOON, light, night
-from mendlands.sounds import CHOICES, LOOPS, MUSIC, Sounds
+from mendlands.sounds import CHOICES, LOOPS, MUSIC, SIDE, Sounds, heard_from
 from mendlands.terrain import SUN
 from mendlands.texts import TEXTS, translator
 from test_windows import Pointer
@@ -26,7 +28,7 @@ class Saves:
     """Stands for the ui: its saves and its sounds."""
 
     def __init__(self):
-        self.kept, self.heard = {}, []
+        self.kept, self.heard, self.sides = {}, [], []
 
     def saves(self, name):
         return [{"version": n} for n in sorted(self.kept.get(name, {}))]
@@ -40,10 +42,11 @@ class Saves:
         kept[version] = json.dumps(value)
         return version
 
-    def sound(self, file, volume=1., loop=False):
+    def sound(self, file, volume=1., loop=False, pan=0., pitch=1.):
+        self.sides.append((Path(file).stem, pan, pitch))
         self.heard.append((Path(file).stem, volume, loop))
 
-    def stop_sound(self):
+    def stop_sound(self, file=None):
         self.heard.append(("stop", 0, False))
 
 
@@ -179,6 +182,43 @@ class JournalTest(unittest.TestCase):
         for _ in range(60):
             sounds.frame(ui, self.town, self.camera, 12, 1 / 30, False)
         self.assertEqual([("stop", 0, False)], ui.heard)
+
+    def test_sides(self):
+        """A sound is on the side of the picture where it is made, and weaker behind the eye."""
+        camera, (x, y, z) = self.camera, self.camera.eye
+        camera.yaw = 0.
+        x, y, z = camera.eye
+        right, left, ahead, behind = (heard_from(camera, (x + a, y, z + b)) for a, b in ((20, 0), (-20, 0), (0, 20), (0, -20)))
+        self.assertAlmostEqual(SIDE, right[0], 2)
+        self.assertAlmostEqual(-SIDE, left[0], 2)
+        self.assertAlmostEqual(0, ahead[0])
+        self.assertEqual(1, ahead[1])
+        self.assertLess(behind[1], .7)
+        self.assertLess(abs(heard_from(camera, (x + .2, y, z))[0]), .2)
+        # what is on the right of the picture is on the right of the ear, whatever the direction
+        for yaw in (.7, 2.5, 4.):
+            camera.yaw = yaw
+            x, y, z = camera.eye
+            self.assertGreater(heard_from(camera, (x + 9 * math.cos(yaw), y, z - 9 * math.sin(yaw)))[0], .7)
+
+    def test_places(self):
+        """The fire turns around the ear with the view; the birds are heard from where they are; the wind is everywhere."""
+        sounds, ui = Sounds(True), Saves()
+        self.camera.x, self.camera.z = FIRE[0] - 6, FIRE[1]
+        self.camera.distance, self.camera.pitch, self.camera.yaw = 6., .2, 0.
+        self.town.animals.count.update(birds=20)
+        at = self.camera.eye[0] - 30, self.camera.eye[1], self.camera.eye[2]
+        sounds.whereabouts = lambda name, n: at
+        with patch.object(type(self.town), "fire", 1.):
+            for _ in range(900):
+                sounds.frame(ui, self.town, self.camera, 12, 1 / 30, False)
+        found = {}
+        for name, pan, pitch in ui.sides:
+            found.setdefault(name.split("_")[0], []).append((pan, pitch))
+        self.assertGreater(found["fire"][-1][0], .3)
+        self.assertTrue(all(pan < -.7 for pan, _ in found["bird"]))
+        self.assertGreater(len({pitch for _, pitch in found["bird"]}), 1)
+        self.assertEqual({(0., 1.)}, set(found["wind"]))
 
     def test_silent_probes(self):
         sounds, ui = self.game.sounds, Saves()

@@ -10,6 +10,7 @@ from .clock import DAY_LENGTHS, DEFAULT_DAY, MINUTES_PER_TICK, SPEEDS
 from .commands_window import Commands, CommandsWindow
 from .film import Film, arrival, finale, mission
 from .flight import DoubleClick
+from .hoist import GANTRY, HIGH as BEAM, TIP
 from .hoist_window import HoistWindow
 from .journal_window import JournalWindow
 from .knowledge_window import KnowledgeWindow
@@ -100,6 +101,7 @@ class Game:
         self.film = None            # the scene which is shown instead of the game
         self.due = None             # name of the mission whose scene waits for the player to be free
         self.things = Things()
+        self.sounds.whereabouts = self.things.animals.whereabouts
         self.nature = NatureView()
         self.saving = Saving()
         self.bar, store = Toolbar(), StoreWindow()
@@ -319,12 +321,12 @@ class Game:
         ui.end_canvas()
 
     def near_engine(self):
-        """How loud the loader is from the eye."""
+        """How loud the loader is from the eye, and where it is."""
         machines = self.world.settlement.machines
         if not machines.running or self.world.clock.paused:
-            return 0.
-        away = math.dist(self.seen_by.eye, (machines.x, self.world.terrain.height(machines.x, machines.z), machines.z))
-        return .6 * max(0., 1 - away / 110) ** 2
+            return 0., self.sounds.engine[1]
+        at = machines.x, self.world.terrain.height(machines.x, machines.z), machines.z
+        return .6 * max(0., 1 - math.dist(self.seen_by.eye, at) / 110) ** 2, at
 
     def hoist(self, ui, dt):
         """Go on with the old tank on its cable, as long as its window is open."""
@@ -337,11 +339,12 @@ class Game:
         if not view.busy:
             return
         done = view.advance(ui, hoist, dt, window.pull, window.brake)
+        above = TIP[0], self.world.terrain.height(*GANTRY[:2]) + BEAM, TIP[1]
         if window.pull and view.due_creak():
-            self.sounds.play(ui, "rope", .35)
+            self.sounds.play_at(ui, "rope", .35, self.seen_by, above)
         if done:
             view.stop(ui)
-            self.sounds.play(ui, "hammer_1", .8)
+            self.sounds.play_at(ui, "hammer_1", .8, self.seen_by, above)
             hoist.succeed() if done == "up" else hoist.fail()
 
     def stand(self, x, z, away, yaw, pitch):

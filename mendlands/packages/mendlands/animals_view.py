@@ -76,6 +76,12 @@ class AnimalsView:
             at = at[0] + scale * ax, at[1] + scale * ay, at[2] + scale * az
         self.groups.setdefault((make, self.what), array("f")).extend((*at, scale, *(product(turn, more) if more else turn)))
 
+    def whereabouts(self, name, n):
+        """(x, y, z) of an animal, in the picture or not, or None."""
+        if self.version is None or not (self.living or name == "fish"):
+            return None
+        return getattr(self, name)(n)
+
     # --- where they live
 
     def corners(self, least, most):
