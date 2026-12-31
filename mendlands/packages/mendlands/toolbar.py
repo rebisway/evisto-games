@@ -11,7 +11,7 @@ ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", 
          "person1", "person2", "scrap_wood", "scrap_metal", "scrap_rubber", "gravel", "mixed_waste", "organic_waste", "scrap_glass", "scrap_plastic",
          "inert_residue", "tongs", "rake", "hammer", "saw", "spade", "store", "pipe", "pump", "sand",
          "charcoal", "filter", "rain_sheet", "water_tower", "missions", "shelter", *(f"person{n}" for n in range(3, 9)), "knowledge", "improve", "garden", "vegetables",
-         "market", "road", "soil", "soiled_earth", "meals", "animals", "priorities", "up", "down", "journal", "lake", "filter_bed", "fish", "sound", "sound_off", "kit", "search", "papers", "mound", "garage", "loader", "tank", "commands", "pen", "rabbits", "birds", "deer")
+         "market", "road", "soil", "soiled_earth", "meals", "animals", "priorities", "up", "down", "journal", "lake", "filter_bed", "fish", "sound", "sound_off", "kit", "search", "papers", "mound", "garage", "loader", "tank", "commands", "pen", "rabbits", "birds", "deer", "energy", "solar")
 PLATE, OVER, CHOSEN, EDGE = "#2C363C", "#3D4B53", "#5E4A26", "#FFC84A"
 TEXT, PALE, GOOD, SHORT = "#F0F0EC", "#9BB0B4", "#9BC48A", "#E8A33D"
 FREE = 1400.                # units of the bar before its figures
@@ -95,11 +95,11 @@ class Toolbar(Panel):
 
     def begin(self, ui):
         super().begin(ui, WIDE, HIGH)
-        self.x, self.apart, self.step = 0., STEP, STEP
+        self.x, self.apart, self.step, self.side = 0., STEP, STEP, SIDE
 
     def add(self, name, label, key=None, **look):
         """The next button. True when it is clicked, or when its key is pressed."""
-        clicked = self.button(name, f"{label} ({key})" if key else label, self.x, 1, SIDE, **look)
+        clicked = self.button(name, f"{label} ({key})" if key else label, self.x, 1, self.side, **look)
         self.x += self.step
         return bool(clicked or key and len(key) == 1 and self.ui.key(key.lower()))
 

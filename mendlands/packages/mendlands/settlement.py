@@ -15,6 +15,7 @@ from .clock import MINUTES_PER_TICK
 from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
 from .improvements import IMPROVEMENTS, Works, ease
+from .energy import Energy
 from .garden import YIELD
 from .herds import Herds
 from .hoist import Hoist
@@ -61,10 +62,11 @@ class Settlement:
         self.holding = [0] * len(RUINS)         # kg which still hold to each ruin
         self.count_ruins()
         self.whole = tuple(self.holding)        # the same when nothing is taken apart
+        self.energy = Energy(self)
         self.papers, self.machines, self.hoist = Papers(), Machines(self), Hoist(self)
         self.yard = Yard(terrain, self.paths, START_STOCK)
         self.watering = Watering(terrain, self.paths, self.nature, self.yard)
-        self.pipes = Pipes(terrain, self.paths, self.watering, self.yard, lambda: self.machines.pump.works)
+        self.pipes = Pipes(terrain, self.paths, self.watering, self.yard, lambda: self.machines.pump.works, lambda: self.machines.pump.powered)
         self.drinking = Drinking(self.watering, self.yard, self.pipes.beside)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES[:len(BEDS)])]
@@ -436,6 +438,7 @@ class Settlement:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
         self.machines.step()
+        self.energy.step()
         self.arrivals.step(minutes)
         self.learned.step()
         self.reason = self.why()

@@ -1,7 +1,7 @@
 """Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
 import math
 
-from mendlands import models_animals, models_lake, models_machine_yard as yard, models_market, models_camp, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard
+from mendlands import models_animals, models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard
 from mendlands.agents import MOST
 from mendlands.game import Game, register
 from mendlands.nature_view import PLANT
@@ -419,6 +419,16 @@ def roe():
     return join((models_animals.deer_head(), (0, 0, 0), 1, straight))
 
 
+def battery():
+    """A battery with its two poles and a flash."""
+    shape = Shape().box((0, 0, 0), (1.2, .86, .52), "green_paint", tone=1.2)
+    shape.box((0, .45, 0), (1.26, .08, .58), "soot", tone=1.3)
+    for x, paint in ((-.36, "can"), (.36, "tin")):
+        shape.turned((x, .48, 0), ((.11, 0), (.11, .13), (.07, .16)), paint, sides=16, tone=1.2)
+    flash = slab(((.10, .36), (-.24, -.06), (-.02, -.06), (-.12, -.38), (.24, .08), (.02, .08)), .06, "yellow", 1.4)
+    return join((shape, (0, 0, 0), 1, straight), (flash, (0, -.02, .29), 1, straight))
+
+
 def hurdle():
     """A piece of fence with a bundle of hay."""
     shape = Shape()
@@ -429,7 +439,7 @@ def hurdle():
     return join((shape, (0, 0, 0), 1, straight), (models_pen.hay(), (.30, -.55, .45), 1.1, straight))
 
 
-PAINT = {"pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+PAINT = {"energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "menu": planks, "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,

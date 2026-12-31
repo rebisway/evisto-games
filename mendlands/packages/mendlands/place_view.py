@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_garden, models_lake, models_machine_yard, models_market, models_pen, models_waste, models_water, models_yard
+from . import models_energy, models_garden, models_lake, models_machine_yard, models_market, models_pen, models_waste, models_water, models_yard
 from .garden import STAGES as GROWN, Garden
 from .herds import BUNDLE, Pen
 from .places import PLANS, SORTED
@@ -22,7 +22,7 @@ PILES = {"mixed_waste": (models_waste.sack, .34, .5), "scrap_wood": (models_wast
          "soiled_earth": (models_market.soiled_earth, .45, .55)}
 LONG = "scrap_wood", "scrap_metal", "board"     # laid side by side, by two
 BAY = 12                # pieces of one kind in a bay of a storage area
-MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market, models_lake, models_machine_yard, models_pen) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
+MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market, models_lake, models_machine_yard, models_pen, models_energy) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
 BETTER = {kind: getattr(models, "better_" + kind) for models in (models_yard, models_water) for kind in IMPROVEMENTS if hasattr(models, "better_" + kind)}
 
 

@@ -13,6 +13,7 @@ town, clock = game.world.settlement, game.world.clock
 machines = town.machines
 town.meals.portions = 900.
 machines.done = REPAIR
+town.energy.stock = 900.
 town.records["machines"] = 1
 print(town.build("garage", 90., 80., math.pi))
 town.yard.places[-1].done = 999

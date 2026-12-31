@@ -26,8 +26,8 @@ class Good:
 
 GOODS = {"board": Good(10, 5, 2), "scrap_wood": Good(10, 3, 1), "scrap_metal": Good(10, 6, 3), "gravel": Good(20, 2, 0), "charcoal": Good(10, 8, 3),
          "vegetables": Good(10, 6, 3), "scrap_glass": Good(10, 0, 2), "scrap_plastic": Good(10, 0, 2), "scrap_rubber": Good(10, 4, 2),
-         "meals": Good(10, 30, 0), "seeds": Good(5, 10, 0), "kit": Good(1, 20, 0)}
-AWAY = "meals", "seeds", "kit"         # which are not kept in the market
+         "meals": Good(10, 30, 0), "seeds": Good(5, 10, 0), "kit": Good(1, 20, 0), "energy": Good(20, 8, 0)}
+AWAY = "meals", "seeds", "kit", "energy"         # which are not kept in the market
 
 
 class Market(Place):
@@ -166,6 +166,8 @@ class Trade:
                     town.meals.bring(GOODS[kind].lot)
                 elif kind == "kit":
                     town.machines.kits += GOODS[kind].lot
+                elif kind == "energy":
+                    town.energy.stock += GOODS[kind].lot
                 elif kind == "seeds":
                     for seed in town.nature.seeds:
                         town.nature.seeds[seed] += 1

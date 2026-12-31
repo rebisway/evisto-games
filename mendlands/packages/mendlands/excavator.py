@@ -14,6 +14,7 @@ class Excavator(Engine):
     name = "excavator"
     needs = 5
     fast = 2
+    moves, digs = 4., 10.
 
     def __init__(self, town):
         super().__init__(town)
@@ -43,12 +44,12 @@ class Excavator(Engine):
     @property
     def wanted(self):
         """Whether somebody should drive it now."""
-        return self.works and self.digging and not self.driver and self.next_basin() is not None
+        return self.works and self.able and self.digging and not self.driver and not self.cared and self.next_basin() is not None
 
     # --- a day of work
 
     def leave(self):
-        basin = self.next_basin() if self.digging and self.town.hour < EVENING else None
+        basin = self.next_basin() if self.digging and self.able and self.town.hour < EVENING else None
         if basin is None:
             self.park()
             return

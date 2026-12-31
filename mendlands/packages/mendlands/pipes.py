@@ -60,8 +60,8 @@ class Line:
 
 
 class Pipes:
-    def __init__(self, terrain, paths, watering, yard, motor=lambda: False):
-        self.motor = motor          # tells whether the old motor pump runs again
+    def __init__(self, terrain, paths, watering, yard, motor=lambda: False, powered=lambda: True):
+        self.motor, self.powered = motor, powered       # tell whether the old motor pump is repaired, and whether it can run
         self.terrain, self.paths, self.watering, self.yard = terrain, paths, watering, yard
         self.lines = []
         self.changes = 0            # grows when what is drawn changes
@@ -234,7 +234,7 @@ class Pipes:
 
     def runs(self, line):
         """Whether the water can go through by itself."""
-        return line.laid and (line is self.motored or not line.pumped and self.surface(line.source) > self.mouth(line))
+        return line.laid and (self.powered() if line is self.motored else not line.pumped and self.surface(line.source) > self.mouth(line))
 
     def move(self, line, volume):
         """Bring at most this volume. True when the level of a basin has changed enough to be seen."""
@@ -271,6 +271,8 @@ class Pipes:
         least = PUMPED if line.pumped and line.end and not motored else .01
         if line.end and line.end.room <= least and not line.busy:
             return "pipe_full"
+        if motored and not self.powered():
+            return "pipe_no_power"
         if line.source.volume <= least and not line.busy or not line.pumped and not self.runs(line):
             return "pipe_dry"
         if line.end is None and not self.thirsty(line):

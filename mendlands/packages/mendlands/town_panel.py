@@ -6,6 +6,8 @@ from .agents import TOOLS
 from .basins import RADIUS
 from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pump, Refill, Sort, Sow, Till, Water
 from .drinking import PARCHED
+from .energy import Supply
+from .engines import Care, TIRED
 from .garden import DAYS, Garden
 from .herds import KINDS as RAISED, RACK, TRUST, TROUGH, Collect, Fill, Mow, Pen
 from .groundwork import Spread, Work
@@ -62,6 +64,10 @@ def doing(tr, town, agent):
         return tr("charring" if agent.item.by_fire else "crafting")
     if isinstance(agent.item, (Lay, Pump)):
         return tr("laying" if isinstance(agent.item, Lay) else "pumping" if agent.state == "work" else "to_pump")
+    if isinstance(agent.item, Supply):
+        return tr("supplying")
+    if agent.state == "work" and isinstance(agent.item, Care):
+        return tr("caring")
     if isinstance(agent.item, Mow):
         return tr("bringing_hay" if agent.item.full else "to_mow")
     if isinstance(agent.item, Fill):
@@ -103,7 +109,9 @@ def draw_town(game, bar, tr):
         draw_order(bar, tr, town, game.chosen[1])
         draw_machine_orders(bar, tr, town, game.chosen[1])
     if game.chosen and game.chosen[0] == "machine":
-        (draw_excavator if game.chosen[1] else draw_loader)(game, bar, tr, town.machines)
+        if game.chosen[1] < 2:
+            (draw_excavator if game.chosen[1] else draw_loader)(game, bar, tr, town.machines)
+        draw_care(bar, tr, town.machines, town.machines.engines[game.chosen[1]])
     if game.chosen and game.chosen[0] == "place" and not town.yard.places[game.chosen[1]].built:
         if bar.add("give_up", tr("give_up"), "X"):
             town.give_up(town.yard.places[game.chosen[1]])
@@ -162,7 +170,7 @@ def draw_build(game, bar, tr):
         game.placing = kind
     if game.placing:
         bar.gap()
-        bar.step = 54.
+        bar.step, bar.side = 51., 49.       # smaller, for all of them to stay before the figures
         for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS, *GROUNDS):
             cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
             if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
@@ -224,6 +232,13 @@ def draw_machine_orders(bar, tr, town, ruin):
             engine.order(not engine.ordered)
 
 
+def draw_care(bar, tr, machines, engine):
+    """The maintenance of an engine, once it is of use."""
+    if engine.cared or engine.state < TIRED:
+        if bar.add("kit", tr("no_care" if engine.cared else "care", machines.kits), on=engine.cared, dim=not engine.cared and not machines.kits):
+            engine.care(not engine.cared)
+
+
 def draw_loader(game, bar, tr, machines):
     """What the loader is asked for."""
     if bar.add("mound", tr("to_mound"), "U", on=machines.digging and machines.target is not None):
@@ -273,6 +288,17 @@ def growing(tr, town, x, z):
     return tr("growing", tr(near.kind), tr(stage), 100 * near.grown) + water
 
 
+def describe_engine(tr, town, machines, digger, number):
+    """What an engine does."""
+    if number == 2:
+        line = town.pipes.motored
+        return tr("motor_state", tr(town.pipes.state(line), 100 * line.done / line.pieces) if line else tr("motor_free"))
+    if number:
+        left = sum(not basin.dug for basin in town.terrain.basins)
+        return tr("excavator_state", tr("excavator_" + digger.phase), digger.moved, left) if left or digger.running else tr("excavator_idle", digger.moved)
+    return tr("loader_state", tr("loader_" + machines.phase), machines.moved, sum(machines.heaps.values()))
+
+
 def describe(tr, town, chosen):
     """What is chosen, in a line."""
     kind, number = chosen
@@ -284,10 +310,8 @@ def describe(tr, town, chosen):
         return tr(kind + "_help")
     if kind == "machine":
         machines, digger = town.machines, town.machines.excavator
-        if number:
-            left = sum(not basin.dug for basin in town.terrain.basins)
-            return tr("excavator_state", tr("excavator_" + digger.phase), digger.moved, left) if left or digger.running else tr("excavator_idle", digger.moved)
-        return tr("loader_state", tr("loader_" + machines.phase), machines.moved, sum(machines.heaps.values()))
+        engine = machines.engines[number]
+        return describe_engine(tr, town, machines, digger, number) + tr("engine_state", engine.energy, engine.tank, engine.state) + (tr("engine_low") if not engine.able else tr("engine_slow") if engine.pace < 1 else "")
     if kind == "tank":
         return tr("tank_help")
     if kind == "agent":
@@ -381,6 +405,9 @@ def describe_pen(tr, town, pen):
 def describe_place(tr, town, place):
     if place.built and isinstance(place, Garden):
         return describe_garden(tr, town, place)
+    if place.built and place.kind in ("solar", "garage"):
+        energy = town.energy
+        return tr(place.kind + "_holds", energy.power, energy.stock, energy.capacity)
     if place.built and isinstance(place, Pen):
         return describe_pen(tr, town, place)
     if place.built and isinstance(place, Market):

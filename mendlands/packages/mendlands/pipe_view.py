@@ -76,7 +76,8 @@ class PipeView:
                 at = x, terrain.height(x, z), z
                 if line is pipes.motored:
                     shake = .008 * math.sin(38. * things.time) if pipes.state(line) == "pipe_motor" else 0.
-                    found += (things.shadow(ui, terrain, at, "motor_pump"), None), element(models_excavator.motor_pump, (at[0], at[1] + shake, at[2], 1., *yaw(turn)))
+                    pump, _ = element(models_excavator.motor_pump, (at[0], at[1] + shake, at[2], 1., *yaw(turn)))
+                    found += (things.shadow(ui, terrain, at, "motor_pump"), None), ({**pump, "pick": True}, ("machine", [2]))
                     continue
                 found.append((things.shadow(ui, terrain, at, "pump"), None))
                 found.append(element(models_yard.pump, (*at, 1., *yaw(turn))))

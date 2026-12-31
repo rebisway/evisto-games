@@ -3,7 +3,7 @@ from .market import GOODS, MOST, SOILED
 from .toolbar import EDGE, GOOD, PALE, PLATE, SHORT, TEXT
 from .window import MARGIN, WIDE, Window
 
-ROW, PICTURE = 47., 42.
+ROW, PICTURE = 43., 38.
 SELL, BUY = 268., 440.      # x of the columns
 SMALL = 30.
 
@@ -35,6 +35,10 @@ class MarketWindow(Window):
             held = tr("of_lot", int(town.meals.portions), good.lot)
         elif kind == "seeds":
             held = tr("of_lot", sum(town.nature.seeds.values()), good.lot)
+        elif kind == "energy":
+            held = tr("energy_held", town.energy.stock, town.energy.capacity, good.lot)
+        elif kind == "kit":
+            held = tr("of_lot", town.machines.kits, good.lot)
         else:
             held = tr("of_lot_kg", sum(place.held.get(kind, 0) for place in town.yard.places), good.lot)
         self.text(held, MARGIN + 48, y + 32, PALE, .72)

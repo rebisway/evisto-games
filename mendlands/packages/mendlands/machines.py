@@ -2,7 +2,8 @@
 import math
 
 from .chores import Chore
-from .engines import EVENING, Drive, Engine, OldPump, Repair, number_of
+from .energy import Supply
+from .engines import EVENING, Care, Drive, Engine, OldPump, Repair, number_of
 from .excavator import Excavator
 from .road import near
 from .ruins import RUINS
@@ -113,9 +114,11 @@ class Machines(Engine):
             if self.in_reach(agent, stand := self.beside(ruin.x, ruin.z, 5.)):
                 return Search(self, number, *stand)
         for engine in self.engines:
-            if repair := engine.to_repair(agent, tools):
+            if repair := engine.to_repair(agent, tools) or engine.to_care(agent, tools):
                 return repair
-        if self.digging and not self.driver and self.heap is not None and self.in_reach(agent, self.beside(self.x, self.z, 2.4)):
+        if supply := self.town.energy.to_supply(agent):
+            return supply
+        if self.digging and self.able and not self.driver and not self.cared and self.heap is not None and self.in_reach(agent, self.beside(self.x, self.z, 2.4)):
             return Drive(self)
         digger = self.excavator
         if digger.wanted and self.in_reach(agent, self.beside(digger.x, digger.z, 2.4)):
@@ -157,6 +160,7 @@ class Machines(Engine):
         """One tick of all those who drive."""
         self.work()
         self.excavator.work()
+        self.pump.step()
 
     def leave(self):
         self.leave_for("heap")
@@ -164,7 +168,7 @@ class Machines(Engine):
     def leave_for(self, phase):
         """Drive to the next place of the round. Without a way there, the loader stops where it is."""
         heap = self.heap
-        if phase == "heap" and (heap is None or not self.digging or self.town.hour >= EVENING):
+        if phase == "heap" and (heap is None or not self.digging or not self.able or self.town.hour >= EVENING):
             phase = "home"
         if phase == "home" and not self.garage:
             self.park()
@@ -271,5 +275,8 @@ def unpack(saved, town):
     named = {engine.name: engine for engine in machines.engines}
     if name == "drive":
         return Drive(named[values[0] if values else "loader"])      # there was only the loader at first
+    if name in ("care", "supply"):
+        engine = named[values[0]]
+        return Care(engine, *values[1:]) if name == "care" else Supply(town.energy, engine, *values[1:])
     x, z, kg, *engine = values
     return Repair(named[engine[0] if engine else "loader"], x, z, kg)

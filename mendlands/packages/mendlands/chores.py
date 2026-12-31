@@ -325,7 +325,7 @@ def unpack(saved, town):
         return next(ground for ground in town.grounds if ground.name == values[0]).unpack(town, name, *values[1:])
     if name in ("mow", "fill", "collect_food"):
         return town.herds.unpack(name, *values)
-    if name in ("search", "repair", "drive"):
+    if name in ("search", "repair", "drive", "care", "supply"):
         from .machines import unpack as restored
         return restored(saved, town)
     if name == "cook":

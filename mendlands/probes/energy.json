@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "energy",
+  "title": "Energy of the camp",
+  "presentation": "..",
+  "probe": "energy.py",
+  "script": "energy.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "solar.png",
+    "back.png",
+    "garage.png",
+    "market.png",
+    "build.png"
+  ],
+  "visual_review": true
+}
