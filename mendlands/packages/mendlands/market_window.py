@@ -25,6 +25,8 @@ class MarketWindow(Window):
         self.picture(SOILED, MARGIN, y, PICTURE)
         self.text(tr("region_takes"), MARGIN + 52, y + 13, TEXT, .82)
         self.text(tr("region_taken", market.held.get(SOILED, 0), town.records["treated"]), MARGIN + 52, y + 33, PALE, .78)
+        if self.words(tr("to_contracts", len(town.contracts.signed)), MARGIN + 52, y + 46):
+            game.open_page("contracts")
 
     def good(self, tr, town, trade, market, kind, good, y):
         """A line: the picture, what the camp has, then the lots to sell and to buy with their price."""

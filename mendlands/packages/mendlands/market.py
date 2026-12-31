@@ -36,11 +36,12 @@ class Market(Place):
     def __init__(self, kind, x, z, turn=0., held=(), done=0, sales=()):
         super().__init__(kind, x, z, turn, held, done)
         self.sales = Counter(dict(sales))       # kg to be sold
+        self.pledged = Counter()               # kg which a contract still asks for, see contracts.py
 
     def lacking(self, kind):
         if kind == SOILED:
             return self.room
-        return self.sales[kind] - self.held.get(kind, 0) - self.awaited.get(kind, 0)
+        return self.sales[kind] + self.pledged[kind] - self.held.get(kind, 0) - self.awaited.get(kind, 0)
 
     def room_for(self, kind):
         return max(0, min(self.room, self.lacking(kind))) if self.built else super().room_for(kind)
@@ -50,11 +51,11 @@ class Market(Place):
         self.awaited[kind] = self.awaited.get(kind, 0) + kg
 
     def available(self, kind):
-        return max(0, self.free(kind) - self.sales[kind]) if self.built and kind != SOILED else 0
+        return max(0, self.free(kind) - self.sales[kind] - self.pledged[kind]) if self.built and kind != SOILED else 0
 
     @property
     def wanted(self):
-        return [kind for kind in (SOILED, *self.sales) if self.room_for(kind) > 0]
+        return [kind for kind in dict.fromkeys((SOILED, *self.pledged, *self.sales)) if self.room_for(kind) > 0]
 
 
 class Trade:
@@ -145,7 +146,7 @@ class Trade:
     def exchange(self):
         """Whole lots leave and are paid, what was bought is unloaded, as far as there is room."""
         market, town = self.market, self.town
-        earned, moved = 0, False
+        earned, moved = 0, town.contracts.collect(market)
         for kind, asked in list(market.sales.items()):
             good = GOODS[kind]
             for _ in range(min(asked, market.free(kind)) // good.lot):
