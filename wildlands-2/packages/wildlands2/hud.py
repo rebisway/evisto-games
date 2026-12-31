@@ -85,6 +85,8 @@ def draw_strip(ui,session,title,status,hint,active):
                 if click:
                     changed = hotbar.equip(session,slot) or changed
     for name,x,label in BUTTONS:
+        if name=="hint" and settings.guidance(session)==settings.EXPLORATION:
+            continue
         opened = session.show_help if name=="help" else session.help.level>0 if name=="hint" else session.workshop.mode==name
         box(ui,x,opened)
         draw_button(ui,name,x)
@@ -98,7 +100,7 @@ def draw_strip(ui,session,title,status,hint,active):
                 else:
                     session.show_help = False
                     session.workshop.toggle(name,session)
-    ui.label(tr('{0}  —  {1}',title,status),(14,44),"#d0e7ca",.95,"right")
+    ui.label(tr('{0}  —  {1}',title,status) if status else title,(14,44),"#d0e7ca",.95,"right")
     ui.label(message(ui) or hover or hotbar.notice or hint,(14,17),"#f3d9a1",.85,"right")
     if not controls.captured:
         ui.label("Click here to capture the mouse",(830,17),"#9bbab6",.75,"right")

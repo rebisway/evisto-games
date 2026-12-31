@@ -1,4 +1,4 @@
-"""Graphics quality, volumes of the sounds and of the music, kept with the presentation and shared by every scenario."""
+"""Graphics quality, guidance, volumes of the sounds and of the music, kept with the presentation and shared by every scenario."""
 
 from functools import lru_cache
 
@@ -7,10 +7,15 @@ from .stored import unpack
 LOW, MEDIUM, HIGH = range(3)
 SAVE_KEY = "wildlands2_settings"
 GRADES = "Low", "Medium", "High"
+GUIDED, CLUES, EXPLORATION = range(3)
+GUIDANCE = "Guided", "Clues on request", "Exploration"
+GUIDANCE_NOTES = ("The bottom line gives the objective, the way and the distance.",
+                  "Only the world tells what to do. L gives the objective, then a clue, the place and the solution.",
+                  "Only the world tells what to do. No help, no plan.")
 VOLUMES = ("effects", "Effects"), ("score", "Music")     # in percent
 # Shadows of the sun, by quality: radius around the player, and pixels of their picture.
 SHADOWS = (None, (28., 1024), (46., 2048))
-DEFAULT = {"quality": HIGH, "effects": 100, "score": 60, "muted": False}
+DEFAULT = {"quality": HIGH, "guidance": CLUES, "effects": 100, "score": 60, "muted": False}
 FORMER = {"effects": ("sound", (0, 40, 100)), "score": ("music", (0, 30, 60))}   # settings of older versions, by position
 # Valley maps, by quality: chunks drawn around the player, density of the plants and dark corners.
 VALLEY = ((4, 0, False), (5, 1, True), (6, 2, True))
@@ -23,6 +28,8 @@ def read(ui):
     result = dict(DEFAULT)
     if saved.get("quality") in range(len(GRADES)):
         result["quality"] = saved["quality"]
+    if saved.get("guidance") in range(len(GUIDANCE)):
+        result["guidance"] = saved["guidance"]
     for name, (former, values) in FORMER.items():
         value = saved.get(name)
         if isinstance(value, int) and 0 <= value <= 100:
@@ -64,6 +71,11 @@ def apply(session, quality):
         world.dirty |= world.loaded
 
 
+def guidance(session):
+    """What the game tells the player of a session."""
+    return getattr(session, "guidance", GUIDED)
+
+
 def buttons(ui):
     """The settings on one line, for a screen which already has a canvas. The volumes go up by tenths, then back to zero."""
     from .i18n import tr     # which imports this module
@@ -71,6 +83,9 @@ def buttons(ui):
     current = read(ui)
     if ui.button(tr("{0}: {1}", "Graphics", GRADES[current["quality"]])):
         write(ui, current, quality=(current["quality"]+1) % len(GRADES))
+    ui.same_line()
+    if ui.button(tr("{0}: {1}", "Guidance", GUIDANCE[current["guidance"]])):
+        write(ui, current, guidance=(current["guidance"]+1) % len(GUIDANCE))
     for name, title in VOLUMES:
         ui.same_line()
         off = name == "score" and current["muted"]
@@ -105,18 +120,22 @@ def draw(ui):
 
     free = not WINDOW.unrolled               # the list hides what is under it
     ui.label("Settings", (800,765), "#f3d9a1", 2.2)
-    ui.label("Graphics", (590,640), "#9bbab6", 1.3, "left")
-    for index, choice in enumerate(GRADES):
-        x = 730+index*220
-        here, chosen = free and over(x, 640, 100, 30), index == current["quality"]
-        panel(ui, x, 640, 100, 30, here or chosen, choice, 1.15)
-        if here and clicked and not chosen:
-            write(ui, current, quality=index)
-            ui.pressed = True
+    for y, title, name, choices in ((680, "Graphics", "quality", GRADES), (595, "Guidance", "guidance", GUIDANCE)):
+        ui.label(title, (590,y), "#9bbab6", 1.3, "left")
+        for index, choice in enumerate(choices):
+            x = 730+index*220
+            here, chosen = free and over(x, y, 100, 30), index == current[name]
+            panel(ui, x, y, 100, 30, here or chosen, choice, 1.05)
+            if here and clicked and not chosen:
+                write(ui, current, **{name: index})
+                current[name] = index
+                ui.pressed = True
+    if free:
+        ui.label(GUIDANCE_NOTES[current["guidance"]], (800,200), "#c4d2b8", 1.1)
     if WINDOW.held and not (pointer is not None and pointer[2]):
         WINDOW.held, ui.pressed = None, True         # a click, at the new volume
     for row, (name, title) in enumerate(VOLUMES):
-        y, off = 545-row*95, name == "score" and current["muted"]
+        y, off = 510-row*85, name == "score" and current["muted"]
         ui.label(title, (590,y), "#9bbab6", 1.3, "left")
         left, right = 645, 1010 if name == "score" else 1170
         if free and clicked and over((left+right)/2, y, (right-left)/2+15, 30):
@@ -139,13 +158,13 @@ def draw(ui):
             if here and clicked:
                 mute(ui)
                 ui.pressed = True
-    y = 355
+    y = 340
     ui.label("Language", (590,y), "#9bbab6", 1.3, "left")
     box = over(950, y, 320, 30)
     names = dict((short_code(code), name) for code, name in LANGUAGES)
     if WINDOW.unrolled:
         for index, (code, name) in enumerate(LANGUAGES):
-            line = y-58-index*42
+            line = y-56-index*42
             here = over(950, line, 320, 21)
             panel(ui, 950, line, 320, 21, here, "")
             ui.label(name, (950,line), "#f3d9a1" if short_code(code) == LOCALE.get() else "#f3edda", 1.05)

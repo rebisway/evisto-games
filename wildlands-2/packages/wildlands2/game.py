@@ -12,7 +12,7 @@ from .depths import Depths
 from .finale import DURATION, FinaleMeshes, draw_finale
 from .expedition import Expedition
 from .forge import AncientForge
-from . import footing, glyphs, passages, saves, settings
+from . import footing, glyphs, passages, reunion, saves, settings
 from .hints import Help, beam
 from .hotbar import SLOT_KEYS, TOOL_SHADER, Hotbar
 from .hud import draw_help, draw_strip
@@ -32,6 +32,7 @@ from .sanctuary import ANGLES, Sanctuary
 from .shelter import PLANK_RESERVE, SIDE
 from .sky import DAY, NIGHT, sky_draw
 from .staging import Stage
+from .signs import Board
 from .surroundings import surroundings
 from .fabrics import Fabrics
 from .flags import Flags
@@ -79,7 +80,7 @@ def scenario_of(session):
 
 def save_game(ui,session):
     """Save on request, except during a scene and in the tutorial."""
-    if any(getattr(session,name,None) is not None for name in ("scene","closure")) or getattr(session.world,"finale",None) is not None:
+    if any(getattr(session,name,None) is not None for name in ("scene","closure","reunion")) or getattr(session.world,"finale",None) is not None:
         return
     scenario = scenario_of(session)
     if scenario:
@@ -227,10 +228,14 @@ class Session:
         self.hotbar = Hotbar(saved.get("quick_slot"))
         self.show_help = False
         self.help = Help()
+        self.board = Board()
         self.previous_y = False
         self.overlook = False
         self.walk_event = False
         self.leaving = None      # (index of a world, ring) once the player has crossed the portal
+        self.awake = set()       # indices of the finished worlds, see passages.py
+        self.reunion = None      # time of the common ending while it plays
+        self.reunited = bool(saved.get("reunited"))
         self.closure = None
         self.talking = None
         self.parchment_open = False
@@ -246,6 +251,7 @@ class Session:
                 snapshot["position"] = self.campaign.districts[ISLANDS].position(self.world.travel[0])
             snapshot["campaign"] = self.campaign.save()
             snapshot["journey"] = self.journey.save()
+            snapshot["reunited"] = self.reunited
         return snapshot
 
 
@@ -388,8 +394,10 @@ def draw_build_panel(ui, session, active):
         mark = " <" if shelter.piece==piece else ""
         if (ui.button(f"{index+1} {translate(label)}{mark}") or ui.key(str(index+1))) and active:
             shelter.piece = piece
-    ui.same_line()
-    follow = ui.button("N Founders' plan") or ui.key("n")
+    follow = False
+    if settings.guidance(session)!=settings.EXPLORATION:
+        ui.same_line()
+        follow = ui.button("N Founders' plan") or ui.key("n")
     ui.text(tr('Roof {0}/{1}  |  Entrance: {2}  |  Sheltered bed: {3}  |  Planks: {4}',
                SIDE*SIDE if square else min(covered,SIDE*SIDE-1),SIDE*SIDE,"yes" if entrance else "no",
                "yes" if bed else "no",max(0,world.inventory.get("planks",0)-PLANK_RESERVE)))
@@ -543,6 +551,8 @@ def draw_game(ui, session):
     try:
         options = settings.read(ui)
         settings.apply(session,options["quality"])
+        if session is not None:
+            session.guidance = options["guidance"]
         compact(ui.data)
         screen = LocalizedUI(ui,options["quality"])
         if ui.active() and ui.key("u"):
@@ -571,6 +581,15 @@ def draw_localized(ui, session):
     world = session.world
     dt = max(0,min(.05,ui.dt()))
     active = ui.active()
+    if session.reunion is None and session.closure is None and getattr(world,"finale",None) is None and reunion.due(session):
+        session.reunion, session.overlook = 0., False
+    if session.reunion is not None:
+        reunion.play(ui,session,session.reunion)
+        session.reunion += max(0.,min(.25,ui.dt())) if active else 0.
+        if active and ui.key("e") or session.reunion>=reunion.LENGTH:
+            session.reunion, session.reunited = None, True
+            ui.data[session.save_key] = session.snapshot()
+        return session
     if isinstance(world,Sanctuary) and world.stage==10:
         if active and world.finale is None and ui.key("r"):
             session.overlook = False
@@ -578,12 +597,14 @@ def draw_localized(ui, session):
         if world.finale is not None:
             if active and ui.key("e"):
                 world.finale = None
+                session.reunited = False         # the common ending follows, when the six worlds are finished
                 return session
             draw_finale(ui,session)
             if active:
                 world.finale += max(0.,min(.25,ui.dt()))
                 if world.finale>=DURATION:
                     world.finale = None
+                    session.reunited = False
             return session
     if active and session.closure is None and ui.key("r"):
         name = completed_closure(session)
@@ -756,6 +777,8 @@ def draw_localized(ui, session):
                     if row not in post.rows[index]:
                         draws.append(session.finale_meshes.instance(
                             ui,"pulse",district.position((x+2.5,30.028,z+row+.5)),(4.85,.035,.76)))
+    if sanctuary and session.reunited:
+        draws.extend(reunion.heart(ui,session.finale_meshes,reunion.gate(session),ui.time()))
     if temple:
         district = session.campaign.districts[TEMPLE]
         wheel = district.position(world.layout["wheel"])
@@ -766,6 +789,9 @@ def draw_localized(ui, session):
         t = ui.time()
         at = district.position((local[0]+.5,local[1]+.75+math.sin(t*2.1)*.12,local[2]+.5))
         draws.append(session.finale_meshes.glow(ui,at,.85))
+    if session.campaign:
+        session.board.update(session)
+        draws.extend(session.board.draws(ui,session,lambda place:(*(a-b for a,b in zip(stream_position,place)),DAY)))
     if survival:
         draws.extend(glyphs.draws(ui,session))
     if session.campaign:
@@ -825,6 +851,9 @@ def draw_localized(ui, session):
         status = world.data.get("success", "Survey point reached")
     else:
         status = world.data.get("goal", "Reach the survey point")
+    guided = settings.guidance(session)==settings.GUIDED
+    if not guided and session.campaign and not (sanctuary and world.stage==10):
+        status = ""
     hint_line = ""
     if sanctuary and world.stage==10 and not session.overlook:
         hint_line = tr("Press E / Y to cross the ring: {0}",OrmaPlot.title) if passages.portal(session) else "R  Replay the finale"
@@ -841,7 +870,9 @@ def draw_localized(ui, session):
         distance = math.hypot(dx,dz)
         angle = math.remainder(math.atan2(dx,dz)-session.yaw, math.tau)
         if building:
-            hint = "G  Place  |  F  Take back  |  N  Founders' plan"
+            hint = "G  Place  |  F  Take back  |  N  Founders' plan" if settings.guidance(session)!=settings.EXPLORATION else "G  Place  |  F  Take back"
+        elif not guided:
+            hint = ""
         elif distance <= 2:
             hint = "Press E / Y to interact"
         elif abs(angle) < .35:
@@ -849,14 +880,16 @@ def draw_localized(ui, session):
         else:
             turn = "right" if angle > 0 else "left"
             hint = tr('Turn {0} toward station  {1:.0f} m', turn, distance)
-        hint_line = translate(hint) + ("  |  " + translate("P Overlook") if survival else "")
+        hint_line = "  |  ".join(translate(part) for part in (hint,"P Overlook" if survival else "") if part)
     elif islands and world.flight:
         target = world.next_action(session.local_position())
         tx,ty,tz = target[0]
         lx,ly,lz = session.local_position()
         bearing = math.degrees(math.remainder(math.atan2(tx-lx,tz-lz)-session.yaw, math.tau))
         steering = "Ahead" if abs(bearing)<12 else tr('{0:.0f} deg {1}', abs(bearing), 'right' if bearing>0 else 'left')
-        hint_line = tr('{0} | {1:.0f} m | Height {2:+.0f} m | Space up / C down', steering, math.hypot(tx-lx,tz-lz), ty-ly)
+        hint_line = translate("Space up / C down") if not guided else tr('{0} | {1:.0f} m | Height {2:+.0f} m | Space up / C down', steering, math.hypot(tx-lx,tz-lz), ty-ly)
+    elif worksite and not guided:
+        hint_line = "P Overlook"
     elif worksite and world.available():
         cell,key,_ = world.next_action(session.local_position())
         dx,dz = cell[0]+.5-local_x,cell[2]+.5-local_z

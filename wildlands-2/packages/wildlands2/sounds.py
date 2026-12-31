@@ -3,6 +3,7 @@
 import math
 import random
 
+from . import reunion
 from .depths import Depths
 from .drowned import DECK, MEADOW, TOWER
 from .islands import SkyIslands
@@ -83,7 +84,7 @@ class Sounds:
         self.levels = {}     # loops being played: name -> loudness
         self.scores = {}     # pieces of music being played: name -> share of the volume
         self.hush = 0.       # time until which the music keeps quiet
-        self.walked = self.water = 0.
+        self.walked = self.water = self.moment = 0.
         self.next_call = self.next_shore = self.stored = self.next_chime = self.next_creak = 0.
 
     def effect(self, ui, name, volume=1.):
@@ -94,7 +95,7 @@ class Sounds:
         name = "home"
         if session is not None:
             name = TRACKS.get(session.save_key, "home")
-            if getattr(session, "scene", None) is not None or getattr(session.world, "finale", None) is not None:
+            if any(getattr(session, scene, None) is not None for scene in ("scene", "reunion")) or getattr(session.world, "finale", None) is not None:
                 name = "finale"
         clock, dt = ui.time(), max(0., min(.1, ui.dt()))
         if hidden:
@@ -337,6 +338,13 @@ class Sounds:
                 near = max(0., 1-math.dist(gate, session.position)/16)
                 wanted["hum"] = .4 if world.finale is not None else .35*near
         wanted.update(self.machines(ui, session))
+        moment = getattr(session, "reunion", None)
+        if moment is not None:
+            if moment > reunion.BEATING:
+                wanted["heartbeat"] = .7
+            for name, volume in reunion.cues(self.moment, moment):
+                self.effect(ui, name, volume)
+        self.moment = moment or 0.
         for name in wanted.keys() | self.levels.keys():
             level, goal = self.levels.get(name, 0.), wanted.get(name, 0.)
             if not level and goal < .01:
