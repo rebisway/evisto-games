@@ -1,0 +1,36 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 300
+move 512 104
+wait 10
+click 512 104
+wait 60
+channels "{out}/values.txt" asked
+shot {out}/question.png
+wait 60
+channels "{out}/values.txt" waited
+key escape
+wait 60
+channels "{out}/values.txt" kept
+click 512 104
+wait 60
+key enter
+wait 60
+channels "{out}/values.txt" begun
+wait 200
+move 1220 104
+wait 10
+click 1220 104
+wait 60
+move 1340 620
+wait 10
+click 1340 620
+wait 60
+move 900 700
+wait 30
+shot {out}/window.png

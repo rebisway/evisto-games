@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "name": "new_game",
+  "title": "Question before a new game",
+  "presentation": "..",
+  "probe": "new_game.py",
+  "script": "new_game.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "asked",
+      "channel": "asking",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "asked",
+      "channel": "worlds",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "kept",
+      "channel": "asking",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "kept",
+      "channel": "worlds",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "begun",
+      "channel": "asking",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "begun",
+      "channel": "worlds",
+      "op": "eq",
+      "value": 2
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "question.png",
+    "window.png"
+  ],
+  "visual_review": true
+}

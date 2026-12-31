@@ -127,7 +127,8 @@ class JournalTest(unittest.TestCase):
             self.assertIn(TEXTS[language]["moment_dry_hollow"], ui.texts)
         view = self.journal.entries[0][2]
         self.game.stand(*view)
-        self.assertEqual(view[:2], [self.camera.x, self.camera.z])
+        x, z = self.camera.beside(*view[:3], self.game.aside)
+        self.assertEqual((x, z), (self.camera.x, self.camera.z))
 
     # --- hour
 

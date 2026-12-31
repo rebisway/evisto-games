@@ -167,9 +167,9 @@ class Renderer:
         for group, transforms in together.items():
             self.copies.put(ui, (block, group), transforms)
 
-    def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0, mirror=None, sun=None):
+    def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0, mirror=None, sun=None, resolution=1.):
         """Draw the map and the things of the game, see things.py. With a brush, its radius in metres, `hovered` is its centre
-        in cells. `mirror` holds what the pond reflects, when it is seen, `sun` the hour, see sky.py. Returns the point, the buttons and the thing under the pointer, or None."""
+        in cells. `mirror` holds what the pond reflects, when it is seen, `sun` the hour, see sky.py, `resolution` the part of the pixels worked out along a side. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
             self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9) + fire()).replace("// PEOPLE", BONES + SHADE) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
@@ -195,7 +195,7 @@ class Renderer:
         hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
                          far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,
                          samples=level.samples, vertex=WIND, light=sun,
-                         shadow=(*camera.shaded(terrain), level.shadow) if level.shadow else None)
+                         shadow=(*camera.shaded(terrain), level.shadow) if level.shadow else None, resolution=resolution)
         if not hit:
             return None
         seen = things[hit[0]][1] if hit[0] < len(things) else None

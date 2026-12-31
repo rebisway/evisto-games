@@ -1,6 +1,8 @@
 """Quality of the picture, for computers of every power. The rules of the game never depend on it."""
 from dataclasses import dataclass
 
+from .resolution import Resolution
+
 
 @dataclass(frozen=True)
 class Level:
@@ -13,11 +15,12 @@ class Level:
     samples: int        # per pixel, for the edges
     plants: float       # how far the plants are fine
     shadow: int = 0     # pixels along the picture of the shadows cast; 0: they are worked out in the relief
+    least: float = .7   # the smallest picture worked out when the frames are slow, see resolution.py
 
 
 LEVELS = (Level("low", 1, 1, 2, False, 150, 1, .3), Level("medium", 2, 4, 4, False, 220, 2, .5),
-          Level("high", 3, 10, 5, True, 260, 4, .7), Level("ultra", 4, 25, 6, True, 420, 8, 1.5, 2048),
-          Level("extreme", 6, 50, 6, True, 700, 8, 3.5, 4096))
+          Level("high", 3, 10, 5, True, 260, 4, .7), Level("ultra", 4, 25, 6, True, 420, 8, 1.5, 2048, .85),
+          Level("extreme", 6, 50, 6, True, 700, 8, 3.5, 4096, .85))
 CHOICES = ("auto", *(level.name for level in LEVELS))
 SAVE_KEY = "mendlands_quality_choice"    # in ui.data, kept with the presentation; a channel of this name would overwrite it
 START = 2                       # first level of the automatic choice
@@ -32,11 +35,13 @@ class Quality:
 
     def __init__(self):
         self.choice = "auto"
+        self.resolution = Resolution()
         self.restart()
 
     def restart(self):
         self.automatic, self.best = START, len(LEVELS) - 1
         self.slow = self.seen = self.easy = 0
+        self.resolution.restart()
 
     @property
     def level(self):
@@ -53,6 +58,7 @@ class Quality:
         return CHOICES[(CHOICES.index(self.choice) + 1) % len(CHOICES)]
 
     def watch(self, dt):
+        self.resolution.watch(dt, self.level.least)
         if self.choice != "auto":
             return
         self.seen += 1

@@ -56,7 +56,6 @@ CAMP = (66., 98.)            # first point looked at
 BRUSH = 5.                  # metres around the pointer, to mark the waste
 HOLE = 1.2                  # the same to show where a seed goes, and to take it back
 URGENT = "parched", "hungry"      # alerts which cannot wait
-ASKED = 4.                  # seconds to confirm a new game
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
@@ -110,7 +109,7 @@ class Game:
         self.guide = Guide()
         self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
-        self.asked = 0.             # seconds left to confirm a new game
+        self.asking = False         # whether to begin a new game: the world waits for the answer
         self.collecting = False     # the pointer is the brush which marks the waste
         self.planting = None        # kind of the seed in the hand
         self.placing = None         # kind of the place to build
@@ -132,14 +131,14 @@ class Game:
             self.photos.find(ui, self.world.journal.book)
         ui.capture_keys(keys=list(KEYS))
         dt = ui.dt()
-        self.asked = max(0., self.asked - dt)
         self.rate.frame(time.perf_counter())
         if self.film:
             self.draw_film(ui, translator(ui.lang), dt)
             return
         self.keep_chosen()
         self.draw_header(ui, translator(ui.lang))
-        self.world.advance(dt)
+        self.ask(ui, translator(ui.lang))
+        self.world.advance(0. if self.asking else dt)
         if self.guide.watch(self.world.missions, self.world.settlement, 0. if self.world.clock.paused else dt):
             done = self.guide.news[0] == "mission_done"
             self.sounds.sign(ui, "mission" if done else "moment")
@@ -157,17 +156,15 @@ class Game:
         self.things.laying = [*self.points, self.aim] if self.points and self.aim else self.points
         things = self.things.draws(ui, self.world, camera, self.chosen, dt, brush if self.collecting else 0, self.visit)
         things += self.nature.draws(ui, self.world.settlement, camera, self.quality.level, dt)
-        opened = self.opened
-        if opened:                  # its window stands beside the scene
-            ui.begin_columns([1 - SHARE, SHARE])
         self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
                                           hovered, self.selected, SCENE_HEIGHT, things, brush, self.nature.mirror,
-                                          self.sunlight(dt)))
-        if opened:
-            ui.next_column()
+                                          self.sunlight(dt), self.quality.resolution.value))
+        opened = self.opened
+        if opened:                  # its window lies over the right of the scene, and takes the pointer there
+            ui.begin_overlay("window", width=SHARE, edge=1, pinned=True)
             if not self.windows[opened.kind].draw(ui, translator(ui.lang), self, opened, SCENE_SHAPE / SHARE):
                 self.chosen = None
-            ui.end_columns()
+            ui.end_overlay()
         turning = self.visit.look(ui, not (self.collecting or self.planting or self.placing))
         self.approach(turning or self.left_down)
         if ui.key("escape") or ui.key("6") and self.chosen == ("tank", 0):
@@ -252,12 +249,17 @@ class Game:
         self.windows["missions"].chosen = None
         self.chosen = None if opened else (kind, 0)
 
+    @property
+    def aside(self):
+        """How far on the left a place is to be seen for a window not to hide it, see Camera.beside()."""
+        return SHARE * math.tan(math.radians(self.camera.fov / 2)) / SCENE_SHAPE if self.opened else 0.
+
     def look_at(self, x, z):
         """Bring the eye to a place, from above or in flight."""
         if self.visit.view == "fly":
             self.visit.fly_to(self.world.terrain, x, z)
         else:
-            self.camera.fly_to(x, z)
+            self.camera.fly_to(x, z, self.aside)
 
     def begin_scene(self):
         """Show what the last mission has changed, once the player holds nothing; after the last of them, the end."""
@@ -297,7 +299,7 @@ class Game:
             self.draw_photo(ui, photo, tr("film_then", 1 + next(minutes for name, minutes, _ in self.world.journal.entries if name == shot.photo) // 1440))
             ui.next_column()
         hour = self.hour if shot.hour is None else shot.hour
-        hit = self.renderer.draw(ui, terrain, camera, self.quality.level, None, None, SCENE_HEIGHT, things, 0, self.nature.mirror, light(hour, self.weather.update(0., dt)))
+        hit = self.renderer.draw(ui, terrain, camera, self.quality.level, None, None, SCENE_HEIGHT, things, 0, self.nature.mirror, light(hour, self.weather.update(0., dt)), self.quality.resolution.value)
         if photo:
             ui.end_columns()
         pressed = bool(hit and hit[1][0])
@@ -354,6 +356,7 @@ class Game:
         camera = PhotoCamera(self.world.terrain, x, z, away, yaw, pitch)
         for name in ("x", "y", "z", "yaw", "pitch", "distance", "wanted"):
             setattr(self.camera, name, getattr(camera, name))
+        self.camera.x, self.camera.z = self.camera.beside(x, z, away, self.aside)
         self.camera.approach = None
 
     def prepare(self, ui, camera):
@@ -412,6 +415,16 @@ class Game:
         self.saving.begin(self.world.clock.tick)
         self.film, self.due = Film(arrival()) if self.played else None, None
 
+    def ask(self, ui, tr):
+        """The question before a new game, as long as it has no answer."""
+        if not self.asking:
+            return
+        answer = ui.message_box(tr("new_game"), tr("new_game_sure"), (tr("new_game_yes"), tr("new_game_no")), fixed=True)
+        if answer:
+            self.asking = False
+            if answer == tr("new_game_yes"):
+                self.restart()
+
     def draw_header(self, ui, tr):
         clock, bar, quality = self.world.clock, self.bar, self.quality
         bar.begin(ui)
@@ -436,10 +449,8 @@ class Game:
             ui.data[SAVE_KEY] = quality.following()
         self.sounds.choose(ui.data.get(SOUND_KEY))
         draw_visit(self, bar, tr)
-        if bar.add("new_game", tr("sure" if self.asked else "new_game"), on=bool(self.asked)):
-            if self.asked:
-                self.restart()
-            self.asked = 0. if self.asked else ASKED
+        if bar.add("new_game", tr("new_game"), on=self.asking):
+            self.asking = True
         bar.gap()
         draw_town(self, bar, tr)
         if self.placing:            # the buildings take the room of the last buttons

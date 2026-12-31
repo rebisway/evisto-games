@@ -29,9 +29,14 @@ class Camera:
         self.horizon = Horizon()
         self.approach = None
 
-    def fly_to(self, x, z):
-        """Come quickly to a place; from nearby, closer still."""
+    def beside(self, x, z, distance, aside):
+        """The point to look at from this distance for a place to be `aside` metres, for each metre of the distance, on the left of the middle."""
+        return x + aside * distance * math.cos(self.yaw), z - aside * distance * math.sin(self.yaw)
+
+    def fly_to(self, x, z, aside=0.):
+        """Come quickly to a place, `aside` as in beside(); from nearby, closer still."""
         near = max(NEAREST, min(ARRIVED, .4 * self.distance))
+        x, z = self.beside(x, z, near, aside)
         self.approach = Approach((self.x, self.z, math.log(self.distance), self.pitch), (x, z, math.log(near), min(self.pitch, LEVELLED)))
 
     def fly(self, dt):
