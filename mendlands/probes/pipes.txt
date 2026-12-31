@@ -9,7 +9,7 @@ wait 300
 channels "{out}/values.txt" start
 key h
 wait 40
-move 1300 420
+move 1323 459
 wait 20
 shot {out}/shop.png
 key h
@@ -20,26 +20,26 @@ move 1122 106
 wait 10
 click 1122 106
 wait 30
-move 637 575
+move 615 624
 wait 20
-click 637 575
+click 615 624
 wait 20
-move 981 635
+move 982 688
 wait 20
-click 981 635
+click 982 688
 wait 20
-move 1294 541
+move 1317 588
 wait 30
 shot {out}/drawing.png
-click 1294 541
+click 1317 588
 wait 40
 channels "{out}/values.txt" ordered
-move 981 636
+move 982 690
 wait 30
 shot {out}/ordered.png
 key escape
 wait 20
-move 981 636
+move 982 690
 key j
 wait 260
 shot {out}/laying.png

@@ -105,7 +105,7 @@ def draw_town(game, bar, tr):
         draw_improve(bar, tr, town, town.yard.places[game.chosen[1]])
         draw_removal(game, bar, tr, town, town.yard.places[game.chosen[1]])
     bar.gap()
-    bar.make_room(len(town.agents), 6)
+    bar.make_room(len(town.agents), 7)
     for agent in town.agents:
         if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id)):
             game.follow(agent)
@@ -253,6 +253,8 @@ def describe(tr, town, chosen):
     kind, number = chosen
     if kind == "animal":
         return tr("animals_there", tr(number), town.animals.number(number), tr("lives_" + number))
+    if kind == "commands":
+        return tr("commands_help")
     if kind in ("missions", "knowledge", "priorities", "journal"):
         return tr(kind + "_help")
     if kind == "machine":

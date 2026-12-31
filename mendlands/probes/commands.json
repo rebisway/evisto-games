@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "commands",
+  "title": "Commands",
+  "presentation": "..",
+  "probe": "commands.py",
+  "script": "commands.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [{"snapshot": "opened", "channel": "mendlands_window", "op": "eq", "value": 11}, {"snapshot": "closed", "channel": "mendlands_window", "op": "eq", "value": 0}],
+  "artifacts": ["values.txt", "scene.png", "alert.png", "window.png"],
+  "visual_review": true
+}

@@ -1,0 +1,14 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 1800
+channels "{out}/values.txt" usual
+shot {out}/usual.png
+key b
+wait 400
+channels "{out}/values.txt" mirror_off
+shot {out}/mirror_off.png

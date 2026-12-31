@@ -11,14 +11,15 @@ ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", 
          "person1", "person2", "scrap_wood", "scrap_metal", "scrap_rubber", "gravel", "mixed_waste", "organic_waste", "scrap_glass", "scrap_plastic",
          "inert_residue", "tongs", "rake", "hammer", "saw", "spade", "store", "pipe", "pump", "sand",
          "charcoal", "filter", "rain_sheet", "water_tower", "missions", "shelter", *(f"person{n}" for n in range(3, 9)), "knowledge", "improve", "garden", "vegetables",
-         "market", "road", "soil", "soiled_earth", "meals", "animals", "priorities", "up", "down", "journal", "lake", "filter_bed", "fish", "sound", "sound_off", "kit", "search", "papers", "mound", "garage", "loader", "tank")
+         "market", "road", "soil", "soiled_earth", "meals", "animals", "priorities", "up", "down", "journal", "lake", "filter_bed", "fish", "sound", "sound_off", "kit", "search", "papers", "mound", "garage", "loader", "tank", "commands")
 PLATE, OVER, CHOSEN, EDGE = "#2C363C", "#3D4B53", "#5E4A26", "#FFC84A"
 TEXT, PALE, GOOD, SHORT = "#F0F0EC", "#9BB0B4", "#9BC48A", "#E8A33D"
 FREE = 1400.                # units of the bar before its figures
 LETTER = 9.6                # mean width of a letter of size 1, in the units of a panel 1682 wide
-WIDE, HIGH = 1682., 82.     # units of the bar
+WIDE, HIGH = 1682., 102.     # units of the bar
 SIDE, STEP = 56., 61.       # of a button, and from one to the next
-LINE = 71.                  # height of the line under them
+LINE, LOWER = 71., 91.      # heights of the two lines under them
+MESSAGE = 1230.             # units of a message, before the figures
 NAMED, LEAST = 176., 165.   # from a portrait with its name to the next, and the least it needs
 
 
@@ -122,11 +123,16 @@ class Toolbar(Panel):
         """A line under the buttons, and the words which put an end to it. True when they are clicked."""
         self.text(text, 0, LINE, EDGE, .88)
         wide = 7.6 * len(skip) + 16
-        x = min(FREE - 90 - wide, 8.35 * len(text) + 24)
+        x = min(FREE - 90 - wide, 8.8 * len(text) + 16)
         over = self.over(x, LINE - 10, wide, 20)
         self.box(x, LINE - 10, wide, 20, OVER if over else PLATE)
         self.text(skip, x + wide / 2, LINE, TEXT if over else PALE, .75, "center")
         return over and self.clicked
+
+    def message(self, text, color, y):
+        """A line under the buttons, smaller when it is long."""
+        room = MESSAGE if y == LINE else WIDE - 10
+        self.text(text, 0, y, color, min(.86, room / (9.6 * len(text) + 1)))
 
     def figures(self, *lines):
         for n, (text, color) in enumerate(lines):

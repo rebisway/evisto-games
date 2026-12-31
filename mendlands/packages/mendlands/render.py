@@ -26,6 +26,7 @@ ABOVE = 1.          # metres of what stands on the relief of a block
 LATER = 60.         # metres: the objects of a chunk come with the relief this much further
 NOWHERE = (-9e5, -9e5)
 NOISE = "assets/noise.png"
+REFLECTED = .5     # size of what the pond reflects, against the picture
 MIRROR = "mendlands_mirror"           # pass of what the pond reflects
 SKY = "#B9C7CC"
 # param[3]: cell under the pointer, then selected cell
@@ -189,7 +190,7 @@ class Renderer:
             # seen from under the water, the picture is the reflection upside down
             under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
             ui.scene3d([*mirror, {"mesh": self.sky, "at": under[0], "scale": 1.2 * HORIZON, "color": "#FFFFFF"}], eye=under[0], target=under[1],
-                       fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=.6, height=.6 * height, background=SKY, shader=self.shader,
+                       fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=REFLECTED, height=REFLECTED * height, background=SKY, shader=self.shader,
                        images=(NOISE, NOISE), vertex=WIND, name=MIRROR, shown=False, light=sun)
         hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
                          far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,

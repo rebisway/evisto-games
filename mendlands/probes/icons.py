@@ -396,7 +396,16 @@ def loader():
     return join(*parts)
 
 
-PAINT = {"kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+def question():
+    """A question mark on a round plate."""
+    shape = Shape().turned((0, 0, -.06), ((.01, -.05), (.80, -.05), (.84, 0), (.80, .05), (.01, .05)), "sky", (0, math.pi / 2, 0), 40, tone=1.05)
+    points = [(-.27 * math.cos(a), .20 + .27 * math.sin(a), .06) for a in (math.pi * (.95 - .155 * k) for k in range(10))] + [(.0, -.10, .06), (0, -.24, .06)]
+    for a, b in zip(points, points[1:]):
+        shape.bar(a, b, .075, "shirt", 12, 1.35)
+    return shape.loft((0, -.47, .06), ((-.085, .02, .02), (-.05, .075, .075), (0, .095, .095), (.05, .075, .075), (.085, .02, .02)), "shirt", sides=16, tone=1.35)
+
+
+PAINT = {"commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "new_game": lambda: arrow_round("yellow_paint"), "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,
@@ -408,7 +417,7 @@ PAINT = {"kit": kit, "search": lens, "papers": letter, "mound": mound, "garage":
          "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(MOST)}}
 TREES = "birch", "bush", "pine", "spruce", "oak"
 # where the eye is, from the front: turn and height in degrees
-VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "new_game", "turn_place", "give_up", "build", "take_apart", "knowledge", "improve", "priorities", "up", "down", "journal", "sound", "sound_off", "search", "papers"), (-14, 10)),
+VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "new_game", "turn_place", "give_up", "build", "take_apart", "knowledge", "improve", "priorities", "up", "down", "journal", "sound", "sound_off", "search", "papers", "commands"), (-14, 10)),
          **dict.fromkeys(("view_behind", "who", *(f"person{n}" for n in range(MOST)), "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)),
          "pump": (-62, 14), "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "road": (-14, 38), "soil": (-24, 40), "meals": (-20, 32), "animals": (-42, 16), "fish": (14, 12), "mound": (-10, 18), "loader": (-52, 16), "lake": (-20, 36), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
 

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "woods",
+  "title": "Cost of the forest",
+  "presentation": "..",
+  "probe": "woods.py",
+  "script": "woods.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "usual",
+      "channel": "woods_fps",
+      "op": "gt",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "usual.png",
+    "mirror_off.png"
+  ],
+  "visual_review": true
+}

@@ -11,8 +11,8 @@ from .terrain import SUN
 (OAK, BIRCH, PINE, BUSH, GRASS, REED, PURPLE, WHITE, YELLOW, PINK, BARK, WHITE_BARK, RED_BARK, PAD, HEAD, STONE, STRAW) = range(17)
 PAUSE = 64                  # leaves made between two yields
 # for each fineness, from the nearest: leaves of a tree, against the 1st, and their size
-LEAVES = (1., 1.), (.21, 2.05), (.085, 3.05), (.016, 6.4)
-TWIG = 8, 4, 2, 1            # leaves of a twig
+LEAVES = (1., 1.), (.21, 2.05), (.115, 2.65), (.043, 4.15), (.016, 6.4)
+TWIG = 8, 4, 2, 2, 1            # leaves of a twig
 
 
 def unit(v):
@@ -153,7 +153,7 @@ def leafy(made, rng, puffs, count, size, matter, fine, thin=.55, droop=0., needl
 def oak(look, fine):
     """Short trunk, wide round crown."""
     made, rng, puffs = Foliage(), Random(31 + look), []
-    sides, fork = (9, 6, 4, 3)[fine], (.10 * (1 - 2 * look), 2.3, .06)
+    sides, fork = (9, 6, 5, 4, 3)[fine], (.10 * (1 - 2 * look), 2.3, .06)
     made.branch(((0., -.3, 0.), (.03, .25, 0.), (0., 1.2, .04), fork), (.52, .36, .30, .27), BARK, sides)
     mains = []
     for n in range(6):
@@ -162,7 +162,7 @@ def oak(look, fine):
             a, up = a, 3.2
         out = 1.75 if n < 5 else .3
         mains.append((out * math.cos(a), fork[1] + up, out * math.sin(a)))
-        if fine < 3:
+        if fine < 4:
             half = tuple(p + .5 * (q - p) + (.12 if k == 1 else rng.uniform(-.12, .12)) for k, (p, q) in enumerate(zip(fork, mains[-1])))
             made.branch((plus(fork, (0., -.25, 0.)), half, mains[-1]), (.20, .13, .085), BARK, max(4, sides - 2))
     count = 30
@@ -184,7 +184,7 @@ def birch(look, fine):
     made, rng, puffs = Foliage(), Random(47 + look), []
     lean = rng.uniform(-.05, .05)
     trunk = [(lean * h + .10 * math.sin(h * .7 + look), h, .08 * math.sin(h * .5)) for h in (-.3, 1.5, 3., 4.5, 6., 7.5, 9., 10.3)]
-    made.branch(trunk, (.19, .16, .145, .125, .10, .075, .045, .02), WHITE_BARK, (9, 6, 4, 3)[fine])
+    made.branch(trunk, (.19, .16, .145, .125, .10, .075, .045, .02), WHITE_BARK, (9, 6, 5, 4, 3)[fine])
     for n in range(30):
         h = 2.7 + 7.4 * n / 29
         a, out = n * 2.4 + rng.uniform(-.3, .3), (.45 + 1.55 * math.sin(math.pi * min(1, (h - 1.4) / 9.6)) ** .8) * rng.uniform(.55, 1.15)
@@ -204,7 +204,7 @@ def pine(look, fine):
     """Bare red trunk, flat clouds of needles at the top."""
     made, rng, puffs = Foliage(), Random(59 + look), []
     trunk = [(.22 * math.sin(h * .32 + look), h, .16 * math.sin(h * .45 + 2 * look)) for h in (-.3, 1.6, 3.4, 5.2, 7., 8.6, 10.)]
-    made.branch(trunk, (.27, .22, .20, .175, .14, .10, .05), RED_BARK, (9, 6, 4, 3)[fine])
+    made.branch(trunk, (.27, .22, .20, .175, .14, .10, .05), RED_BARK, (9, 6, 5, 4, 3)[fine])
     for n in range(11):
         h = 5.6 + 4.5 * n / 10
         a, out = n * 2.4 + rng.uniform(-.4, .4), (2.35 - 1.5 * n / 10) * rng.uniform(.75, 1.15)
@@ -214,7 +214,7 @@ def pine(look, fine):
             made.branch((root, tuple((p + q) / 2 for p, q in zip(root, end)), end), (.065, .045, .02), RED_BARK, 5)
         puffs.append((*end, rng.uniform(.8, 1.1)))
         puffs.append(((root[0] + end[0]) / 2, h + .3 * out, (root[2] + end[2]) / 2, rng.uniform(.6, .8)))
-    yield from leafy(made, rng, puffs, 40000, .105, PINE, fine, thin=(.10, .20, .40, .55)[fine], droop=-.4, needles=True)
+    yield from leafy(made, rng, puffs, 40000, .105, PINE, fine, thin=(.10, .20, .32, .46, .55)[fine], droop=-.4, needles=True)
     yield made.done()
 
 
@@ -222,26 +222,26 @@ def spruce(look, fine):
     """Whorls of hanging branches, shorter and shorter."""
     made, rng = Foliage(), Random(67 + look)
     tall = 10.
-    made.branch(((0., -.3, 0.), (0., 4., 0.), (0., tall, 0.)), (.22, .15, .015), BARK, (8, 6, 4, 3)[fine])
+    made.branch(((0., -.3, 0.), (0., 4., 0.), (0., tall, 0.)), (.22, .15, .015), BARK, (8, 6, 5, 4, 3)[fine])
     share, bigger = LEAVES[fine]
-    levels = (46, 36, 15, 9)[fine]
+    levels = (46, 36, 25, 15, 9)[fine]
     for n in range(levels):
         t = n / (levels - 1)
         h, reach = .9 + (tall - .95) * t, 2.35 * (1 - t) ** .85 + .12
-        arms = max(4, int((19 - 9 * t) * (1, .75, .6, .5)[fine]))
+        arms = max(4, int((19 - 9 * t) * (1, .75, .68, .6, .5)[fine]))
         for k in range(arms):
             a = math.tau * k / arms + n * 1.3 + rng.uniform(-.2, .2)
             out, long = (math.cos(a), 0., math.sin(a)), reach * rng.uniform(.82, 1.1)
-            pieces = max(1, round((8, 6, 2, 1)[fine] * (.4 + long / 2.4)))
+            pieces = max(1, round((8, 6, 4, 2, 1)[fine] * (.4 + long / 2.4)))
             for m in range(pieces):
                 s = (m + .7) / pieces
                 at = out[0] * long * s, h - .34 * long * s * s + .08 * long * s, out[2] * long * s
-                size = long / pieces * (1.15 if fine < 2 else .78)
-                for side in ((-1.1, -.5, .5, 1.1), (-.9, -.3, .3, .9), (0.,), (0.,))[fine]:
+                size = long / pieces * (1.15, 1.15, 1.1, .78, .78)[fine]
+                for side in ((-1.1, -.5, .5, 1.1), (-.9, -.3, .3, .9), (-.7, .7), (0.,), (0.,))[fine]:
                     along = unit((out[0] - side * out[2], -.36, out[2] + side * out[0]))
                     wide = unit(cross(along, (0., 1., 0.)))
                     normal = unit((out[0] * .75, .62, out[2] * .75))
-                    made.leaf(at, tuple(size * v for v in along), tuple(size * (.13, .12, .66, .80)[fine] * v for v in wide), normal, PINE,
+                    made.leaf(at, tuple(size * v for v in along), tuple(size * (.13, .12, .24, .66, .80)[fine] * v for v in wide), normal, PINE,
                               .18 + .4 * s + rng.uniform(-.15, .15), int(15 * min(.999, .10 + .65 * s + .25 * t)) + min(.98, .04 + .94 * s ** 1.6), -.10 * size, 1.)
         yield None
     yield made.done()
@@ -263,7 +263,7 @@ def rock(look, fine):
     """Boulder: a ball cut by a few planes, then worn."""
     made, rng = Foliage(), Random(113 + look)
     planes = [(anywhere(rng), rng.uniform(.62, .95)) for _ in range(13)]
-    rows, sides = (26, 16, 9, 6)[fine], (40, 24, 13, 8)[fine]
+    rows, sides = (26, 16, 12, 8, 6)[fine], (40, 24, 18, 11, 8)[fine]
 
     def at(u, v):
         flat = math.sin(math.pi * v)

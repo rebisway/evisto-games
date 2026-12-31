@@ -14,17 +14,17 @@ key h
 wait 20
 key o
 wait 40
-move 971 104
+move 1065 104
 wait 10
-click 971 104
+click 1065 104
 wait 30
-move 958 550
+move 900 780
 wait 30
 shot {out}/aim.png
-click 958 550
+click 900 780
 wait 40
 channels "{out}/values.txt" ordered
-move 958 551
+move 900 781
 wait 30
 shot {out}/ordered.png
 key escape

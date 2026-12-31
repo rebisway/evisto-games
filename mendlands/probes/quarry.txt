@@ -8,19 +8,19 @@ goto {slide}
 wait 700
 channels "{out}/values.txt" start
 shot {out}/start.png
-move 999 565
+move 1006 609
 wait 10
 channels "{out}/values.txt" hover
-click 999 565
+click 1006 609
 wait 10
 channels "{out}/values.txt" selected
-move 1145 701
+move 1158 759
 wait 10
 channels "{out}/values.txt" moved
 move 960 90
 wait 10
 channels "{out}/values.txt" outside
-move 999 565
+move 1006 609
 wheel 6
 wait 400
 channels "{out}/values.txt" zoomed
@@ -38,6 +38,6 @@ key x
 wait 200
 channels "{out}/values.txt" inside
 shot {out}/raised.png
-rclick 999 565
+rclick 1006 609
 wait 10
 channels "{out}/values.txt" cleared

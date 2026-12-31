@@ -18,7 +18,8 @@ MUDDY = 114
 TREES = {"oak": models.oak, "birch": models.birch, "pine": models.pine, "spruce": models.spruce, "bush": models.bush, "rock": models.rock}
 COVERS = {"grass": models.grass, "purple": models.purple, "pink": models.pink, "white": models.white, "yellow": models.yellow,
           "reeds": models.reeds, "lilies": models.lilies}
-NEARER = 22., 60., 140.     # metres from the eye where a tree gets simpler, times Level.plants
+NEARER = 18., 38., 72., 140.     # metres from the eye where a tree gets simpler, times Level.plants
+COARSEST = len(NEARER)      # number of the simplest model of a tree
 CLOSE, FAR = 15., 62.       # metres from the eye of the fine and of the simple clumps, times Level.plants
 DENSE = 150                 # clumps tried in each square of the meadow
 LIGHTS = 4                  # shades of a clump
@@ -27,7 +28,7 @@ FINE_WATER = .8             # metres of a square of the water
 WOOD = 32.                  # metres along the side of the squares of plants looked at together
 TREE, LOW = 1, 2            # how the wind moves them, see shader_wind.py
 TALLEST = 14.               # metres from the ground to the top of a tree
-SHORE = 80.                 # metres from the pond where what stands is reflected
+SHORE = 60.                 # metres from the pond where what stands is reflected
 
 
 class NatureView:
@@ -83,7 +84,7 @@ class NatureView:
         """The best mesh there is; a finer one is asked for."""
         if (name, fine) not in self.meshes:
             self.wanted.append((name, fine))
-        for other in (*range(fine, 4), *range(fine - 1, -1, -1)):
+        for other in (*range(fine, COARSEST + 1), *range(fine - 1, -1, -1)):
             if (name, other) in self.meshes:
                 return self.meshes[name, other]
         return None
@@ -92,7 +93,7 @@ class NatureView:
         """Draws of the plants in the picture, or of those `near` a point, `simpler` by some degrees. They only change with
         the view, the plants and the models."""
         eye, moss = camera.eye, float(self.nature.terrain.water > LEVEL - 1)    # the boulders are bare until the pond is back
-        state = eye, None if near else camera.target, level, self.grown, moss, len(self.meshes)
+        state = eye, camera.target, level, self.grown, moss, len(self.meshes)
         known, found = self.groves.get(near, (None, None))
         if known == state:
             return found
@@ -108,7 +109,7 @@ class NatureView:
                     away = math.dist((plant.x, y, plant.z), eye) / (level.plants * size)
                     if plant.kind in ("bush", "rock"):
                         away *= 1.7
-                    fine = min(3, simpler + sum(away > start for start in NEARER))
+                    fine = min(COARSEST, simpler + sum(away > start for start in NEARER))
                     groups.setdefault((fine, plant.kind, plant.look), array("f")).extend((plant.x, plant.y, plant.z, size, *yaw(plant.turn)))
         found = []
         for (fine, kind, look), places in sorted(groups.items()):
@@ -164,7 +165,7 @@ class NatureView:
             else:
                 ui.mesh_update(self.water, *made)
         if level.close and eye[1] > terrain.water + .1:
-            self.mirror = self.trees(ui, camera, lambda *_: True, level, 1, POND)
+            self.mirror = self.trees(ui, camera, lambda x, y, z, radius: sees(x, 2 * terrain.water - y, z, radius), level, 1, POND)
         return [{"mesh": self.water, "color": WATER.format(255 * (self.mirror is not None), round(MUDDY * mud)), "params": (*eye, self.time % 3600), "pick": False, "shadow": False}]
 
     def work(self, ui, terrain):
@@ -180,7 +181,7 @@ class NatureView:
                     # those of the covers are asked for again when the squares change
                     return
                 name, fine = max(self.wanted, key=lambda one: (one[1], isinstance(one[0], str)))
-                coarser = 3 if isinstance(name, tuple) else 1
+                coarser = COARSEST if isinstance(name, tuple) else 1
                 while coarser > fine and (name, coarser) in self.meshes:
                     coarser -= 1
                 make = TREES[name[0]](name[1], coarser) if isinstance(name, tuple) else COVERS[name](coarser)

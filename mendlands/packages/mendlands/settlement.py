@@ -209,9 +209,13 @@ class Settlement:
             self.yard.add(removal.Removal(place))
         return None
 
+    def refuses_basin(self, x, z):
+        """Why no basin can be dug there, or None."""
+        return "on_road" if near(x, z, basins.RADIUS) else "soiled" if self.soil.soiled(x, z) else basins.refusal(self, x, z)
+
     def dig(self, x, z):
         """Ask for a basin. Why it cannot be dug, or None."""
-        refusal = "on_road" if near(x, z, basins.RADIUS) else "soiled" if self.soil.soiled(x, z) else basins.refusal(self, x, z)
+        refusal = self.refuses_basin(x, z)
         if not refusal:
             self.terrain.basins.append(basins.Basin(self.terrain, x, z))
             self.reason = self.why()

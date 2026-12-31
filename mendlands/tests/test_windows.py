@@ -15,13 +15,14 @@ class Pointer:
     """Stands for the ui: a pointer which clicks at a point of the window, from its top left corner."""
 
     def __init__(self, x, y, high):
-        self.at, self.texts = (x, high - y, True), []
+        self.at, self.texts, self.heights = (x, high - y, True), [], []
 
     def mouse(self):
         return self.at
 
-    def label(self, text, *_):
+    def label(self, text, at, *_):
         self.texts.append(text)
+        self.heights.append(at[1])
 
     def begin_canvas(self, *_, **__):
         pass
