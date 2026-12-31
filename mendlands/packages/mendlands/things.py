@@ -4,6 +4,7 @@ import math
 
 from . import models_camp, models_garden, models_market, models_waste, models_yard
 from .animals_view import AnimalsView
+from .forest_view import ForestView
 from .basins import RADIUS
 from .camp import BARROWS, CASK, DEPOT, FILTER, FIRE, HUT, LOGS, RACK, TENTS, WATER
 from .ground_view import GroundView
@@ -65,7 +66,7 @@ class Things:
         self.stands, self.held = [], None   # the same for the camp
         self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
         self.ruins, self.places_built, self.pipes = RuinView(), PlaceView(), PipeView()
-        self.grounds, self.animals = GroundView(), AnimalsView()
+        self.grounds, self.animals, self.felling = GroundView(), AnimalsView(), ForestView()
         self.lake, self.machine, self.hoist = LakeView(), MachineView(), HoistView()
         self.laying = []                    # points of the pipe in the hand
         self.planned = None                 # a place in the hand, and whether it can stand there
@@ -115,7 +116,7 @@ class Things:
         if self.planned:
             found += self.by_distance(ui, self.places_built.planned(terrain, *self.planned), eye)
         found += self.ruins.visible(self, ui, town, camera, sees)
-        found += self.animals.draws(self, ui, town, eye, sees)
+        found += self.animals.draws(self, ui, town, eye, sees) + self.felling.draws(self, ui, town, eye, sees)
         found += [(draw, None) for draw in self.lake.waters(ui, town, eye, sees, self.time)]
         part = min(1., world.clock.pending_ticks)
         found += self.machine.draws(self, ui, town, eye, sees, part) + self.hoist.draws(self, ui, town, sees)

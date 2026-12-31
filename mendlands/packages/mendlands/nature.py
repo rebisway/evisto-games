@@ -37,6 +37,7 @@ class Nature:
         self.carried = 0.       # part of the seeds the birds take further, see animals.py
         self.version = 0        # grows when the plants change
         self.green = None, 0., 0.       # version, then m² of meadow and of wood, see missions.py
+        self.picked = {}        # plants whose seeds were collected, by place: days before they give some again
         self.reached = {}       # what each plant has already done to the ground, by place
         size = terrain.cell_m
         self.springs = [j * terrain.side + i for j in range(int((POND[1] - AROUND) / size), int((POND[1] + AROUND) / size))
@@ -98,7 +99,7 @@ class Nature:
     def sow(self, day, closed):
         """The seeds of the grown plants, where the ground lives. The same day of the same game always gives the same ones."""
         rng = Random(self.seed * 1009 + day)
-        for parent in [plant for plant in self.plants if plant.ripe]:
+        for parent in [plant for plant in self.plants if plant.ripe and (plant.x, plant.z) not in self.picked]:
             if rng.random() > SOWING:
                 continue
             kind = parent.kind if rng.random() < .8 else rng.choice(("bush", "birch"))
@@ -147,13 +148,40 @@ class Nature:
         for j in range(max(0, math.ceil((pz - radius) / size)), min(terrain.cells, int((pz + radius) / size)) + 1):
             for i in range(max(0, math.ceil((px - radius) / size)), min(terrain.cells, int((px + radius) / size)) + 1):
                 x, z = i * size, j * size
-                far = math.dist((x, z), key) / radius * (1 + .35 * self.rough(x / 5, z / 5))
-                life, n = strength * (1 - smooth(.45, 1, far)), j * terrain.side + i
+                life, n = self.given(key, radius, strength, x, z), j * terrain.side + i
                 if life > self.life[n]:
                     self.life[n] = life
                     terrain.bare[n] = self.first[n] * (1 - life) - life
         self.touch(px, pz, radius + size)
         return True
+
+    def given(self, key, radius, strength, x, z):
+        """Life which a corner gets from what grows at `key`."""
+        far = math.dist((x, z), key) / radius * (1 + .35 * self.rough(x / 5, z / 5))
+        return strength * (1 - smooth(.45, 1, far))
+
+    def fell(self, plant):
+        """Take a plant away. Metres and strength of the life it gave to the ground, which is still there."""
+        self.plants.remove(plant)
+        self.terrain.canopy = None              # the light comes back
+        self.touch(*shadow(plant), wider=False)
+        return self.reached.pop((plant.x, plant.z), (2., 0.))
+
+    def renew(self, px, pz, radius):
+        """Work out again the life of the ground around a point, once something does not hold it any more."""
+        terrain, size = self.terrain, self.terrain.cell_m
+        holders = [(key, *held) for key, held in self.reached.items() if held[1] and math.dist(key, (px, pz)) < 1.6 * (held[0] + radius)]
+        for j in range(max(0, math.ceil((pz - 1.6 * radius) / size)), min(terrain.cells, int((pz + 1.6 * radius) / size)) + 1):
+            for i in range(max(0, math.ceil((px - 1.6 * radius) / size)), min(terrain.cells, int((px + 1.6 * radius) / size)) + 1):
+                x, z, life = i * size, j * size, 0.
+                for key, reach, strength in holders:
+                    if strength > life and abs(x - key[0]) <= reach and abs(z - key[1]) <= reach:
+                        life = max(life, self.given(key, reach, strength, x, z))
+                n = j * terrain.side + i
+                if array("f", (life,))[0] != self.life[n]:
+                    self.life[n] = life
+                    terrain.bare[n] = self.first[n] * (1 - life) - life
+        self.touch(px, pz, 1.6 * radius + size)
 
     def refresh(self):
         """The ground has come alive without a new plant."""

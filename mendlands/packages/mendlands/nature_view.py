@@ -7,6 +7,7 @@ import time
 from . import models_nature as models
 from .basin_view import BasinView, surface
 from .copies import Copies
+from .forest_view import ForestView
 from .nature import TILE
 from .plants import KINDS, shadow
 from .pond import LEVEL, POND, WIDE, depth
@@ -40,6 +41,7 @@ class NatureView:
         self.time = 0.
         self.water = None
         self.basins = BasinView()
+        self.felled = ForestView()
         self.copies = Copies()
         self.forget()
 
@@ -73,7 +75,7 @@ class NatureView:
             for plant in nature.plants:
                 self.woods.setdefault((int(plant.x // WOOD), int(plant.z // WOOD)), []).append(plant)
         self.wanted = []
-        found = self.trees(ui, camera, sees, level) + self.covers(ui, terrain, eye, sees, level)
+        found = self.trees(ui, camera, sees, level) + self.tumble(ui, town.forest, eye, sees, level) + self.covers(ui, terrain, eye, sees, level)
         found += self.pond(ui, terrain, camera, sees, level, town.lake.mud)
         found += self.basins.draws(ui, terrain, eye, sees, self.time)
         if town.rain:
@@ -127,6 +129,17 @@ class NatureView:
                 found.append({"mesh": mesh, "transforms": self.copies.put(ui, (near, fine, kind, look, cast), places), "color": PLANT,
                               "params": (1, moss, 0 if kind == "rock" else TREE, 0), "pick": False, "shadow": cast, "shown": not cast})
         self.groves[near] = None if len(self.wanted) > missing else state, found
+        return found
+
+    def tumble(self, ui, forest, eye, sees, level):
+        """The trees which have just been felled, on their way to the ground."""
+        found = []
+        for plant, turn in self.felled.falling(forest, self.time):
+            at = plant.x, plant.y, plant.z
+            if sees(*at, 1.5 * TALLEST) and KINDS[plant.kind][2]:
+                mesh = self.mesh((plant.kind, plant.look), min(COARSEST, sum(math.dist(at, eye) / (level.plants * max(.05, plant.size)) > start for start in NEARER)))
+                if mesh is not None:
+                    found.append({"mesh": mesh, "transforms": array("f", (*at, plant.size, *turn)), "color": PLANT, "params": (1, 0, TREE, 0), "pick": False, "shadow": level.shadow})
         return found
 
     def covers(self, ui, terrain, eye, sees, level):

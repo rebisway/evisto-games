@@ -8,6 +8,7 @@ from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pu
 from .drinking import PARCHED
 from .energy import Supply
 from .engines import Care, TIRED
+from .forest import Fell, Gather, timber
 from .garden import DAYS, Garden
 from .grass import EATS, HIGH, TILE
 from .herds import KINDS as RAISED, RACK, TRUST, TROUGH, Collect, Fill, Mow, Pen
@@ -37,6 +38,7 @@ ROAD, SOIL, LAKE = GROUNDS = "road", "soil", "lake"      # the same to ask for t
 # what is built, by families: the picture and the name of each, then its places in the order of the bar
 FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "garage", "solar")), "meals": ("family_life", ("shelter", "garden", "pen")),
             "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", GROUNDS)}
+FORESTRY = "fell", "gather"  # the same as a seed in the hand, to mark the plants which are felled or give their seeds
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
@@ -71,6 +73,8 @@ def doing(tr, town, agent):
         return tr("supplying")
     if agent.state == "work" and isinstance(agent.item, Care):
         return tr("caring")
+    if isinstance(agent.item, Fell):
+        return tr("felling" if agent.state == "work" and not isinstance(agent.item, Gather) else "gathering" if isinstance(agent.item, Gather) else "to_fell")
     if isinstance(agent.item, Mow):
         return tr("bringing_hay" if agent.item.full else "to_mow")
     if isinstance(agent.item, Fill):
@@ -207,6 +211,12 @@ def draw_seeds(game, bar, tr):
         for kind in kinds:
             if bar.add(kind, tr(kind), on=kind == game.planting, badge=str(seeds[kind]), dim=not seeds[kind]):
                 game.planting = kind
+        bar.gap()
+        for work, picture in zip(FORESTRY, ("saw", "gather")):
+            ordered = len(game.world.settlement.forest.marks[work])
+            if bar.add(picture, tr(work), on=work == game.planting, badge=str(ordered or "")):
+                game.planting = work
+        kinds += FORESTRY
         if bar.ui.key("b"):
             game.planting = kinds[(kinds.index(game.planting) + 1) % len(kinds)]
         bar.gap()
@@ -297,7 +307,8 @@ def growing(tr, town, x, z):
         return tr("grass_low", left) if left > HIGH else ""
     stage = "ripe" if near.ripe else "young" if near.grown > .3 else "seedling"
     water = "" if near.wet < 0 or near.ripe else tr("thirsty" if town.watering.thirsty(near) else "watered")
-    return tr("growing", tr(near.kind), tr(stage), 100 * near.grown) + water
+    use = tr("gives_wood", timber(near)) + (tr("gives_seeds") if town.forest.good("gather", near) else "") if near.grown > .3 else ""
+    return tr("growing", tr(near.kind), tr(stage), 100 * near.grown) + water + use
 
 
 def describe_engine(tr, town, machines, digger, number):

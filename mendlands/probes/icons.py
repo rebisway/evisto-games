@@ -439,7 +439,24 @@ def hurdle():
     return join((shape, (0, 0, 0), 1, straight), (models_pen.hay(), (.30, -.55, .45), 1.1, straight))
 
 
-PAINT = {"energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+def acorns():
+    """A basket of acorns."""
+    shape = Shape().turned((0, 0, 0), ((.40, 0), (.56, .10), (.62, .42), (.66, .46), (.60, .48), (.55, .36)), "straw", sides=32, tone=.95)
+    for n in range(26):
+        a = n * math.tau / 26
+        shape.bar((.43 * math.sin(a), .02, .43 * math.cos(a)), (.64 * math.sin(a), .44, .64 * math.cos(a)), .022, "wood", 6, 1.1)
+    for n in range(17):
+        a, away = n * 2.4, .46 * math.sqrt(n / 17)
+        x, z, y = away * math.sin(a), away * math.cos(a), .48 - .25 * away
+        shape.loft((x, y, z), ((-.10, .02, .02), (-.05, .075, .075), (.06, .08, .08), (.09, .03, .03)), "carton", (n, .5, .3), 12, 1.1)
+        shape.loft((x, y, z), ((.05, .095, .095), (.10, .08, .08), (.13, .02, .02)), "bark", (n, .5, .3), 12, 1.25)
+    points = [(.62 * math.cos(math.pi * k / 14), .44 + .52 * math.sin(math.pi * k / 14), 0) for k in range(15)]
+    for a, b in zip(points, points[1:]):
+        shape.bar(a, b, .035, "wood", 9, 1.2)
+    return shape
+
+
+PAINT = {"gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "menu": planks, "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,
