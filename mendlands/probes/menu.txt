@@ -11,10 +11,10 @@ shot {out}/first.png
 key enter
 wait 300
 channels "{out}/values.txt" game
-move 512 104
+move 451 104
 wait 20
 shot {out}/bar.png
-click 512 104
+click 451 104
 wait 60
 channels "{out}/values.txt" menu
 shot {out}/menu.png

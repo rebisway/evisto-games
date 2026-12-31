@@ -8,7 +8,7 @@ register(ui)
 for name in ("agents_work", "reason", "ms"):
     ui.register("town_" + name, "out", kind="number")
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 VIEWS = {"near": (56, 97, 200, 16, 14), "work": (88, 118, 40, 25, 45), "gather": (91, 119, 200, 18, 14), "tents": (56, 105, 200, 30, 17), "camp": (66, 98, 35, 38, 60)}
 
 

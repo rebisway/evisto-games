@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.game import SCENE_SHAPE, Game
 from mendlands.quality import LEVELS
-from mendlands.resolution import HELD, LONGEST, STEPS, WAIT, WINDOW, Resolution
+from mendlands.resolution import HELD, LONGEST, SOON, STEPS, WAIT, WINDOW, Resolution
 from mendlands.texts import translator
 from mendlands.window import SHARE
 
@@ -60,6 +60,19 @@ class ResolutionTest(unittest.TestCase):
         first, last = (len(self.play(300, lambda pixels: .021 * pixels)) for _ in range(2))
         self.assertLess(last, first)
         self.assertEqual(LONGEST, self.sharp.wait)
+
+    def test_card_known(self):
+        """The time of the graphics card tells at once whether the pixels are what is slow, and when there is room again."""
+        def play(windows, seconds, card):
+            for _ in range(windows * WINDOW):
+                self.sharp.watch(max(seconds, card * self.sharp.value ** 2 / 1000), LEAST, card * self.sharp.value ** 2)
+            return self.sharp.value
+        self.assertEqual(1., play(20, 1 / 45, 6.))          # the processor is late, not the card
+        self.assertEqual(LEAST, play(4, 1 / 60, 30.))
+        self.assertEqual(1., play(2 * SOON + 1, 1 / 60, 9.))
+        self.sharp.wait, self.sharp.tried, self.sharp.easy = LONGEST, False, 0
+        self.sharp.step = 1
+        self.assertEqual(.85, play(LONGEST - 1, 1 / 60, 15.))   # no room for more: it waits
 
     def test_one_slow_frame(self):
         for n in range(20 * WINDOW):

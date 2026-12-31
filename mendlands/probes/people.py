@@ -10,7 +10,7 @@ register(ui)
 game = Game()
 game.begun = True
 game.world.opening.leave()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.world.clock.paused = True
 town, terrain = game.world.settlement, game.world.terrain
 PLACE = 96., 92.

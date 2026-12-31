@@ -6,8 +6,9 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
-from mendlands.camera import NEAREST, Camera
+from mendlands.camera import HIGHEST, NEAREST, Camera
 from mendlands.flight import DOUBLE, LASTS, DoubleClick
+from mendlands.game import Game
 from mendlands.model import World
 from mendlands.visit import BEYOND, LOW, SHORT, TOP, Visit
 
@@ -114,6 +115,43 @@ class FlightTest(unittest.TestCase):
         visit.next_view(self.town, camera, None)
         self.assertIsNone(visit.view)
         self.assertEqual((100., 120.), (camera.x, camera.z))
+
+
+
+class Held:
+    """The right button of the mouse, as capture_mouse gives it: the moves of the frames to come."""
+    def __init__(self, *moves):
+        self.moves, self.captured = list(moves), True
+
+    def capture_mouse(self, enabled=True, button="left"):
+        self.captured = self.captured and enabled
+        return self.moves.pop(0) if enabled and self.moves else None
+
+
+class TurnTest(unittest.TestCase):
+    def setUp(self):
+        self.game = Game()
+        self.game.chosen = "item", 0
+
+    def test_turned(self):
+        """Held, the button turns the view, tilts it within its bounds, and keeps what is chosen."""
+        camera, ui = self.game.camera, Held(*[(.02, -.01, False, True)] * 10, (0., 0., False, False))
+        yaw, pitch = camera.yaw, camera.pitch
+        while ui.moves:
+            self.game.turn_view(ui)
+        self.assertGreater(camera.yaw, yaw + .5)
+        self.assertGreater(camera.pitch, pitch + .1)
+        self.assertLessEqual(camera.pitch, HIGHEST)
+        self.assertFalse(ui.captured)
+        self.assertEqual(("item", 0), self.game.chosen)
+
+    def test_short_click(self):
+        """Without a move, it puts away what is in the hand, as before."""
+        camera, ui = self.game.camera, Held((0., .001, False, True), (0., 0., False, False))
+        yaw = camera.yaw
+        while ui.moves:
+            self.game.turn_view(ui)
+        self.assertEqual((yaw, None), (camera.yaw, self.game.chosen))
 
 
 if __name__ == "__main__":

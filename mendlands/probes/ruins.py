@@ -5,7 +5,7 @@ from mendlands.game import Game, register
 
 register(ui)
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.world.clock.paused = True
 # x, z, yaw, pitch, distance
 VIEWS = ((396, 200, 60, 24, 75), (194, 312, 115, 14, 62), (196, 290, 60, 10, 24), (398, 222, 30, 14, 22), (418, 210, 340, 35, 24), (202, 209, 240, 30, 20),

@@ -22,3 +22,6 @@ shot {out}/window.png
 key f1
 wait 40
 channels "{out}/values.txt" closed
+key space
+wait 30
+shot {out}/pause.png

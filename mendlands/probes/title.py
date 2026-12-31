@@ -6,7 +6,7 @@ from mendlands.game import Game, register
 register(ui)
 ui.register("nature_left", "out", kind="number")
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.quality.choose("extreme")
 game.begun = True
 game.world.clock.paused = True

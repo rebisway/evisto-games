@@ -5,7 +5,7 @@ from mendlands.game import Game, register
 
 register(ui)
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 # x, z, yaw, pitch, distance
 VIEWS = {"h": (78, 100, 20, 38, 24), "j": (86.5, 101, 200, 32, 9), "k": (72, 104, 20, 22, 9)}
 

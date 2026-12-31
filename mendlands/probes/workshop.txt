@@ -27,7 +27,7 @@ shot {out}/cancel.png
 click 1386 755
 wait 30
 channels "{out}/values.txt" cancelled
-move 711 104
+move 650 104
 wait 30
 shot {out}/name.png
 key j

@@ -11,7 +11,7 @@ for name in ("dirty", "fps", "ms", "worst", "sent"):
     ui.register("quarry_" + name, "out", kind="number")
 game = Game()
 game.camera = Camera(262, 262)
-game.quality.watch = lambda dt: None    # the uploads counted do not depend on the speed of the computer
+game.quality.watch = lambda *_: None    # the uploads counted do not depend on the speed of the computer
 frames, costs = [], []
 before = 0      # uploads when the relief last changed
 

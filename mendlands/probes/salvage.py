@@ -6,7 +6,7 @@ from mendlands.ruins import RUINS
 
 register(ui)
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.world.clock.paused = True
 TRUCK = next(n for n, ruin in enumerate(RUINS) if ruin.kind == "truck")
 STOPS = [100, 30, 0]        # kg left on the truck at each picture

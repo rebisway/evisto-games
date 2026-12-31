@@ -6,7 +6,7 @@ from mendlands.game import Game, register
 register(ui)
 game = Game()
 game.begun = True
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 town, clock = game.world.settlement, game.world.clock
 
 

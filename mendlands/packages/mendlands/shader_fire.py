@@ -6,7 +6,7 @@ FIRE = """
 // Noise of the picture, without the finer sizes
 float gas(vec2 p)
 {
-    return textureLod(image0, (fract(p / CELLS) * CELLS * TEXELS + GUARD) / (CELLS * TEXELS + 2.0 * GUARD), 1.0).r - 0.5;
+    return textureLod(image0, p / CELLS, 1.0).r - 0.5;
 }
 // Heat at a point, in metres from the foot: below 0 out of the flames
 float heat(vec3 q, float time)

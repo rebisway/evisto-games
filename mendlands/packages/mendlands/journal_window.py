@@ -1,7 +1,7 @@
 """The window of the journal: the photograph of a moment, the list of all of them, and the way back to the same point of view."""
 import math
 
-from .photos import HIGH as TALL, WIDE as LONG, opened
+from .photos import HIGH as TALL, WIDE as LONG, Frame
 from .toolbar import EDGE, PALE, TEXT
 from .window import MARGIN, WIDE, Window
 
@@ -16,7 +16,7 @@ class JournalWindow(Window):
     def __init__(self):
         super().__init__()
         self.shown = None           # name of a moment, else the last one
-        self.held = self.colors = None      # the photograph on show, as ui.cells takes it
+        self.frame = Frame()
         self.page = None            # else the one of the last moment
 
     def fill(self, tr, game, journal):
@@ -25,11 +25,7 @@ class JournalWindow(Window):
         name, minutes, view = entries[number]
         y, high = 56, PICTURE * TALL / LONG
         self.box(MARGIN - 3, y - 3, PICTURE + 6, high + 6, "#E9E3D3")
-        if name in photos:
-            if self.held is not photos[name]:
-                self.held, self.colors = photos[name], opened(photos[name])
-            self.ui.cells(self.colors[1], LONG, self.colors[0], low=(MARGIN, self.high - y - high), high=(WIDE - MARGIN, self.high - y))
-        else:
+        if name not in photos or not self.frame.draw(self.ui, photos[name], (MARGIN, self.high - y - high), (WIDE - MARGIN, self.high - y)):
             self.box(MARGIN, y, PICTURE, high, "#2C363C")
             self.text(tr("no_photo"), WIDE / 2, y + high / 2, PALE, .85, "center")
         y += high + 16

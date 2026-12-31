@@ -52,6 +52,12 @@ class Camera:
         if self.approach.over:
             self.approach = None
 
+    def turn(self, yaw, pitch):
+        """Turn around the point looked at, by so many radians."""
+        self.approach = None
+        self.yaw = (self.yaw + yaw) % math.tau
+        self.pitch = min(HIGHEST, max(LOWEST, self.pitch + pitch))
+
     def update(self, terrain, dt, side=0, ahead=0, turn=0, tilt=0, notches=0, aim=None):
         """Apply the inputs of a frame; `aim` is the (x, z) point which the zoom comes closer to."""
         if side or ahead or turn or tilt or notches:

@@ -8,12 +8,12 @@ from mendlands.lake import BANKS, OUTLET, SOURCE
 from mendlands.nature import flourish
 
 register(ui)
-for name in ("fps", "ms", "worst", "draws"):
+for name in ("fps", "ms", "worst", "draws", "card"):
     ui.register("pace_" + name, "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.quality.choose("high")
 town, clock, lake = game.world.settlement, game.world.clock, game.world.settlement.lake
 WOOD = (158, 66, 85, 20, 24)
@@ -55,5 +55,6 @@ def draw(ui):
     if len(times) > 2:
         gaps = sorted(b - a for a, b in zip(times, times[1:]))
         ui.shared["pace_fps"], ui.shared["pace_worst"] = (len(times) - 1) / (times[-1] - times[0]), 1000 * gaps[-1]
+        ui.shared["pace_card"] = ui.gpu_time()
         ui.shared["pace_ms"] = 1000 * sorted(costs)[len(costs) // 2]
     ui.capture_keys(keys=["b"])

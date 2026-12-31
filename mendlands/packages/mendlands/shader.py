@@ -5,10 +5,10 @@
 # param[1].y of the relief: radius of the brush, 25.5 m for 1; its centre then takes the place of the cell under the pointer
 # param[3] of the things: x light of the sun, y -1 for a layer on the ground, or mark, from 0 to 1, 2 bright without light, 3 and more colour of an inhabitant
 # param[3] of the stones and tufts: x light of the sun
-# The picture of the noise: cells along its side, texels along a cell, and texels repeated around it for the smaller sizes
-CELLS, TEXELS, GUARD = 30, 32, 32
+# The picture of the noise, which goes round past its edges: cells along its side, and texels along a cell
+CELLS, TEXELS = 30, 32
 SHADER = """
-const float CELLS = %d.0, TEXELS = %d.0, GUARD = %d.0;
+const float CELLS = %d.0, TEXELS = %d.0;
 const vec3 SUN = vec3(%f, %f, %f);
 const float SIZE = %f, CELL = %f;
 const int OCTAVES = %d;
@@ -80,7 +80,7 @@ float layers(vec2 p, float size)
 {
     float drawn = CLOSE ? smoothstep(0.7, 1.4, size * TEXELS) : 1.0, kept = 0.0;
     if (drawn > 0.0)
-        kept = textureLod(image0, (fract(p / CELLS) * CELLS * TEXELS + GUARD) / (CELLS * TEXELS + 2.0 * GUARD), max(0.0, log2(size * TEXELS))).r;
+        kept = textureLod(image0, p / CELLS, max(0.0, log2(size * TEXELS))).r;
     if (drawn >= 1.0)
         return kept;
     float sum = 0.0, strength = 0.5, whole = 0.5 - exp2(float(-OCTAVES - 1)), period = CELLS;

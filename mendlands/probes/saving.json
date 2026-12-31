@@ -36,7 +36,7 @@
       "snapshot": "resumed",
       "channel": "mendlands_paused",
       "op": "eq",
-      "value": 1
+      "value": 0
     },
     {
       "snapshot": "resumed",

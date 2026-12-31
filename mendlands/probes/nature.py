@@ -9,7 +9,7 @@ register(ui)
 ui.register("nature_left", "out", kind="number")
 game = Game()
 flourish(game.world.settlement)
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.world.clock.paused = True
 # x, z, metres above the ground, direction and slope of the look in degrees, None for the usual camera
 VIEWS = [(128, 82, 9, 122, -12), (142, 70, 1.65, 118, -4), (150, 63, 1.65, 105, -14), (132, 74, 1.2, 100, -6), (196, 36, 1.65, 300, 2), (88, 92, 1.65, 112, 2),

@@ -21,7 +21,7 @@ from .missions_window import STUCK, Guide, MissionsWindow
 from .model import World
 from .nature_view import NatureView
 from .papers_window import PapersWindow
-from .photos import HIGH as TALL, WIDE as LONG, PhotoCamera, Photos, opened
+from .photos import HIGH as TALL, WIDE as LONG, Frame, PhotoCamera, Photos
 from .pipes import SAME
 from .places import PLANS
 from .pollution import ACRE, SPOTS
@@ -50,12 +50,14 @@ DAY_KEY = "mendlands_day_choice"         # in ui.data, kept with the presentatio
 PAGES = "missions", "knowledge", "priorities", "journal", "papers", "tank", "commands"       # windows which belong to no place
 SCENE_HEIGHT = 594
 PHOTO = 800.                # units of the width of a photograph beside the scene
-PHOTO_WIDE, PHOTO_HIGH = .19, 100       # of a photograph, against the widget and in the units of a height
+PHOTO_WIDE, PHOTO_HIGH = .38, 200       # of a photograph, against the widget and in the units of a height
 SCENE_SHAPE = .4854         # the same, against the width of the widget
 CAMP = (66., 98.)            # first point looked at
 BRUSH = 5.                  # metres around the pointer, to mark the waste
 HOLE = 1.2                  # the same to show where a seed goes, and to take it back
 URGENT = "parched", "hungry"      # alerts which cannot wait
+TURNED, TILTED = 4., 2.4    # radians for a move of the mouse as wide as the scene
+STILL = .006                # part of this width under which the mouse has not moved
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
@@ -96,7 +98,7 @@ class Game:
         self.weather = Weather()
         self.sounds, self.photos = Sounds(played), Photos()
         self.message = Message()    # that of the last frame, shown on the bar of this one
-        self.framed = None, None    # the photograph on show in a scene, as ui.cells takes it
+        self.framed = Frame()       # the photograph on show in a scene
         self.film = None            # the scene which is shown instead of the game
         self.due = None             # name of the mission whose scene waits for the player to be free
         self.things = Things()
@@ -122,6 +124,7 @@ class Game:
         self.hovered = self.selected = None
         self.aim = None
         self.left_down = False
+        self.dragged = 0.           # how far the mouse has gone with its right button held, in widths of the scene
         self.double = DoubleClick()
 
     def draw(self, ui):
@@ -129,6 +132,7 @@ class Game:
             self.begun = True
             resumed = self.saving.resume(ui, self.camera)
             self.world, self.film = resumed or self.world, None if resumed or not self.played else Film(arrival())
+            self.world.clock.paused = False
             self.photos.find(ui, self.world.journal.book)
         ui.capture_keys(keys=list(KEYS))
         dt = ui.dt()
@@ -146,7 +150,7 @@ class Game:
         self.begin_scene()
         self.move_camera(ui, dt)
         camera = self.seen_by
-        self.quality.watch(dt)
+        self.quality.watch(dt, ui.gpu_time())
         hovered = self.hovered
         brush = (BRUSH if self.collecting else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else MOUND_WIDE if self.placing == MOUND else 0) if self.aim else 0
         if brush:
@@ -158,13 +162,15 @@ class Game:
         self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
                                           hovered, self.selected, SCENE_HEIGHT, things, brush, self.nature.mirror,
                                           self.sunlight(dt), self.quality.resolution.value))
+        if self.world.clock.paused:
+            self.draw_pause(ui, translator(ui.lang))
         opened = self.opened
         if opened:                  # its window lies over the right of the scene, and takes the pointer there
             ui.begin_overlay("window", width=SHARE, edge=1, pinned=True)
             if not self.windows[opened.kind].draw(ui, translator(ui.lang), self, opened, SCENE_SHAPE / SHARE):
                 self.chosen = None
             ui.end_overlay()
-        turning = self.visit.look(ui, not (self.collecting or self.planting or self.placing))
+        turning = self.visit.look(ui, not (self.collecting or self.planting or self.placing)) if self.visit.view else self.turn_view(ui)
         self.approach(turning or self.left_down)
         if ui.key("escape") or ui.key("6") and self.chosen == ("tank", 0):
             if self.busy or self.visit.view:
@@ -226,6 +232,33 @@ class Game:
             self.visit.fly_to(self.world.terrain, *aim)
         elif aim:
             self.camera.fly_to(*aim)
+
+    def draw_pause(self, ui, tr):
+        """The word in the middle of the scene, which stays seen under it."""
+        shift = 50 * SHARE if self.opened else 0.       # in the middle of what a window leaves
+        ui.begin_canvas((0, 100), (0, 100 * SCENE_SHAPE), over=True)
+        x, y = 50 - shift, 50 * SCENE_SHAPE
+        ui.polygon([(x - 17, y - 5.5), (x + 17, y - 5.5), (x + 17, y + 6.5), (x - 17, y + 6.5)], "#11171AB0", "#FFC84A", 2)
+        ui.label(tr("paused"), (x, y + 1.6), "#FFF6E2", 5., "center")
+        ui.label(tr("paused_more"), (x, y - 3.2), "#C3CDCF", 1.1, "center")
+        ui.end_canvas()
+
+    def turn_view(self, ui):
+        """From above: the right button turns and tilts the view while it is held. When the mouse has not moved, it puts away what is in the hand."""
+        moves = ui.capture_mouse(button="right")
+        if not moves:
+            self.dragged = 0.
+            return False
+        dx, dy, _, held = moves
+        self.dragged += abs(dx) + abs(dy)
+        if self.dragged > STILL:
+            self.camera.turn(TURNED * dx, -TILTED * dy)
+        if not held:
+            ui.capture_mouse(False)
+            if self.dragged <= STILL:
+                self.clear()
+            self.dragged = 0.
+        return False
 
     def keep_chosen(self):
         """The numbers of the places change when one of them goes away: go on with the one which was chosen, or with nothing."""
@@ -365,12 +398,9 @@ class Game:
 
     def draw_photo(self, ui, photo, label):
         """A photograph as high as the scene beside it."""
-        if self.framed[0] is not photo:
-            self.framed = photo, opened(photo)
-        palette, numbers = self.framed[1]
         ui.begin_canvas((0, PHOTO), (0, PHOTO * 2 * SCENE_SHAPE), height=2 * SCENE_SHAPE, background="#1B2226")
         high, middle = PHOTO * TALL / LONG, PHOTO * SCENE_SHAPE
-        ui.cells(numbers, LONG, palette, low=(8, middle - high / 2 + 8), high=(PHOTO - 8, middle + high / 2 - 8))
+        self.framed.draw(ui, photo, (8, middle - high / 2 + 8), (PHOTO - 8, middle + high / 2 - 8))
         ui.label(label, (PHOTO / 2, middle - high / 2 - 24), TEXT, 1.1, "center")
         ui.end_canvas()
 
@@ -471,6 +501,7 @@ class Game:
         self.things.hoist.way = None
         self.things.forget()
         self.renderer.measured = None
+        self.world.clock.paused = False     # nobody expects a game which does not move
         self.clear()
         self.begun, self.film, self.due = True, None, None
 
@@ -500,13 +531,13 @@ class Game:
         opening = self.world.opening
         opening.watch(self)
         Panel.lights = opening.lights(self)
-        if bar.add("play" if clock.paused else "pause", tr("go_on" if clock.paused else "stop"), tr("space"), on=clock.paused) or ui.key("space"):
+        if bar.add("speed", tr("speed", clock.speed), "1–4", badge=f"×{clock.speed}"):      # as its keys, it puts an end to a pause
+            clock.speed, clock.paused = SPEEDS[(SPEEDS.index(clock.speed) + 1) % len(SPEEDS)], False
+        if ui.key("space"):
             clock.paused = not clock.paused
-        if bar.add("speed", tr("speed", clock.speed), "1–4", badge=f"×{clock.speed}"):
-            clock.speed = SPEEDS[(SPEEDS.index(clock.speed) + 1) % len(SPEEDS)]
         for key, speed in enumerate(SPEEDS, 1):
             if ui.key(str(key)):
-                clock.speed = speed
+                clock.speed, clock.paused = speed, False
         saved = ui.data.get(DAY_KEY)
         clock.day_seconds = saved if saved in DAY_LENGTHS else DEFAULT_DAY
         if bar.add("day", tr("day", clock.day_seconds // 60), "T", badge=f"{clock.day_seconds // 60} min"):
@@ -530,7 +561,7 @@ class Game:
         town = self.world.settlement
         if ui.key("f"):
             ui.data[RATE_KEY] = not ui.data.get(RATE_KEY)
-        last = ((tr("rate", self.rate.fps, self.rate.worst), PALE) if ui.data.get(RATE_KEY)
+        last = ((tr("rate", self.rate.fps, self.rate.worst) + (tr("card", card) if (card := ui.gpu_time()) else ""), PALE) if ui.data.get(RATE_KEY)
                 else (tr("trees", town.nature.trees, 100 * town.nature.living), GOOD))
         bar.figures((self.when(tr) + tr("meals", int(town.meals.portions)), SHORT if town.meals.low else TEXT), (tr("depot", town.yard.total, town.yard.capacity, town.left), TEXT), last, self.guide.line(tr, self.world.missions))
         self.show_message(bar, tr, opening)
@@ -575,7 +606,7 @@ class Game:
 
     def point(self, ui, hit):
         """Follow the pointer: a left press selects what is there, or marks the waste around while collecting;
-        the right button clears everything."""
+        the right button clears everything, see turn_view() from above."""
         before, self.hovered, self.aim = self.aim, None, None
         left = right = False
         seen = None
@@ -627,7 +658,7 @@ class Game:
             if self.aim and near_pond(*self.aim):
                 self.world.settlement.records["water_found"] = 1
             self.selected = None if self.chosen or self.visit.view else self.hovered
-        if right:
+        if right and self.visit.view:
             self.clear()
         if self.visit.view:         # no cell under the pointer on foot
             self.hovered = None

@@ -1,11 +1,13 @@
 """The journal, its photographs, the sounds and the hour of the shader."""
 from array import array
+from base64 import b64encode
 from pathlib import Path
 import json
 import math
 import sys
 import unittest
 import wave
+import zlib
 from unittest.mock import patch
 
 ROOT = Path(__file__).parents[1]
@@ -15,7 +17,7 @@ from mendlands.camp import FIRE
 from mendlands.game import Game
 from mendlands.journal import MOMENTS
 from mendlands.nature import flourish
-from mendlands.photos import COLORS, HIGH, WIDE, PhotoCamera, Photos, opened, quantized
+from mendlands.photos import COLORS, HIGH, KEPT, WIDE, PhotoCamera, Photos, opened
 from mendlands.record import pack, unpack
 from mendlands.sky import LEAN, NOON, light, night
 from mendlands.sounds import CHOICES, LOOPS, MUSIC, SIDE, Sounds, heard_from
@@ -29,6 +31,7 @@ class Saves:
 
     def __init__(self):
         self.kept, self.heard, self.sides = {}, [], []
+        self.pictures, self.drawn = set(), set()
 
     def saves(self, name):
         return [{"version": n} for n in sorted(self.kept.get(name, {}))]
@@ -40,7 +43,17 @@ class Saves:
         kept = self.kept.setdefault(name, {})
         version = version or max(kept, default=0) + 1
         kept[version] = json.dumps(value)
+        for old in sorted(kept)[:-keep] if keep else ():
+            del kept[old]
         return version
+
+    def save_picture(self, name, scene):
+        if scene in self.drawn:
+            self.pictures.add(name)
+        return scene in self.drawn
+
+    def delete_save(self, name, version=None):
+        self.pictures.discard(name)
 
     def sound(self, file, volume=1., loop=False, pan=0., pitch=1.):
         self.sides.append((Path(file).stem, pan, pitch))
@@ -56,6 +69,7 @@ class JournalTest(unittest.TestCase):
         self.world, self.camera, self.journal = self.game.world, self.game.camera, self.game.world.journal
         self.town = self.world.settlement
         self.camera.update(self.world.terrain, 1)
+        self.game.nature.missing = self.game.nature.wanted = []
 
     def names(self, world=None):
         return [name for name, *_ in (world or self.world).journal.entries]
@@ -98,23 +112,57 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(["arrival", "dry_hollow"], self.names(unpack(saved, self.camera)))
 
     def test_photographs(self):
-        """A picture keeps its colours, and is found again with its own game only."""
-        pixels = [(i / WIDE, j / HIGH, .5, 1.) for j in range(HIGH) for i in range(WIDE)]
-        photo = quantized(pixels)
-        palette, numbers = opened(photo)
-        self.assertEqual((COLORS, WIDE * HIGH), (len(palette), len(numbers)))
-        for n in range(0, len(pixels), 997):
-            color = palette[numbers[n]]
-            for k in range(3):
-                self.assertAlmostEqual(pixels[n][k], int(color[1 + 2 * k:3 + 2 * k], 16) / 255, delta=.07)
-        ui, photos = Saves(), Photos()
-        photos.book, photos.taken = 7, {"arrival": photo}
-        photos.keep(ui, "")
+        """The pictures are found again with their own game only, and go away with the oldest album."""
+        ui, photos, game = Saves(), Photos(), self.game
+        self.journal.watch(self.world)
+        self.journal.book = photos.book = 7
+        game.renderer.sky = game.renderer.country = 0           # ready
+        game.prepare = lambda *_: []
+        game.photograph = lambda ui, camera, name: ui.drawn.add(name)
+        for _ in range(200):
+            photos.step(ui, game)
+        self.assertEqual([], self.journal.fresh)
+        self.assertEqual({name: f"saved:mendlands_photo_7_{name}" for name in ("arrival", "dry_hollow")}, photos.taken)
+        self.assertEqual({"mendlands_photo_7_arrival", "mendlands_photo_7_dry_hollow"}, ui.pictures)
         again = Photos()
         again.find(ui, 7)
         self.assertEqual(photos.taken, again.taken)
         again.find(ui, 8)
         self.assertEqual({}, again.taken)
+        for book in range(8, 8 + KEPT):
+            other = Photos()
+            other.find(ui, book)
+            other.taken = {"arrival": other.file("arrival")}
+            ui.pictures.add(f"mendlands_photo_{book}_arrival")
+            other.keep(ui, "")
+        self.assertEqual({f"mendlands_photo_{book}_arrival" for book in range(8, 8 + KEPT)}, ui.pictures)
+
+    def test_no_picture(self):
+        """The game goes on when the graphics card or the disk gives nothing."""
+        ui, photos = Saves(), Photos()
+        self.journal.watch(self.world)
+        self.journal.book = photos.book = 7
+        self.game.renderer.sky = self.game.renderer.country = 0
+        self.game.prepare = self.game.photograph = lambda *_: []
+        for _ in range(400):
+            photos.step(ui, self.game)
+        self.assertEqual(([], {}), (self.journal.fresh, photos.taken))
+
+    def test_old_photographs(self):
+        """Those of the first games, with 256 colours, are still there, and stay when others come."""
+        old = bytes(range(256)) * 3 + bytes(n % COLORS for n in range(WIDE * HIGH))
+        ui = Saves()
+        ui.save("mendlands_album", {"book": 7, "photos": {"arrival": b64encode(zlib.compress(old)).decode()}})
+        photos = Photos()
+        photos.find(ui, 7)
+        self.assertEqual({"arrival": old}, photos.taken)
+        palette, numbers = opened(old)
+        self.assertEqual((COLORS, WIDE * HIGH), (len(palette), len(numbers)))
+        photos.taken["spring"] = photos.file("spring")
+        photos.keep(ui, "")
+        again = Photos()
+        again.find(ui, 7)
+        self.assertEqual(photos.taken, again.taken)
 
     def test_window(self):
         self.journal.watch(self.world)

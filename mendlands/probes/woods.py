@@ -14,7 +14,7 @@ for name in ("fps", "left", "triangles"):
 game = Game()
 game.begun = True
 game.world.opening.leave()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.quality.choose("high")
 town, clock, nature = game.world.settlement, game.world.clock, game.nature
 flourish(town, count=420)

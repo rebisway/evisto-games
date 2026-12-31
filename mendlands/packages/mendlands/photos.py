@@ -1,7 +1,6 @@
-"""The photographs of the journal: a small picture of the scene, read back from the graphics card, then kept with 256 colours
-in a save of its own."""
-from base64 import b64decode, b64encode
-from collections import Counter
+"""The photographs of the journal: a small picture of the scene, kept beside the saves by ui.save_picture. Those of the first games
+had 256 colours, in a save of their own: they are still shown."""
+from base64 import b64decode
 import math
 import time
 import zlib
@@ -10,13 +9,13 @@ from .camera import Camera
 
 NAME = "mendlands_photo"            # of the pass
 SAVE = "mendlands_album"            # of the saves
-WIDE, HIGH = 320, 180               # pixels
-BATCH = 10000                       # pixels read in a frame
+PICTURE = "mendlands_photo_{0}_{1}"  # of the pictures: number of the game, then name of the moment
+WIDE, HIGH = 320, 180               # pixels of an old one, and the shape of them all
 SETTLED = 24                        # frames before a photograph is taken, for the models to come
 LONGEST = 400                       # the same at most
-KEPT = 3                            # albums
-COLORS = 256                        # of a photograph
-PLACES = [((i + .5) / WIDE, (j + .5) / HIGH) for j in range(HIGH) for i in range(WIDE)]
+TRIES = 30                          # frames after which one goes on without a picture
+KEPT = 10                           # albums
+COLORS = 256                        # of an old photograph
 
 
 class PhotoCamera(Camera):
@@ -34,43 +33,29 @@ class PhotoCamera(Camera):
         return self.eye
 
 
-def quantized(pixels):
-    """256 colours well chosen for a list of (r, g, b, a) between 0 and 1: their 768 bytes, then the number of one for each pixel, row by row."""
-    keys = [int(31.99 * min(1., max(0., r))) << 10 | int(31.99 * min(1., max(0., g))) << 5 | int(31.99 * min(1., max(0., b))) for r, g, b, _ in pixels]
-    # the boxes of colours which hold the most, and the widest ones, are cut in two in their middle
-    boxes = [[(key >> 10, key >> 5 & 31, key & 31, count) for key, count in Counter(keys).items()]]
-    sizes = [weight(boxes[0])]
-    while len(boxes) < COLORS and max(sizes)[0] > 0:
-        n = max(range(len(boxes)), key=lambda n: sizes[n])
-        box, axis = boxes[n], sizes[n][1]
-        box.sort(key=lambda color: color[axis])
-        half, seen, cut = sum(color[3] for color in box) / 2, 0, 1
-        for cut, color in enumerate(box[:-1], 1):
-            seen += color[3]
-            if seen >= half:
-                break
-        boxes[n:n + 1] = box[:cut], box[cut:]
-        sizes[n:n + 1] = weight(boxes[n]), weight(boxes[n + 1])
-    numbers, palette = {}, bytearray()
-    for n, box in enumerate(boxes):
-        many = sum(color[3] for color in box)
-        palette.extend(round(255 / 31 * sum(color[axis] * color[3] for color in box) / many) for axis in range(3))
-        for r, g, b, _ in box:
-            numbers[r << 10 | g << 5 | b] = n
-    return bytes(palette).ljust(3 * COLORS, b"\0") + bytes(numbers[key] for key in keys)
-
-
-def weight(box):
-    """(how much a box of colours needs to be cut, along which axis)"""
-    if len(box) < 2:
-        return 0, 0
-    wide, axis = max((max(color[axis] for color in box) - min(color[axis] for color in box), axis) for axis in range(3))
-    return wide * math.sqrt(sum(color[3] for color in box)), axis
-
-
 def opened(photo):
-    """(palette, numbers of its colours) for ui.cells."""
+    """(palette, numbers of its colours) of an old photograph, for ui.cells: 768 bytes, then the number of a colour for each pixel."""
     return [f"#{photo[n]:02X}{photo[n + 1]:02X}{photo[n + 2]:02X}" for n in range(0, 3 * COLORS, 3)], photo[3 * COLORS:]
+
+
+class Frame:
+    """A photograph on show on a canvas."""
+
+    def __init__(self):
+        self.photo = self.colors = None
+
+    def draw(self, ui, photo, low, high):
+        """Between two corners. False when its file is not there any more."""
+        if isinstance(photo, str):
+            try:
+                ui.sprite(photo, ((low[0] + high[0]) / 2, (low[1] + high[1]) / 2), width=high[0] - low[0], height=high[1] - low[1])
+            except ValueError:
+                return False
+            return True
+        if self.photo is not photo:
+            self.photo, self.colors = photo, opened(photo)
+        ui.cells(self.colors[1], WIDE, self.colors[0], low=low, high=high)
+        return True
 
 
 class Photos:
@@ -78,16 +63,17 @@ class Photos:
         self.forget()
 
     def forget(self):
-        self.taken = {}             # by name of the moment, see quantized()
+        self.taken = {}             # by name of the moment: a file for ui.sprite, or the bytes of an old one
+        self.old = {}               # the photographs with 256 colours, as they were saved
         self.version = None         # of the album in the saves
         self.book = None
         self.waiting = 0            # frames
         self.busy = False           # models are still to come
-        self.reading = None         # name, and what is read of it so far
+        self.drawn = None           # name of the one which is drawn, not kept yet
 
     def pause(self):
-        """The scene is not drawn any more: a photograph which was being read is taken again later."""
-        self.reading, self.waiting = None, 0
+        """The scene is not drawn any more: a photograph which was not kept is taken again later."""
+        self.drawn, self.waiting = None, 0
 
     def find(self, ui, book):
         """The album of a game which goes on."""
@@ -98,26 +84,37 @@ class Photos:
                 album = ui.load(SAVE, saved["version"])
                 if album["book"] == book:
                     self.version = saved["version"]
-                    self.taken = {name: zlib.decompress(b64decode(data)) for name, data in album["photos"].items()}
-                    self.taken = {name: data for name, data in self.taken.items() if len(data) == 3 * COLORS + WIDE * HIGH}
+                    self.old = album.get("photos", {})
+                    taken = {name: zlib.decompress(b64decode(data)) for name, data in self.old.items()}
+                    self.taken = {name: data for name, data in taken.items() if len(data) == 3 * COLORS + WIDE * HIGH}
+                    self.taken |= {name: self.file(name) for name in album.get("pictures", ())}
                     return
         except (ValueError, KeyError, TypeError, AttributeError, zlib.error):
             self.taken = {}
 
+    def file(self, name):
+        return "saved:" + PICTURE.format(self.book, name)
+
     def keep(self, ui, label):
-        album = {"book": self.book, "photos": {name: b64encode(zlib.compress(data)).decode() for name, data in self.taken.items()}}
+        """Write which pictures there are. The oldest album goes away with its own when there are too many."""
+        album = {"book": self.book, "photos": self.old, "pictures": [name for name, photo in self.taken.items() if isinstance(photo, str)]}
         try:
+            albums = ui.saves(SAVE)
+            if self.version is None and len(albums) >= KEPT:
+                gone = ui.load(SAVE, albums[0]["version"])
+                for name in gone.get("pictures", ()):
+                    ui.delete_save(PICTURE.format(gone["book"], name))
             self.version = ui.save(SAVE, album, version=self.version, label=label, keep=KEPT)
         except ValueError:
             pass                    # the game itself tells that nothing is saved
 
     def step(self, ui, game):
-        """Take the next photograph, a piece in each frame. The scene is drawn a second time for it, once."""
+        """Take the next photograph. The scene is drawn a second time for it, once."""
         journal = game.world.journal
         if not journal.book:
             journal.book = self.book = int(time.time())
             journal.watch(game.world)
-        if self.reading is None:
+        if self.drawn is None:
             if not journal.fresh:
                 return
             if not game.renderer.ready:
@@ -136,18 +133,18 @@ class Photos:
                 self.busy = bool(game.nature.missing or game.nature.wanted)
                 return
             game.photograph(ui, camera, NAME)
-            self.reading, self.waiting = (name, []), 0
+            self.drawn, self.waiting = name, 0
             return
-        name, pixels = self.reading
-        found = ui.read(NAME, PLACES[len(pixels):len(pixels) + BATCH])
-        if not found:
-            self.waiting += 1
-            if self.waiting > 30:       # the graphics card gives nothing back: go on without a picture
-                self.reading = None
-                journal.fresh.remove(name)
+        self.waiting += 1
+        name = self.drawn
+        try:
+            kept = ui.save_picture(PICTURE.format(self.book, name), NAME)
+        except ValueError:          # nothing can be written: the game itself tells it
+            kept, self.waiting = False, TRIES
+        if not kept and self.waiting < TRIES:
             return
-        pixels += found
-        if len(pixels) >= WIDE * HIGH:
-            self.taken[name], self.reading, self.waiting = quantized(pixels), None, 0
-            journal.fresh.remove(name)
+        self.drawn, self.waiting = None, 0
+        journal.fresh.remove(name)
+        if kept:
+            self.taken[name] = self.file(name)
             self.keep(ui, game.when(lambda key, *values: "{0} {1:02d}:{2:02d}".format(*values) if values else ""))

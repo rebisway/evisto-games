@@ -15,7 +15,7 @@ from mendlands.walker import VISITOR
 
 register(ui)
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 WIDE = .0540
 seen, white, meshes = 0, False, {}
 

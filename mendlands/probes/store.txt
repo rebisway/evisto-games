@@ -7,9 +7,9 @@ wait 120
 goto {slide}
 wait 400
 channels "{out}/values.txt" start
-move 773 104
+move 712 104
 wait 20
-click 773 104
+click 712 104
 wait 40
 channels "{out}/values.txt" opened
 move 1370 340

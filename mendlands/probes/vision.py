@@ -10,7 +10,7 @@ register(ui)
 ui.register("vision_left", "out", kind="number")
 game = Game()
 game.begun = True
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.quality.choose("extreme")
 game.world.clock.paused = True
 town, terrain, camera, lake = game.world.settlement, game.world.terrain, game.camera, game.world.settlement.lake

@@ -9,7 +9,7 @@ from mendlands.road import PIECES, SOFT
 register(ui)
 game = Game()
 game.begun = True
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 town = game.world.settlement
 for item in town.items:
     item.gone |= item.ruin is None and math.dist((item.x, item.z), (90, 105)) < 40

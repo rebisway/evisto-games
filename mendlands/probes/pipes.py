@@ -7,7 +7,7 @@ from mendlands.game import Game, register
 
 register(ui)
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 town, terrain = game.world.settlement, game.world.terrain
 town.build("craft_shop", 72., 104., math.pi)
 shop = town.yard.places[-1]

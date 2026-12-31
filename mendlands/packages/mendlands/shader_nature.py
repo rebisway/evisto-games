@@ -14,7 +14,7 @@ const vec3 LIGHT[17] = vec3[17](vec3(0.43, 0.48, 0.24), vec3(0.50, 0.54, 0.30), 
 // The noise as it is in the picture
 float kept(vec2 p, float size)
 {
-    return textureLod(image0, (fract(p / CELLS) * CELLS * TEXELS + GUARD) / (CELLS * TEXELS + 2.0 * GUARD), max(0.0, log2(size * TEXELS))).r;
+    return textureLod(image0, p / CELLS, max(0.0, log2(size * TEXELS))).r;
 }
 vec3 heaven(vec3 way, float size)
 {

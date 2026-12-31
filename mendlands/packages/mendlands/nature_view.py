@@ -29,6 +29,7 @@ WOOD = 32.                  # metres along the side of the squares of plants loo
 TREE, LOW = 1, 2            # how the wind moves them, see shader_wind.py
 TALLEST = 14.               # metres from the ground to the top of a tree
 SHORE = 60.                 # metres from the pond where what stands is reflected
+CAST = 2                    # degrees by which the tree which casts a shadow is simpler than the one which is seen
 
 
 class NatureView:
@@ -91,7 +92,7 @@ class NatureView:
 
     def trees(self, ui, camera, sees, level, simpler=0, near=None):
         """Draws of the plants in the picture, or of those `near` a point, `simpler` by some degrees. They only change with
-        the view, the plants and the models."""
+        the view, the plants and the models. With true shadows, simpler trees which are not drawn cast them."""
         eye, moss = camera.eye, float(self.nature.terrain.water > LEVEL - 1)    # the boulders are bare until the pond is back
         state = eye, camera.target, level, self.grown, moss, len(self.meshes)
         known, found = self.groves.get(near, (None, None))
@@ -105,18 +106,24 @@ class NatureView:
             for plant in plants:
                 high, radius, _ = KINDS[plant.kind]
                 y, size = plant.y + high * plant.size, plant.size
-                if sees(plant.x, y, plant.z, 1.7 * max(high, radius) * size) or level.shadow and not near and falls(plant, sees):
+                seen = sees(plant.x, y, plant.z, 1.7 * max(high, radius) * size)
+                casts = level.shadow and not near and (seen or falls(plant, sees))
+                if seen or casts:
                     away = math.dist((plant.x, y, plant.z), eye) / (level.plants * size)
                     if plant.kind in ("bush", "rock"):
                         away *= 1.7
                     fine = min(COARSEST, simpler + sum(away > start for start in NEARER))
-                    groups.setdefault((fine, plant.kind, plant.look), array("f")).extend((plant.x, plant.y, plant.z, size, *yaw(plant.turn)))
+                    place = plant.x, plant.y, plant.z, size, *yaw(plant.turn)
+                    if seen:
+                        groups.setdefault((fine, plant.kind, plant.look, False), array("f")).extend(place)
+                    if casts:
+                        groups.setdefault((min(COARSEST, fine + CAST), plant.kind, plant.look, True), array("f")).extend(place)
         found = []
-        for (fine, kind, look), places in sorted(groups.items()):
+        for (fine, kind, look, cast), places in sorted(groups.items()):
             mesh = self.mesh((kind, look), fine)
             if mesh is not None:
-                found.append({"mesh": mesh, "transforms": self.copies.put(ui, (near, fine, kind, look), places), "color": PLANT,
-                              "params": (1, moss, 0 if kind == "rock" else TREE, 0), "pick": False})
+                found.append({"mesh": mesh, "transforms": self.copies.put(ui, (near, fine, kind, look, cast), places), "color": PLANT,
+                              "params": (1, moss, 0 if kind == "rock" else TREE, 0), "pick": False, "shadow": cast, "shown": not cast})
         self.groves[near] = None if len(self.wanted) > missing else state, found
         return found
 

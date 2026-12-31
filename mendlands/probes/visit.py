@@ -6,7 +6,7 @@ from mendlands.game import Game, register
 register(ui)
 ui.register("visit_mouse", "out", kind="number")
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 game.world.clock.paused = True
 
 

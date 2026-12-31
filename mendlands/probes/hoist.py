@@ -10,7 +10,7 @@ for name in ("raised", "strain", "done"):
 game = Game()
 game.begun = True
 game.world.opening.leave()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 town, hoist = game.world.settlement, game.world.settlement.hoist
 town.meals.portions = 900.
 hoist.build()

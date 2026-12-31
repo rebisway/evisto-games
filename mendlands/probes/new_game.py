@@ -8,7 +8,7 @@ ui.register("asking", "out", kind="number")
 game, title = Game(), Title()
 title.shown = False
 game.begun = True
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 first = game.world
 
 

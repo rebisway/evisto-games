@@ -6,7 +6,7 @@ from mendlands.game import Game, register
 
 register(ui)
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 camera = game.camera
 camera.x, camera.z, camera.yaw, camera.pitch = *FIRE, math.radians(20), math.radians(12)
 camera.distance = camera.wanted = 4.

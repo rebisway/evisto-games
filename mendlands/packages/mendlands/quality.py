@@ -57,8 +57,9 @@ class Quality:
     def following(self):
         return CHOICES[(CHOICES.index(self.choice) + 1) % len(CHOICES)]
 
-    def watch(self, dt):
-        self.resolution.watch(dt, self.level.least)
+    def watch(self, dt, card=0.):
+        """Count a frame of `dt` seconds, which took `card` milliseconds to the graphics card when it is known."""
+        self.resolution.watch(dt, self.level.least, card)
         if self.choice != "auto":
             return
         self.seen += 1

@@ -5,7 +5,7 @@ from mendlands.game import Game, register
 
 register(ui)
 game = Game()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 town = game.world.settlement
 for kind, x, z in (("storage", 84., 98.), ("craft_shop", 72., 104.)):
     town.build(kind, x, z, math.pi)

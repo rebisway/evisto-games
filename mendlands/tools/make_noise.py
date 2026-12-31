@@ -8,7 +8,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
-from mendlands.shader import CELLS, GUARD, TEXELS
+from mendlands.shader import CELLS, TEXELS
 
 OCTAVES = 5
 INSIDE = CELLS * TEXELS         # texels before the noise comes back
@@ -48,13 +48,11 @@ def rows():
     whole = .5 - 2 ** (-OCTAVES - 1)
     for lines in zip(*(octave(k) for k in range(OCTAVES))):
         line = bytes(round(255 * min(1, max(0, .5 + 1.35 * (sum(v / 2 ** (k + 1) for k, v in enumerate(point)) - whole)))) for point in zip(*lines))
-        yield line[-GUARD:] + line + line[:GUARD]
+        yield line
 
 
 def main():
-    inside = list(rows())
-    picture = inside[-GUARD:] + inside + inside[:GUARD]
-    side = INSIDE + 2 * GUARD
+    picture, side = rows(), INSIDE
 
     def part(name, data):
         return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))

@@ -9,7 +9,7 @@ from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
 from .pond import POND, WIDE
-from .shader import CELLS, GUARD, SHADER, TEXELS
+from .shader import CELLS, SHADER, TEXELS
 from .shader_fire import fire
 from .shader_nature import nature
 from .shader_people import BONES, SHADE
@@ -172,7 +172,7 @@ class Renderer:
         in cells. `mirror` holds what the pond reflects, when it is seen, `sun` the hour, see sky.py, `resolution` the part of the pixels worked out along a side. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9) + fire()).replace("// PEOPLE", BONES + SHADE) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9) + fire()).replace("// PEOPLE", BONES + SHADE) % (CELLS, TEXELS, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()),
                                     "%.2f, %.2f, %.2f" % (FIRE[0], terrain.height(*FIRE) + 1.1, FIRE[1]), LEAN)
         if terrain.cast != bool(level.shadow):
@@ -191,9 +191,9 @@ class Renderer:
             under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
             ui.scene3d([*mirror, {"mesh": self.sky, "at": under[0], "scale": 1.2 * HORIZON, "color": "#FFFFFF"}], eye=under[0], target=under[1],
                        fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=REFLECTED, height=REFLECTED * height, background=SKY, shader=self.shader,
-                       images=(NOISE, NOISE), vertex=WIND, name=MIRROR, shown=False, light=sun)
+                       images=(NOISE, NOISE), repeat=True, vertex=WIND, name=MIRROR, shown=False, light=sun)
         hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
-                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,
+                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), repeat=True, hover=True,
                          samples=level.samples, vertex=WIND, light=sun,
                          shadow=(*camera.shaded(terrain), level.shadow) if level.shadow else None, resolution=resolution)
         if not hit:
@@ -204,7 +204,7 @@ class Renderer:
     def photograph(self, ui, terrain, camera, level, things, sun, name, wide, high):
         """The same scene in a small picture which is not shown, a pass of this name."""
         ui.scene3d(self.compose(terrain, camera, level, (*NOWHERE, *NOWHERE), things, 0), eye=camera.eye, target=camera.target, fov=camera.fov, near=camera.nearest,
-                   far=2 * HORIZON, width=wide, height=high, background=SKY, shader=self.shader, images=(NOISE, NOISE), samples=4, vertex=WIND, light=sun, name=name, shown=False)
+                   far=2 * HORIZON, width=wide, height=high, background=SKY, shader=self.shader, images=(NOISE, NOISE), repeat=True, samples=4, vertex=WIND, light=sun, name=name, shown=False)
 
     @property
     def ready(self):

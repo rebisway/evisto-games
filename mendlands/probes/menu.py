@@ -6,7 +6,7 @@ register(ui)
 for name in ("shown", "listed", "saved", "frames"):
     ui.register("menu_" + name, "out", kind="number")
 game, title = Game(), Title()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 frames = 0
 
 

@@ -9,7 +9,7 @@ ui.register("film_shot", "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 stage = 0
 
 

@@ -9,7 +9,7 @@ ui.register("nature_left", "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 town, clock = game.world.settlement, game.world.clock
 flourish(town)
 clock.paused = True

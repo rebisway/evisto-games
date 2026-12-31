@@ -8,7 +8,7 @@ register(ui)
 game = Game()
 game.begun = True
 game.world.opening.leave()
-game.quality.watch = lambda dt: None
+game.quality.watch = lambda *_: None
 town, clock = game.world.settlement, game.world.clock
 machines = town.machines
 town.meals.portions = 900.
