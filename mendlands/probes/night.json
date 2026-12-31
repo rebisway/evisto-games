@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "name": "night",
+  "title": "Night and weather",
+  "presentation": "..",
+  "probe": "night.py",
+  "script": "night.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "noon.png",
+    "evening.png",
+    "dusk.png",
+    "night.png",
+    "lake_evening.png",
+    "lake_night.png",
+    "dawn.png",
+    "shower.png",
+    "sand.png"
+  ],
+  "visual_review": true
+}

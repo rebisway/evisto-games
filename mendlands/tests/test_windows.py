@@ -26,7 +26,7 @@ class Pointer:
     def begin_canvas(self, *_, **__):
         pass
 
-    end_canvas = polygon = sprite = begin_canvas
+    end_canvas = polygon = sprite = cells = begin_canvas
 
 
 class WindowsTest(unittest.TestCase):

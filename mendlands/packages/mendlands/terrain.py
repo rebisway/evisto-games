@@ -88,6 +88,15 @@ class Terrain:
         v = min(self.cells, max(0., z / self.cell_m))
         i, j = min(self.cells - 1, int(u)), min(self.cells - 1, int(v))
         across = weights(u - i)
+        if 0 < i < self.cells - 1 and 0 < j < self.cells - 1:      # called very often: the same as below, written out
+            a, b, c, d = across
+            k, l, m, n = weights(v - j)
+            heights, side, at = self.heights, self.side, (j - 1) * self.side + i - 1
+            p, q, r = at + side, at + 2 * side, at + 3 * side
+            return (k * (a * heights[at] + b * heights[at + 1] + c * heights[at + 2] + d * heights[at + 3])
+                    + l * (a * heights[p] + b * heights[p + 1] + c * heights[p + 2] + d * heights[p + 3])
+                    + m * (a * heights[q] + b * heights[q + 1] + c * heights[q + 2] + d * heights[q + 3])
+                    + n * (a * heights[r] + b * heights[r + 1] + c * heights[r + 2] + d * heights[r + 3]))
         return sum(w * sum(a * self.corner(i + n - 1, j + m - 1) for n, a in enumerate(across))
                    for m, w in enumerate(weights(v - j)))
 

@@ -5,6 +5,8 @@ from .camp import HOME, WATER
 from .pond import POND, moisture
 
 BUCKET = .01            # m³
+CANS = .04              # m³ carried to the barrels at once, with a bucket in each hand and a yoke
+FAR = 170.              # metres between the barrels and the water they are filled from
 BARRELS = .6            # m³ the camp has at first, and at most
 FURTHEST = 120.         # metres between the water and a plant
 AROUND = 4.             # metres watered with a bucket
@@ -42,6 +44,7 @@ class Watering:
         self.terrain, self.paths, self.nature, self.yard = terrain, paths, nature, yard
         self.barrels, self.pond = Barrels(), Pond()
         self.targets = []           # places being watered
+        self.refilling = 0          # people on their way for the barrels
 
     @property
     def growing(self):
@@ -74,11 +77,11 @@ class Watering:
         places = getattr(plant, "stands", ((plant.x, plant.z),))
         return next((place for place in places if self.paths.far(place) < math.inf), places[0])
 
-    def next(self, taps=(), reach=0.):
+    def next(self, taps=(), reach=0., growing=None):
         """(source, where to fill the bucket, place to water) of the next walk, or None. The plants closer than `reach` to a tap need none."""
         if len(self.targets) >= self.yard.count("bucket"):
             return None
-        plants = [self.beside(plant) for plant in self.growing if self.thirsty(plant) and all(math.dist((plant.x, plant.z), tap) >= reach for tap in taps)]
+        plants = [self.beside(plant) for plant in (self.growing if growing is None else growing) if self.thirsty(plant) and all(math.dist((plant.x, plant.z), tap) >= reach for tap in taps)]
         plants = [place for place in plants if all(math.dist(place, other) > AROUND for other in self.targets) and self.paths.far(place) < math.inf]
         if not plants:
             return None
@@ -87,12 +90,28 @@ class Watering:
         shore = away < FURTHEST and self.shore(self.sources[n])
         return (self.sources[n], shore, place) if shore else None
 
+    def to_refill(self):
+        """(source, where to fill the cans, place next to the barrels) once these are half empty, or None."""
+        barrels = self.barrels
+        if barrels.volume + CANS * self.refilling > BARRELS / 2 or self.yard.count("bucket") < 2 * (self.refilling + 1):
+            return None
+        found = [source for source in self.sources if source is not barrels and source.volume >= 2 * CANS and math.dist((source.x, source.z), (barrels.x, barrels.z)) < FAR]
+        source = min(found, key=lambda source: math.dist((source.x, source.z), (barrels.x, barrels.z)), default=None)
+        shore, stand = source and self.shore(source), self.shore(barrels)
+        return (source, shore, stand) if shore and stand else None
+
     def rain(self, volume):
         """A part of a shower."""
         self.barrels.pour(volume)
         for plant in self.growing:
             if plant.wet >= 0:
                 plant.wet = max(plant.wet, SHOWER)
+
+    def parch(self, days):
+        """The dry air takes the water of these days from what grows."""
+        for plant in self.growing:
+            if plant.wet > 0:
+                plant.wet = max(0., plant.wet - days)
 
     def soak(self, place, around=AROUND):
         """Water is poured there."""

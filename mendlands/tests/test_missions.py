@@ -52,6 +52,7 @@ class MissionsTest(unittest.TestCase):
         self.missions.step()
         self.assertTrue(60 <= self.missions.progress(GOALS["cleared"]) < 100)
         self.clear(60)
+        self.town.records["water_found"] = 1
         self.missions.step()
         self.assertEqual(("first_camp", "recover"), (self.missions.news.name, self.missions.current.name))
         self.game.guide.watch(self.missions, self.town, .1)
@@ -139,7 +140,7 @@ class MissionsTest(unittest.TestCase):
         for with_places in (False, True):
             for name in GOALS:
                 show(self.game, name)
-                self.assertTrue(self.game.collecting or self.game.placing or self.game.planting or self.game.chosen, name)
+                self.assertTrue(self.game.collecting or self.game.placing or self.game.planting or self.game.chosen or self.game.camera.approach, name)
             if not with_places:
                 self.build("craft_shop", 72., 104.)
                 self.build("sorting", 84., 98.)

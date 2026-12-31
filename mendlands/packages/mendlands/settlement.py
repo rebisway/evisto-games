@@ -5,31 +5,37 @@ from collections import Counter
 from itertools import chain
 from random import Random
 
-from . import basins
+from . import basins, removal
 from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
 from .animals import Animals
 from .arrivals import Arrivals
 from .camp import BEDS, CASK, FILTER, HOME, SEATS, closed_cells, solids
-from .chores import Chore, Craft, Dig, Drink, Harvest, Haul, Sort, Water, facing
+from .chores import Chore, Craft, Dig, Drink, Harvest, Haul, Refill, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
 from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
 from .improvements import IMPROVEMENTS, Works, ease
 from .garden import YIELD
+from .hoist import Hoist
 from .knowledge import Learned
+from .lake import Lake
+from .machines import LOADER, Machines
 from .market import Trade
 from .meals import HUNGRY, Meals
 from .nature import DAWN, Nature
 from .navigation import Paths
+from .papers import Papers
 from .pipes import SPRAY, Pipes
 from .planting import Spot
 from .pollution import Soil
+from .priorities import Priorities
 from .rainwater import CAUGHT as SHED, LIP, receiver
+from .relief import Relief
 from .road import Road, near
 from .ruins import RUINS
 from .salvage import pieces
 from .watering import Watering
-from .weather import BARREL, CAUGHT, LONG, LOST, raining
+from .weather import BARREL, CAUGHT, LONG, LOST, Weather, raining
 from .workshop import RECIPES, new_place
 from .yard import Yard
 
@@ -54,16 +60,20 @@ class Settlement:
         self.holding = [0] * len(RUINS)         # kg which still hold to each ruin
         self.count_ruins()
         self.whole = tuple(self.holding)        # the same when nothing is taken apart
+        self.papers, self.machines, self.hoist = Papers(), Machines(self), Hoist(self)
         self.yard = Yard(terrain, self.paths, START_STOCK)
         self.watering = Watering(terrain, self.paths, self.nature, self.yard)
         self.pipes = Pipes(terrain, self.paths, self.watering, self.yard)
         self.drinking = Drinking(self.watering, self.yard, self.pipes.beside)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES[:len(BEDS)])]
-        self.road, self.soil = self.grounds = Road(lambda: self.items), Soil()
+        self.road, self.soil, self.lake = self.grounds = Road(lambda: self.items), Soil(), Lake(terrain, self.nature, self.yard)
         self.trade = Trade(self)
         self.animals = Animals(self)
         self.meals = Meals(self)
+        self.weather = Weather(self)
+        self.relief = Relief(self)
+        self.priorities = Priorities()
         self.arrivals = Arrivals(self)
         self.learned = Learned(self)
         self.records = Counter()        # kg sorted, and kg or number of each thing made, since the beginning
@@ -94,6 +104,9 @@ class Settlement:
             t = min(1., max(0., (x * dx + z * dz) / length))
             if math.hypot(x - t * dx, z - t * dz) < radius:
                 self.mark(item, wanted)
+        for number, ruin in enumerate(RUINS):       # a dead tree is wood like any other
+            if ruin.kind == "dead_tree" and self.holding[number] and math.dist((ruin.x, ruin.z), b) < radius:
+                self.take_apart(number, wanted)
 
     def take_apart(self, ruin, wanted=True):
         """Ask for a ruin to be taken apart, or take the order back. Its pieces are then collected."""
@@ -152,6 +165,8 @@ class Settlement:
                 return "sheet_far"
             if place.floor(self.terrain) + LIP < self.pipes.top(water) + .1:
                 return "sheet_low"
+        if place.kind == "filter_bed" and not self.lake.near(place.x, place.z):
+            return "bed_far"
         points = *place.corners, place.front
         if any(near(*point) for point in place.corners):
             return "on_road"
@@ -184,6 +199,14 @@ class Settlement:
         self.yard.add(Works(place))
         self.yard.order_boards()
         self.reason = self.why()
+        return None
+
+    def take_down(self, place):
+        """Have a building taken down. Why it cannot be, or None."""
+        if refusal := removal.refusal(self, place):
+            return refusal
+        if not removal.under_way(self, place):
+            self.yard.add(removal.Removal(place))
         return None
 
     def dig(self, x, z):
@@ -225,7 +248,7 @@ class Settlement:
             self.pipes.remove(line)
 
     def work_on(self, ground, wanted=True):
-        """Ask for the road or for the soiled terrace, or take the order back."""
+        """Ask for the road, the soiled terrace or the lake, or take the order back."""
         if ground is self.road:
             ground.order(self, wanted)
         else:
@@ -297,7 +320,8 @@ class Settlement:
 
     @property
     def gone_ruins(self):
-        return [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg]
+        """Numbers of those which do not stand there any more: taken apart, or driven away."""
+        return [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg or n == LOADER and self.machines.works]
 
     def open_ground(self):
         """Let people walk where ruins were, and not where the water has risen nor through what is built."""
@@ -307,13 +331,16 @@ class Settlement:
     def soak(self):
         """The rain, and what the basins lose in a tick. The ways change when somebody can no longer walk through one."""
         rain = raining(self.nature.seed, self.minutes)
+        water = MINUTES_PER_TICK / LONG * self.weather.water
         if rain:
-            self.watering.rain(BARREL * MINUTES_PER_TICK / LONG)
-        change = CAUGHT * MINUTES_PER_TICK / LONG if rain else -LOST * MINUTES_PER_TICK / 1440
+            self.watering.rain(BARREL * water)
+        elif self.weather.dry:
+            self.watering.parch((self.weather.lost - 1) * MINUTES_PER_TICK / 1440)
+        change = CAUGHT * water if rain else -LOST * self.weather.lost * MINUTES_PER_TICK / 1440
         moved = [basin.pour(change) for basin in self.terrain.basins if basin.stage]
         if rain:
             waters = [self.receiver(sheet.x, sheet.z, sheet.turn) for sheet in self.yard.sheets]
-            moved += [water.pour(SHED * MINUTES_PER_TICK / LONG) for water in waters if water]
+            moved += [vessel.pour(SHED * water) for vessel in waters if vessel]
         moved.append(self.pipes.flow(MINUTES_PER_TICK / 60))
         for basin in self.terrain.basins:
             if abs(basin.level - basin.seen) > .1:
@@ -325,6 +352,11 @@ class Settlement:
     @property
     def rain(self):
         return raining(self.nature.seed, self.minutes)
+
+    @property
+    def storm(self):
+        """Strength of the sandstorm, from 0 to 1."""
+        return self.weather.storm
 
     @property
     def solids(self):
@@ -375,22 +407,28 @@ class Settlement:
         self.minutes = minutes
         if self.paths.version != self.terrain.version:
             self.follow_relief()
+        self.weather.step(minutes)
         self.soak()
         if self.nature.step(minutes, self.barren if minutes % 1440 == DAWN else ()):
             self.open_ground()
+        if self.lake.step(minutes, MINUTES_PER_TICK / 1440, self.weather.water if self.rain else 0):
+            self.open_ground()
         if self.drinking.step(MINUTES_PER_TICK / 60):       # the drum is used again, not the rest
             inputs = RECIPES["filter"].inputs
-            self.drop("scrap_metal", inputs["scrap_metal"], *FILTER)
-            self.drop("inert_residue", sum(inputs.values()) - inputs["scrap_metal"], *FILTER)
+            place = self.pipes.beside(*FILTER, 2.) or FILTER         # where somebody can pick it up
+            self.drop("scrap_metal", inputs["scrap_metal"], *place)
+            self.drop("inert_residue", sum(inputs.values()) - inputs["scrap_metal"], *place)
         for bed in self.yard.beds:
             bed.grow(self.terrain, MINUTES_PER_TICK / 1440)
         self.meals.step(minutes)
+        self.relief.step(minutes)
         self.soil.step(MINUTES_PER_TICK / 1440)
         self.trade.step(minutes)
         self.animals.step(minutes)
         for agent in self.agents:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
+        self.machines.step()
         self.arrivals.step(minutes)
         self.learned.step()
         self.reason = self.why()
@@ -407,7 +445,7 @@ class Settlement:
             else:
                 self.arrive(agent)
         elif agent.state == "work":
-            speed = (TOOLS[agent.tool][0] if agent.tool else HANDS) * (SLOWED if agent.thirst >= PARCHED or agent.hunger >= HUNGRY else 1)
+            speed = (TOOLS[agent.tool][0] if agent.tool else HANDS) * (SLOWED if agent.thirst >= PARCHED or agent.hunger >= HUNGRY else 1) * self.weather.pace
             if isinstance(agent.item, (Sort, Craft)) and not agent.item.by_fire:
                 speed *= ease(agent.item.site)
             agent.done += speed * MINUTES_PER_TICK / 60
@@ -459,6 +497,9 @@ class Settlement:
             self.record(item)
             if isinstance(item, Dig) and item.site.stage:
                 self.nature.dig(item.site)
+                self.drop("gravel", basins.STONES * item.kg // basins.EFFORT, *item.place)
+            if isinstance(getattr(item, "site", None), removal.Removal) and item.site.built:
+                removal.finish(self, item.site)
             self.choose(agent)
             return
         if item.ruin is not None:
@@ -480,6 +521,7 @@ class Settlement:
             self.records["harvested"] += YIELD
         elif isinstance(chore, Craft):
             self.records.update(RECIPES[chore.name].outputs or {chore.name: 1})
+            self.machines.kits += chore.name == "kit"
 
     def release(self, agent):
         """Give up the piece of waste in charge, which stays on the ground."""
@@ -497,24 +539,19 @@ class Settlement:
     def choose(self, agent):
         """Next thing to do for somebody free, wherever they stand."""
         far = self.paths.far((agent.x, agent.z)) > LONG_WAY
+        free = not agent.load and not agent.tool
         if not self.sleeping and not agent.load and (drink := self.drinking.to_drink(agent, far)):
             agent.item = drink
             drink.agent = agent.id
             self.go(agent, "walk", drink.place)
             return
         if self.busy(agent):
-            chore = None if agent.load else self.drinking.low and self.drinking.to_boil() or self.meals.low and self.meals.to_cook() or self.yard.urgent(self.tools_for(agent)) or self.on_grounds(agent)
-            if not chore and not agent.load and not agent.tool:
-                chore = self.yard.to_tend()
-            if not chore and not agent.load and not agent.tool and (walk := self.watering.next(self.pipes.taps, SPRAY)):
-                chore = Water(self.watering, *walk)
-            if not chore and not agent.load:
-                chore = self.pipes.to_lay() or self.pipes.to_pump(plants=True)
-            if chore and agent.tool and agent.tool not in self.able(chore):
+            found = self.best(agent) if agent.load else self.first_work(agent, free)
+            chore = found and found[0]
+            if isinstance(chore, Chore) and agent.tool and agent.tool not in self.able(chore):
                 self.go(agent, "deliver", HOME)         # give the tool back first
                 return
-            found = (chore, self.able(chore)[0] if chore.tool_for else None) if chore else self.best(agent)
-            if not found and not agent.load and not agent.tool and (chore := self.yard.spare() or self.drinking.to_boil() or self.meals.to_cook() or self.pipes.to_pump(plants=False)):
+            if not found and free and (chore := self.yard.spare() or self.drinking.to_boil() or self.meals.to_cook() or self.pipes.to_pump(plants=False)):
                 found = chore, None
             if found:
                 agent.item, tool = found
@@ -545,10 +582,43 @@ class Settlement:
             else:
                 self.go(agent, "home", place)
 
-    def on_grounds(self, agent):
-        """Something to do on the road or on the terrace, or None."""
+    def first_work(self, agent, free):
+        """(chore, tool or None) of what comes first in the order of the player, or None. `free`: without a tool."""
+        near = self.paths.far((agent.x, agent.z)) < LONG_WAY      # somebody far away would keep the fire waiting for hours
+        if near and (chore := self.drinking.low and self.drinking.to_boil() or self.meals.low and self.meals.to_cook()):
+            return chore, None
         tools = self.tools_for(agent)
-        return next(filter(None, (ground.next(self, tools) for ground in self.grounds)), None)
+        for family in self.priorities.order_for(agent.id):
+            if family == "waste":
+                if found := self.best(agent):
+                    return found
+                continue
+            if family == "water":
+                chore = self.yard.to_filter() or self.yard.to_dig(tools) or free and (self.to_refill() or self.to_water(self.plants)) or self.pipes.to_lay() or self.pipes.to_pump(plants=True)
+            elif family == "food":
+                chore = self.yard.raise_sites(self.yard.sites_of_gardens, tools) or free and (self.yard.to_tend() or self.to_water(self.yard.beds))
+            elif family == "sites":
+                chore = self.yard.urgent(tools)
+            else:
+                chore = self.on_grounds(agent)
+            if chore:
+                return chore, self.able(chore)[0] if chore.tool_for else None
+        return None
+
+    def to_refill(self):
+        """Water to bring to the barrels, or None."""
+        walk = self.watering.to_refill()
+        return Refill(self.watering, *walk) if walk else None
+
+    def to_water(self, growing):
+        """A bucket to bring to some of what grows, or None."""
+        walk = self.watering.next(self.pipes.taps, SPRAY, growing)
+        return Water(self.watering, *walk) if walk else None
+
+    def on_grounds(self, agent):
+        """Something to do on the road, on the terrace, around the lake or for the machines, or None."""
+        tools = self.tools_for(agent)
+        return next(filter(None, (ground.next(self, tools) for ground in self.grounds)), None) or self.machines.to_do(agent, tools)
 
     def tools_for(self, agent):
         """The tools somebody can use now, the fastest first, and what for."""
@@ -608,6 +678,10 @@ class Settlement:
             return "parched"
         if self.meals.portions < 1 and any(agent.hunger >= HUNGRY for agent in self.agents):
             return "hungry"
+        if self.drinking.short(len(self.agents)):
+            return "thirsty_soon"
+        if self.meals.short:
+            return "help_comes" if self.relief.coming else "hungry_soon"
         waiting = [item for item in chain(self.items, self.spots) if item.marked and item.agent is None]
         if not waiting:
             return "wanting" if self.yard.wanting else None

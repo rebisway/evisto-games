@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "pace",
+  "title": "Frame rate",
+  "presentation": "..",
+  "probe": "pace.py",
+  "script": "pace.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "start",
+      "channel": "pace_fps",
+      "op": "gt",
+      "value": 40
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "last.png"
+  ],
+  "visual_review": false
+}

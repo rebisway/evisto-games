@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "priorities",
+  "title": "Order of work",
+  "presentation": "..",
+  "probe": "priorities.py",
+  "script": "priorities.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [{"snapshot": "opened", "channel": "mendlands_window", "op": "eq", "value": 7}],
+  "artifacts": ["values.txt", "begin.png", "collect.png", "window.png"],
+  "visual_review": true
+}

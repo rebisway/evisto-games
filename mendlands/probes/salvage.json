@@ -18,7 +18,7 @@
       "snapshot": "start",
       "channel": "mendlands_in_ruins",
       "op": "eq",
-      "value": 1010
+      "value": 1298
     },
     {
       "snapshot": "start",
@@ -48,7 +48,7 @@
       "snapshot": "gone",
       "channel": "mendlands_in_ruins",
       "op": "eq",
-      "value": 820
+      "value": 1108
     },
     {
       "snapshot": "gone",

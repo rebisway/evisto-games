@@ -5,7 +5,7 @@ import math
 from .camp import CASK, COOK, FIRE
 from .garden import CROP
 from .places import LOT
-from .watering import BUCKET
+from .watering import BUCKET, CANS
 from .workshop import RECIPES
 
 STINT = 10              # effort of a building done before looking for something else
@@ -94,6 +94,27 @@ class Water(Chore):
     def finish(self):
         self.watering.targets.remove(self.place)
         self.watering.soak(self.place)
+
+
+class Refill(Water):
+    """Two cans to fill at a water far from the camp, then to empty into its barrels."""
+    kg = 10
+
+    def begin(self):
+        self.watering.refilling += 1
+
+    def fill(self):
+        self.source.pour(-CANS)
+        self.full = True
+
+    def give_up(self):
+        self.watering.refilling -= 1
+        if self.full:
+            self.source.pour(CANS)
+
+    def finish(self):
+        self.watering.refilling -= 1
+        self.watering.barrels.pour(CANS)
 
 
 class Boil(Water):
@@ -271,7 +292,7 @@ class Craft(Chore):
 
 def pack(chore, town):
     """A chore as a list of names and numbers."""
-    if hasattr(chore, "ground"):
+    if hasattr(chore, "pack"):
         return chore.pack()
     places = town.yard.places
     if isinstance(chore, Cook):
@@ -283,7 +304,7 @@ def pack(chore, town):
     if isinstance(chore, Drink):
         return ["drink", chore.drinker.id, chore.x, chore.z]
     if isinstance(chore, Water):
-        return ["water", town.watering.sources.index(chore.source), chore.shore, chore.place, chore.full]
+        return ["refill" if isinstance(chore, Refill) else "water", town.watering.sources.index(chore.source), chore.shore, chore.place, chore.full]
     if isinstance(chore, (Lay, Pump)):
         return ["lay" if isinstance(chore, Lay) else "pump", town.pipes.lines.index(chore.line), chore.x, chore.z]
     if isinstance(chore, Dig):
@@ -302,14 +323,17 @@ def unpack(saved, town):
     name, *values = saved
     if name in ("ground", "spread"):
         return next(ground for ground in town.grounds if ground.name == values[0]).unpack(town, name, *values[1:])
+    if name in ("search", "repair", "drive"):
+        from .machines import unpack as restored
+        return restored(saved, town)
     if name == "cook":
         return Cook(town.meals, places[values[0]], *values[1:])
     if name == "boil":
         return Boil(town.drinking, *values)
     if name == "drink":
         return Drink(town.drinking, town.agents[values[0]], *values[1:])
-    if name == "water":
-        return Water(town.watering, town.watering.sources[values[0]], *values[1:])
+    if name in ("water", "refill"):
+        return (Water if name == "water" else Refill)(town.watering, town.watering.sources[values[0]], *values[1:])
     if name in ("lay", "pump"):
         return (Lay if name == "lay" else Pump)(town.pipes, town.pipes.lines[values[0]], *values[1:])
     if name == "dig":
@@ -329,5 +353,7 @@ def facing(chore):
     if isinstance(chore, Pump):
         x, z, _ = chore.line.pump
         return math.atan2(x - chore.x, z - chore.z)
+    if faces := getattr(chore, "faces", None):
+        return math.atan2(faces[0] - chore.x, faces[1] - chore.z)
     site = getattr(chore, "site", None)
     return site and math.atan2(site.x - chore.x, site.z - chore.z)

@@ -1,0 +1,20 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 90
+channels "{out}/values.txt" title
+shot {out}/title.png
+move 960 918
+wait 20
+click 960 918
+wait 200
+channels "{out}/values.txt" film
+shot {out}/film.png
+click 960 500
+wait 60
+channels "{out}/values.txt" game
+shot {out}/game.png

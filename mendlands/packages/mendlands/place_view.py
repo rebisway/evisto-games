@@ -2,10 +2,11 @@
 from array import array
 import math
 
-from . import models_garden, models_market, models_waste, models_water, models_yard
+from . import models_garden, models_lake, models_machine_yard, models_market, models_waste, models_water, models_yard
 from .garden import STAGES as GROWN, Garden
 from .places import PLANS, SORTED
 from .improvements import IMPROVEMENTS, Works
+from .removal import Removal
 from .shapes import THING
 from .turns import yaw
 
@@ -20,7 +21,7 @@ PILES = {"mixed_waste": (models_waste.sack, .34, .5), "scrap_wood": (models_wast
          "soiled_earth": (models_market.soiled_earth, .45, .55)}
 LONG = "scrap_wood", "scrap_metal", "board"     # laid side by side, by two
 BAY = 12                # pieces of one kind in a bay of a storage area
-MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
+MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market, models_lake, models_machine_yard) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
 BETTER = {kind: getattr(models, "better_" + kind) for models in (models_yard, models_water) for kind in IMPROVEMENTS if hasattr(models, "better_" + kind)}
 
 
@@ -108,15 +109,16 @@ class PlaceView:
             self.shown, self.kept = state, []
             casters = []
             for number, place in enumerate(places[1:], 1):
-                self.add(terrain, place, places.index(place.target) if isinstance(place, Works) else number)
-                if place.built and place.kind not in ("works", "garden"):
+                going = next((other for other in places if isinstance(other, Removal) and other.target is place), None)
+                self.add(terrain, place, places.index(place.target) if isinstance(place, (Works, Removal)) else number, going)
+                if place.built and place.kind not in ("works", "removal", "garden", "filter_bed", "gantry"):
                     casters.append((place.kind, place.x, place.z, 1.))
             self.kept += things.shadows(ui, terrain, casters)
         return self.kept
 
-    def add(self, terrain, place, number):
+    def add(self, terrain, place, number, going=None):
         floor, what = place.floor(terrain), ("place", [number])
-        for name, make, share in looks(place):
+        for name, make, share in looks(place, going):
             self.kept.append((element(name, make, share, place, floor), what))
         groups = {}
         pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces, "market": market_pieces, "garden": garden_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
@@ -139,11 +141,16 @@ def spot(place, x, y, z):
     return x, y, z
 
 
-def looks(place):
-    """(name, model, share of its parts) of what stands there. An improvement rises on its building, which is drawn by itself."""
+def looks(place, going=None):
+    """(name, model, share of its parts) of what stands there, `going` being its removal. An improvement rises on its building, which is drawn by itself."""
+    if isinstance(place, Removal):      # its building is lowered instead
+        return []
     if isinstance(place, Works):
         kind, stage = place.target.kind, STAGES * place.done // place.plan.effort
         return [(f"better_{kind}#{stage}", BETTER[kind], stage / STAGES)] if stage else []
+    if place.built and going:
+        stage = STAGES - STAGES * going.done // going.plan.effort
+        return [(f"{place.kind}#{stage}", MAKERS[place.kind], stage / STAGES)] if 0 < stage < STAGES else [(place.kind, MAKERS[place.kind], 1.)] if stage else []
     if place.built:
         return [(place.kind, MAKERS[place.kind], 1.)]
     stage = STAGES * place.done // place.plan.effort

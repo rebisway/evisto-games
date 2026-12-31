@@ -1,7 +1,9 @@
 """Painted buttons, on the bar above the scene and in the windows. Their name and their key show under the pointer."""
+import math
+import time
 
 SHEET = "assets/icons.png"
-COLUMNS, ROWS = 10, 8
+COLUMNS, ROWS = 10, 10
 # places in the picture, row by row, made by probes/icons.py then tools/make_icons.py
 ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", "view_behind", "view_fly", "who",
          "new_game", "collect", "plant", "build", "craft_shop", "take_apart", "give_up", "turn_place", "birch", "bush",
@@ -9,18 +11,20 @@ ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", 
          "person1", "person2", "scrap_wood", "scrap_metal", "scrap_rubber", "gravel", "mixed_waste", "organic_waste", "scrap_glass", "scrap_plastic",
          "inert_residue", "tongs", "rake", "hammer", "saw", "spade", "store", "pipe", "pump", "sand",
          "charcoal", "filter", "rain_sheet", "water_tower", "missions", "shelter", *(f"person{n}" for n in range(3, 9)), "knowledge", "improve", "garden", "vegetables",
-         "market", "road", "soil", "soiled_earth", "meals", "animals")
+         "market", "road", "soil", "soiled_earth", "meals", "animals", "priorities", "up", "down", "journal", "lake", "filter_bed", "fish", "sound", "sound_off", "kit", "search", "papers", "mound", "garage", "loader", "tank")
 PLATE, OVER, CHOSEN, EDGE = "#2C363C", "#3D4B53", "#5E4A26", "#FFC84A"
 TEXT, PALE, GOOD, SHORT = "#F0F0EC", "#9BB0B4", "#9BC48A", "#E8A33D"
 FREE = 1400.                # units of the bar before its figures
 LETTER = 9.6                # mean width of a letter of size 1, in the units of a panel 1682 wide
 WIDE, HIGH = 1682., 82.     # units of the bar
 SIDE, STEP = 56., 61.       # of a button, and from one to the next
+LINE = 71.                  # height of the line under them
 NAMED, LEAST = 176., 165.   # from a portrait with its name to the next, and the least it needs
 
 
 class Panel:
     """A flat drawing which takes clicks, measured from its top left corner."""
+    lights = ()             # names of the buttons which shine, see opening.py
 
     def __init__(self):
         self.down = False
@@ -52,6 +56,11 @@ class Panel:
         top, low = self.high - y, self.high - y - high
         self.ui.polygon([(x, low), (x + wide, low), (x + wide, top), (x, top)], fill, edge or fill, 1.5)
 
+    def frame(self, x, y, wide, high, color):
+        """Four thick lines."""
+        for a, b, w, h in ((x, y, wide, 4), (x, y + high - 4, wide, 4), (x, y, 4, high), (x + wide - 4, y, 4, high)):
+            self.box(a, b, w, h, color)
+
     def text(self, text, x, y, color=TEXT, size=1., align="right"):
         """`align` is the side of the point where the text is."""
         self.ui.label(text, (x, self.high - y), color, size, align)
@@ -63,7 +72,11 @@ class Panel:
     def button(self, name, label, x, y, side, on=False, badge="", dim=False):
         """A painted button. True when it is clicked."""
         over = self.over(x, y, side, side)
+        lit = name in Panel.lights
         self.box(x, y, side, side, CHOSEN if on else OVER if over else PLATE, EDGE if on or over else None)
+        if lit:
+            away = 1.5 + 1.5 * math.sin(6 * time.perf_counter())
+            self.frame(x - away, y - away, side + 2 * away, side + 2 * away, EDGE)
         grown = 3 if over else 0
         self.picture(name, x + 2 - grown, y + 2 - grown, side - 4 + 2 * grown, .45 if dim else 1.)
         if badge:
@@ -80,12 +93,12 @@ class Toolbar(Panel):
 
     def begin(self, ui):
         super().begin(ui, WIDE, HIGH)
-        self.x, self.apart = 0., STEP
+        self.x, self.apart, self.step = 0., STEP, STEP
 
     def add(self, name, label, key=None, **look):
         """The next button. True when it is clicked, or when its key is pressed."""
         clicked = self.button(name, f"{label} ({key})" if key else label, self.x, 1, SIDE, **look)
-        self.x += STEP
+        self.x += self.step
         return bool(clicked or key and len(key) == 1 and self.ui.key(key.lower()))
 
     def make_room(self, count, after):
@@ -98,12 +111,22 @@ class Toolbar(Panel):
 
     def person(self, number, name, doing, on):
         """A portrait, with what the person is doing when there is room to tell it. True when it is clicked."""
-        clicked = self.button(f"person{number}", f"{name} : {doing}", self.x, 1, SIDE, on=on)
+        clicked = self.button(f"person{number}", f"{name} : {doing}", self.x, 1, min(SIDE, self.apart - 3), on=on)
         if self.apart > STEP:
             self.text(name, self.x + SIDE, 19, TEXT, .85)
             self.text(doing, self.x + SIDE, 39, PALE, .70)
         self.x += self.apart
         return clicked
+
+    def advice(self, text, skip):
+        """A line under the buttons, and the words which put an end to it. True when they are clicked."""
+        self.text(text, 0, LINE, EDGE, .88)
+        wide = 7.6 * len(skip) + 16
+        x = min(FREE - 90 - wide, 8.35 * len(text) + 24)
+        over = self.over(x, LINE - 10, wide, 20)
+        self.box(x, LINE - 10, wide, 20, OVER if over else PLATE)
+        self.text(skip, x + wide / 2, LINE, TEXT if over else PALE, .75, "center")
+        return over and self.clicked
 
     def figures(self, *lines):
         for n, (text, color) in enumerate(lines):

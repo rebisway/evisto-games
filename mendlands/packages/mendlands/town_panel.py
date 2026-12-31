@@ -1,14 +1,18 @@
 """What the header and the footer tell about the depot, the inhabitants and the waste."""
 import math
 
+from . import removal
 from .agents import TOOLS
 from .basins import RADIUS
-from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pump, Sort, Sow, Till, Water
+from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pump, Refill, Sort, Sow, Till, Water
 from .drinking import PARCHED
 from .garden import DAYS, Garden
 from .groundwork import Spread, Work
 from .improvements import IMPROVEMENTS, Works
+from .lake import SPRING
+from .pond import depth, near_pond
 from .knowledge import KNOWLEDGE
+from .machines import KITS, LOADER, REPAIR, SEARCHED, Drive, Repair, Search
 from .market import Market
 from .meals import HUNGRY
 from .missions import PLAYABLE
@@ -24,8 +28,9 @@ from .workshop import Workshop
 
 BASIN = "basin"             # what is in the hand when a hollow is to be dug
 PIPE = "pipe"               # the same when a pipe is to be laid
-ROAD, SOIL = "road", "soil"  # the same to ask for the work on the road or on the soiled terrace
-WATER_WORKS = "rain_sheet", "water_tower"      # shown after the pipes
+MOUND = "mound"             # the same for the place where the loader takes the rubble
+ROAD, SOIL, LAKE = GROUNDS = "road", "soil", "lake"      # the same to ask for the work on the road, on the soiled terrace or around the lake
+WATER_WORKS = "rain_sheet", "water_tower", "filter_bed"        # shown after the pipes
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
@@ -36,6 +41,10 @@ def doing(tr, town, agent):
         return tr("eating")
     if agent.state == "work" and isinstance(agent.item, Spot):
         return tr("planting")
+    if isinstance(agent.item, Drive):
+        return tr("driving" if agent.state == "work" else "to_drive")
+    if agent.state == "work" and isinstance(agent.item, (Search, Repair)):
+        return tr("searching" if isinstance(agent.item, Search) else "repairing")
     if isinstance(agent.item, Drink):
         return tr("drinking" if agent.state == "work" else "to_drink")
     if isinstance(agent.item, Spread):
@@ -52,6 +61,8 @@ def doing(tr, town, agent):
         return tr("charring" if agent.item.by_fire else "crafting")
     if isinstance(agent.item, (Lay, Pump)):
         return tr("laying" if isinstance(agent.item, Lay) else "pumping" if agent.state == "work" else "to_pump")
+    if isinstance(agent.item, Refill):
+        return tr("refilling")
     if isinstance(agent.item, Water):
         return tr("watering" if agent.item.full else "to_water")
     if agent.state == "work" and isinstance(agent.item, (Dig, Till)):
@@ -83,22 +94,33 @@ def draw_town(game, bar, tr):
     draw_windows(game, bar, tr, town)
     if game.chosen and game.chosen[0] == "ruin":
         draw_order(bar, tr, town, game.chosen[1])
+        draw_machine_orders(bar, tr, town, game.chosen[1])
+    if game.chosen and game.chosen[0] == "machine":
+        draw_loader(game, bar, tr, town.machines)
     if game.chosen and game.chosen[0] == "place" and not town.yard.places[game.chosen[1]].built:
         if bar.add("give_up", tr("give_up"), "X"):
             town.give_up(town.yard.places[game.chosen[1]])
             game.chosen = None
     elif game.chosen and game.chosen[0] == "place":
         draw_improve(bar, tr, town, town.yard.places[game.chosen[1]])
+        draw_removal(game, bar, tr, town, town.yard.places[game.chosen[1]])
     bar.gap()
-    bar.make_room(len(town.agents), 2)
+    bar.make_room(len(town.agents), 6)
     for agent in town.agents:
         if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id)):
             game.follow(agent)
+    if bar.add("priorities", tr("priorities"), "L", on=game.opened is town.priorities):
+        game.open_page("priorities")
     missions = game.world.missions
     if bar.add("missions", tr("missions"), "M", on=game.opened is missions, badge=f"{missions.done}/{len(PLAYABLE)}"):
         game.open_page("missions")
     if bar.add("knowledge", tr("knowledge"), "K", on=game.opened is town.learned, badge=f"{len(town.learned.known)}/{len(KNOWLEDGE)}"):
         game.open_page("knowledge")
+    if (town.papers.found or town.machines.wanted) and bar.add("papers", tr("papers"), "7", on=game.opened is town.papers, badge=str(town.papers.unread or "")):
+        game.open_page("papers")
+    journal = game.world.journal
+    if bar.add("journal", tr("journal"), "5", on=game.opened is journal, badge=str(len(journal.entries))) and journal.entries:
+        game.open_page("journal")
 
 
 def draw_windows(game, bar, tr, town):
@@ -130,11 +152,13 @@ def draw_build(game, bar, tr):
         game.placing = kind
     if game.placing:
         bar.gap()
-        for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS, ROAD, SOIL):
+        bar.step = 57.
+        for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS, *GROUNDS):
             cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
             if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
                 game.placing, game.points, game.refused = kind, [], None
-        if ground := {ROAD: game.world.settlement.road, SOIL: game.world.settlement.soil}.get(game.placing):
+        if game.placing in GROUNDS:
+            ground = getattr(game.world.settlement, game.placing)
             if bar.add("give_up" if ground.ordered else "rake", tr("stop_ground" if ground.ordered else "start_" + game.placing), "X", on=ground.ordered):
                 game.world.settlement.work_on(ground, not ground.ordered)
         if game.placing in PLANS and game.placing != "rain_sheet" and bar.add("turn_place", tr("turn_place"), "X"):
@@ -172,6 +196,30 @@ def draw_order(bar, tr, town, ruin):
         town.take_apart(ruin, not ordered)
 
 
+def draw_machine_orders(bar, tr, town, ruin):
+    """The buttons which have an old building searched, or the loader repaired."""
+    machines = town.machines
+    if ruin in SEARCHED and ruin not in machines.searched:
+        wanted = ruin in machines.wanted
+        if bar.add("search", tr("no_search" if wanted else "search"), "U", on=wanted):
+            machines.search(ruin, not wanted)
+    elif ruin == LOADER and not machines.works:
+        ready = machines.ordered or machines.done or machines.kits >= KITS
+        if bar.add("improve", tr("repair_on" if machines.ordered else "repair", KITS, machines.kits), "U", on=machines.ordered, dim=not ready):
+            machines.order(not machines.ordered)
+
+
+def draw_loader(game, bar, tr, machines):
+    """What the loader is asked for."""
+    if bar.add("mound", tr("to_mound"), "U", on=machines.digging and machines.target is not None):
+        game.clear()
+        game.placing = MOUND
+    if bar.add("gravel", tr("to_stores"), "V", on=machines.digging and machines.target is None):
+        machines.dump_at(None)
+    if machines.digging and bar.add("give_up", tr("stop_loader"), "X"):
+        machines.digging = False
+
+
 def growing(tr, town, x, z):
     """The pipe, the water or the plant of a place, in a few words, or nothing."""
     if line := town.pipes.near(x, z):
@@ -187,6 +235,11 @@ def growing(tr, town, x, z):
     for basin in town.terrain.basins:
         if math.dist((basin.x, basin.z), (x, z)) < RADIUS:
             return tr("basin_holds", basin.volume, basin.most) if basin.dug else tr("basin_rises", 100 * basin.done / basin.effort)
+    if near_pond(x, z) and depth(town.terrain, x, z) > 0:
+        lake = town.lake
+        return tr("lake_there", tr("lake_muddy" if lake.mud > .5 else "lake_cloudy" if lake.mud > .22 else "lake_limpid"), 100 * lake.quality)
+    if math.dist((x, z), SPRING) < 3:
+        return tr("spring_there" if town.lake.runs else "spring_blocked")
     near = min((plant for plant in town.plants if plant.kind != "rock"), key=lambda plant: math.dist((plant.x, plant.z), (x, z)), default=None)
     if near is None or math.dist((near.x, near.z), (x, z)) > 2.5:
         return ""
@@ -200,17 +253,30 @@ def describe(tr, town, chosen):
     kind, number = chosen
     if kind == "animal":
         return tr("animals_there", tr(number), town.animals.number(number), tr("lives_" + number))
-    if kind in ("missions", "knowledge"):
+    if kind in ("missions", "knowledge", "priorities", "journal"):
         return tr(kind + "_help")
+    if kind == "machine":
+        machines = town.machines
+        return tr("loader_state", tr("loader_" + machines.phase), machines.moved, sum(machines.heaps.values()))
+    if kind == "tank":
+        return tr("tank_help")
     if kind == "agent":
         agent = town.agents[number]
         tool = tr("with_tool", tr(agent.tool)) if agent.ready else ""
         return tr("agent", agent.name, doing(tr, town, agent), tool, agent.carried, agent.limit) + (tr("is_parched") if agent.thirst >= PARCHED else tr("is_hungry") if agent.hunger >= HUNGRY else "")
     if kind == "ruin":
         name = tr(RUINS[number].kind)
+        if number == LOADER:
+            return tr("loader_repaired", 100 * town.machines.done / REPAIR) if town.machines.ordered else tr("loader_waits", KITS, town.machines.kits)
+        if number in SEARCHED and number not in town.machines.searched and not town.whole[number]:
+            return tr("kept", name, tr("may_hold"))
+        if number in town.machines.heaps:
+            return tr("kept", name, tr("heap_left", town.machines.heaps[number]))
         if not town.whole[number]:
             return tr("kept", name, tr(KEPT[RUINS[number].kind]))
-        return tr("ruin", name, town.holding[number], town.whole[number], tools_for(tr, "ruin"))
+        if RUINS[number].kind == "dead_tree":
+            return tr("snag", town.holding[number], tools_for(tr, "ruin"))
+        return tr("ruin", name, town.holding[number], town.whole[number], tools_for(tr, "ruin")) + (tr("holds_part_" + RUINS[number].kind) if number in SEARCHED and number not in town.machines.searched else "")
     if kind == "place":
         return describe_place(tr, town, town.yard.places[number])
     item = town.items[number]
@@ -235,6 +301,19 @@ def draw_improve(bar, tr, town, place):
     label = tr("stop_works") if works else f"{tr('better_' + place.kind)} ({amounts(tr, better.cost)})" if known else tr("learn_first", tr("know_" + better.knowledge))
     if bar.add("improve", label, "U", on=bool(works), dim=not known):
         town.give_up(works) if works else town.improve(place)
+
+
+def draw_removal(game, bar, tr, town, place):
+    """The button which has a building taken down, or not any more."""
+    going, refused = removal.under_way(town, place), removal.refusal(town, place)
+    if refused == "not_removable":
+        return
+    label = tr("keep_building") if going else tr(refused) if refused else tr("take_down")
+    if bar.add("take_apart", label, "X", on=bool(going), dim=bool(refused)) and not refused:
+        if going:
+            town.give_up(going)
+        else:
+            town.take_down(place)
 
 
 def describe_garden(tr, town, garden):

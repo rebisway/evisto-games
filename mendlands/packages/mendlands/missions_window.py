@@ -2,12 +2,16 @@
 import textwrap
 
 from .camp import HOME, WATER
+from .hoist_window import VIEW
+from .lake import SPRING, WAY
+from .machines import LOADER
 from .missions import MISSIONS, PLAYABLE
 from .pollution import MIDDLE
 from .pond import POND
+from .removal import EQUIPMENT
 from .road import PIECES, SOFT
 from .toolbar import EDGE, GOOD, PALE, SHORT, TEXT
-from .town_panel import BASIN, PIPE, ROAD, SOIL
+from .town_panel import BASIN, LAKE, PIPE, ROAD, SOIL
 from .window import MARGIN, WIDE, Window
 
 STUCK = 120.            # seconds without any progress before a hint
@@ -17,7 +21,7 @@ LINE = 74               # letters in a line of hint
 
 def amount(tr, goal, value):
     """Rounded down, so that a goal never looks reached before it is."""
-    return tr("of_" + goal.unit, int(10 * value) / 10 if goal.unit == "m3" else int(value), goal.target)
+    return tr("of_" + goal.unit, int(10 * value) / 10 if goal.unit in ("m3", "days") else int(value), goal.target)
 
 
 class Guide:
@@ -29,6 +33,7 @@ class Guide:
         self.asked = False      # the player wants the hint at once
 
     def watch(self, missions, town, dt):
+        """Follow the game. Whether there is some news."""
         goal = missions.goal
         seen = goal and (goal.name, missions.progress(goal))
         if seen != self.seen:
@@ -37,16 +42,28 @@ class Guide:
             self.seen, self.still = seen, 0.
         self.still += dt
         self.told = max(0., self.told - dt)
+        before = self.news
         if missions.news:
             self.news, missions.news, self.told = ("mission_done", "mission_" + missions.news.name), None, NEWS
+        elif town.weather.news:
+            self.news, town.weather.news, self.told = town.weather.news, None, NEWS
+        elif town.relief.news:
+            self.news, town.relief.news, self.told = town.relief.news, None, NEWS
         elif town.arrivals.news:
             self.news, town.arrivals.news, self.told = ("arrived", town.arrivals.news), (), NEWS
         elif town.animals.news:
             self.news, town.animals.news, self.told = ("animals_came", town.animals.news), None, NEWS
+        elif town.lake.news:
+            self.news, town.lake.news, self.told = (town.lake.news, 0), None, NEWS
+        elif town.machines.news:
+            self.news, town.machines.news, self.told = town.machines.news, None, NEWS
+        elif town.hoist.news:
+            self.news, town.hoist.news, self.told = town.hoist.news, None, NEWS
         elif town.trade.news is not None:
             self.news, town.trade.news, self.told = ("traded", (str(town.trade.news),)), None, NEWS
         elif town.learned.news:
             self.news, town.learned.news, self.told = ("now_known", "know_" + town.learned.news), None, NEWS
+        return self.news is not before
 
     @property
     def hinting(self):
@@ -56,7 +73,7 @@ class Guide:
         """(text, colour) of the goal on the bar."""
         if self.told:
             key, what = self.news
-            return tr(key, tr(what) if isinstance(what, str) else ", ".join(what)), GOOD
+            return tr(key, what if isinstance(what, int) else tr(what) if isinstance(what, str) else ", ".join(what)), GOOD
         goal = missions.goal
         if not goal:
             return tr("all_done"), GOOD
@@ -170,6 +187,29 @@ def show(game, name):
         else:
             game.placing = "market"
             game.look_at(*HOME)
+    elif name in ("spring", "outlet", "shores", "water_clean"):
+        game.placing = "filter_bed" if name == "water_clean" and town.lake.held >= 400 else LAKE
+        game.look_at(*(SPRING if name == "spring" else WAY[0] if name == "outlet" else POND))
+    elif name in ("machine", "rubble"):
+        machines = town.machines
+        game.look_at(machines.x, machines.z)
+        game.chosen = ("machine", 0) if machines.works else ("ruin", LOADER)
+    elif name == "garage":
+        game.placing = "garage"
+        game.look_at(*HOME)
+    elif name == "tank":
+        game.chosen = "tank", 0
+        game.stand(*VIEW)
+    elif name in ("water_found", "water_kept"):
+        game.look_at(*POND)
+    elif name == "needs":
+        game.placing = "garden"
+        game.look_at(*HOME)
+    elif name == "tidy":
+        place = next((place for place in town.yard.places if place.built and place.kind in EQUIPMENT), None)
+        if place:
+            game.look_at(place.x, place.z)
+            game.open(place)
     elif name in ("surveyed", "removed", "healthy"):
         game.placing = SOIL
         game.look_at(*MIDDLE)

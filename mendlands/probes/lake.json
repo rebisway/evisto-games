@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "name": "lake",
+  "title": "Lake",
+  "presentation": "..",
+  "probe": "lake.py",
+  "script": "lake.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fish",
+      "op": "gt",
+      "value": 5
+    },
+    {
+      "snapshot": "end",
+      "channel": "mendlands_lake_quality",
+      "op": "gt",
+      "value": 65
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "dry.png",
+    "spring_dry.png",
+    "muddy.png",
+    "spring.png",
+    "cloudy.png",
+    "clear.png",
+    "fish.png",
+    "fall.png",
+    "intake.png"
+  ],
+  "visual_review": true
+}

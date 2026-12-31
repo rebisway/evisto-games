@@ -3,7 +3,8 @@ from array import array
 from functools import lru_cache
 import math
 
-from . import models_giant, models_machines, models_plant
+from . import models_camp, models_giant, models_machines, models_plant
+from .machines import HEAP, LOADER
 from .ruins import RUINS, SOLID
 from .shadows import SHADOW, ground_color
 from .shapes import THING
@@ -15,8 +16,8 @@ HIGH = {"bucket_wheel": 20.}     # metres, for those above the 11 m of the other
 LIFT = .06          # metres of a shadow above the ground
 SINK = .2           # metres a ruin may go down so that none of its feet hangs in the air
 STAGES = 6          # looks of a ruin while it is taken apart
-STEP = .8           # metres between the points of a shadow
-MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant) for name in SOLID if hasattr(module, name)}
+STEP, THIN = .8, .3 # metres between the points of a shadow, and of that of a thin thing
+MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant, models_camp) for name in SOLID if hasattr(module, name)}
 # parts which make the shadows: two points (x, height, z) and a half width
 CASTERS = {"crusher": (((0, 0, 0), (0, 7, 0), 3.),), "conveyor": (((0, 1, -13), (0, 9, 13), 1.3),), "heap": (((0, 0, 0), (0, 2.2, 0), 3.6),),
            "silos": (((-2.4, 0, -1.5), (-2.4, 9, -1.5), 2.), ((2.4, 0, -1.5), (2.4, 9, -1.5), 2.), ((-6, 1, 3.3), (3, 1, 5), 2.)),
@@ -25,7 +26,7 @@ CASTERS = {"crusher": (((0, 0, 0), (0, 7, 0), 3.),), "conveyor": (((0, 1, -13), 
            "rolls": (((0, 0, 0), (0, 2, 0), 1.8),), "drums": (((0, .5, 0), (0, 3.4, 0), 2.4), ((5.6, .5, 1.8), (5.6, 3.4, 1.8), 2.3)),
            "bucket_wheel": (((0, 0, -2), (0, 0, 2), 5.), ((0, 0, 0), (0, 6, -2), 4.), ((0, 4, 3), (0, 4, 22), 1.4), ((1.7, 1, 24), (1.7, 8, 24), 1.8), ((0, 7, -5), (0, 9, -17), 1.9),
                             ((0, 6, 0), (0, 19, -1.5), 1.6)),
-           "office": (((0, 0, 0), (0, 5, 0), 4.6),), "workshop": (((0, 1, -5), (0, 3, 5), 6.5),)}
+           "office": (((0, 0, 0), (0, 5, 0), 4.6),), "dead_tree": (((0, 0, 0), (0, 4.4, 0), .30), ((0, 2.7, 0), (-.7, 4.2, -1.3), .20), ((0, 2.1, 0), (1.2, 3.1, .9), .20), ((0, 3.3, 0), (-1.2, 4.2, .7), .18), ((0, 3.7, 0), (.9, 5., -.7), .18), ((0, 4.2, 0), (.2, 5.6, .5), .17)), "workshop": (((0, 1, -5), (0, 3, 5), 6.5),)}
 
 
 class RuinView:
@@ -41,7 +42,9 @@ class RuinView:
         found, terrain = [], town.terrain
         for number, (ruin, kg, whole) in enumerate(zip(RUINS, town.holding, town.whole)):
             stage = math.ceil(STAGES * kg / whole) if whole else STAGES
-            if not stage:
+            if number in town.machines.heaps:
+                stage = math.ceil(STAGES * town.machines.heaps[number] / HEAP)
+            if not stage or number == LOADER and town.machines.works:
                 continue
             state = terrain.version, things.brush, stage
             if self.shown.get(number) != state:
@@ -57,7 +60,7 @@ class RuinView:
 
     def clean(self, things, ui, town):
         """Forget the meshes of the stages which are over."""
-        used = {f"{ruin.kind}@{math.ceil(STAGES * kg / whole)}" for ruin, kg, whole in zip(RUINS, town.holding, town.whole) if whole}
+        used = {f"{ruin.kind}@{math.ceil(STAGES * kg / whole)}" for ruin, kg, whole in zip(RUINS, town.holding, town.whole) if whole} | {f"heap@{n}" for n in range(1, STAGES)}
         for name in [name for name in things.meshes if "@" in name and name.split(" ")[0] not in used]:
             ui.mesh_release(things.meshes.pop(name))
 
@@ -80,7 +83,7 @@ class RuinView:
 def ground_shadow(terrain, ruin, share=1.):
     """Piece of ground under the shadows of all the parts, in metres of the map, `share` being what is left of their height. They make a single mesh: one drawn over
     another would hide it. The first uv is 0 where the shadow is full, 1 at its edge."""
-    parts = []
+    parts, step = [], THIN if ruin.kind == "dead_tree" else STEP
     for *ends, wide in CASTERS[ruin.kind]:
         flat = []
         for x, y, z in ends:
@@ -99,7 +102,7 @@ def ground_shadow(terrain, ruin, share=1.):
 
     @lru_cache(maxsize=None)
     def corner(i, j):
-        x, z = i * STEP, j * STEP
+        x, z = i * step, j * step
         y = terrain.height(x, z)
         nx, nz = y - terrain.height(x + .5, z), y - terrain.height(x, z + .5)
         n = math.sqrt(nx * nx + nz * nz + .25)
@@ -108,8 +111,8 @@ def ground_shadow(terrain, ruin, share=1.):
     x0, x1 = min(min(p[0], p[2]) - p[4] for p in parts), max(max(p[0], p[2]) + p[4] for p in parts)
     z0, z1 = min(min(p[1], p[3]) - p[4] for p in parts), max(max(p[1], p[3]) + p[4] for p in parts)
     vertices = array("f")
-    for j in range(int(z0 / STEP), int(z1 / STEP) + 1):
-        for i in range(int(x0 / STEP), int(x1 / STEP) + 1):
+    for j in range(int(z0 / step), int(z1 / step) + 1):
+        for i in range(int(x0 / step), int(x1 / step) + 1):
             square = corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)
             if min(point[6] for point in square) < 1:
                 for k in (0, 1, 2, 0, 2, 3):

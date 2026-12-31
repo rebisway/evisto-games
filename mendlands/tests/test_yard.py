@@ -120,8 +120,8 @@ class YardTest(unittest.TestCase):
         self.build("sorting", SORTING)
         self.town.brush((92, 122), (92, 122), 18)
         chores = set()
-        for _ in range(40):
-            self.run_ticks(37)
+        for _ in range(110):        # often enough for the short hauls to be seen too
+            self.run_ticks(13)
             chores |= {type(agent.item).__name__ for agent in self.town.agents}
             other = unpack(json.loads(json.dumps(pack(self.world, self.camera))), Camera(0, 0))
             self.assertEqual(pack(self.world, self.camera), pack(other, self.camera))

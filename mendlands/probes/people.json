@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "name": "people",
+  "title": "Inhabitants",
+  "presentation": "..",
+  "probe": "people.py",
+  "script": "people.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 20
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "faces0.png",
+    "faces1.png",
+    "faces2.png",
+    "close.png",
+    "poses0.png",
+    "poses1.png",
+    "side.png"
+  ],
+  "visual_review": true
+}

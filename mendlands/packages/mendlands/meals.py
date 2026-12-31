@@ -1,23 +1,27 @@
 """What the inhabitants eat: a pot of vegetables is cooked on the fire, and everybody takes a portion three times a day."""
 from .camp import COOK
 from .chores import Cook
-from .drinking import POT
-from .garden import CROP
+from .clock import MINUTES_PER_TICK
+from .drinking import PARCHED, POT
+from .garden import CROP, YIELD
 
 PORTION = .35           # kg of vegetables
-FIRST = 72.             # portions the founders bring: eight days for three
+FIRST = 108.            # portions the founders bring: twelve days for three
 HOURS = 7 * 60, 12 * 60 + 30, 19 * 60       # minutes of the day
 LASTS = 30              # minutes of a meal
 BATCH = 7               # kg cooked at once, in a pot of water
 LEAST = 2               # kg worth a fire
 HUNGRY = 2              # missed meals which slow the work down
 WORST = 4               # the most which are counted
+ALERT = 3.              # days of food left when the player is told
 
 
 class Meals:
     def __init__(self, town):
         self.town = town
         self.portions = FIRST
+        self.foreign = FIRST        # portions which the camp has not grown, eaten first
+        self.fed = 0.               # days in a row of a camp which lives on what it grows, and drinks enough
         self.cooking = False        # somebody brings vegetables to the fire
 
     @property
@@ -39,14 +43,33 @@ class Meals:
         """Portions which are ready or can be cooked."""
         return self.portions + self.raw / PORTION
 
+    @property
+    def left(self):
+        """Days until the camp has nothing to eat, with what the gardens hold ready."""
+        ripe = YIELD * sum(bed.ripe for bed in self.town.yard.beds)
+        return (self.food + ripe / PORTION) / self.day
+
+    @property
+    def short(self):
+        """Whether food runs out soon: early enough for a garden to be built and to give."""
+        return self.left < ALERT
+
     def step(self, minutes):
         """One tick: the hungriest are served first, and catch up on what they missed."""
+        fine = self.foreign < 1 and all(agent.hunger == 0 and agent.thirst < PARCHED for agent in self.town.agents)
+        self.fed = self.fed + MINUTES_PER_TICK / 1440 if fine else 0.
         if minutes % 1440 in HOURS:
             for agent in sorted(self.town.agents, key=lambda agent: -agent.hunger):
                 asked = agent.hunger + 1
                 served = min(asked, int(self.portions + 1e-6))
                 self.portions = max(0., self.portions - served)
+                self.foreign = max(0., self.foreign - served)
                 agent.hunger = min(WORST, asked - served)
+
+    def bring(self, portions):
+        """Meals from elsewhere."""
+        self.portions += portions
+        self.foreign += portions
 
     def eating(self, agent):
         """Whether somebody at rest is having a meal."""
@@ -67,8 +90,7 @@ class Meals:
 
     def to_cook(self):
         """Vegetables to bring to the fire, or None."""
-        drinking = self.town.drinking
-        if self.cooking or drinking.boiling or not self.water or self.portions >= 2 * self.day:
+        if self.cooking or not self.water or self.portions >= 2 * self.day:
             return None
         source = max((place for place in self.town.yard.places if place.built), key=lambda place: place.available(CROP))
         kg = min(BATCH, source.available(CROP))

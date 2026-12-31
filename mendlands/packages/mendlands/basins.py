@@ -5,6 +5,7 @@ from .pond import LEVEL, near_pond
 
 STAGES = 4              # times the relief changes while somebody digs
 EFFORT = 160            # against the speed of the spade, see agents.TOOLS
+STONES = 48             # kg of gravel picked out of the ground of a basin
 DEEP = .9               # metres dug in the middle
 # part of the depth by distance from the middle, in cells, then part of the bank
 DUG = {0: 1., 1: .82, 2: .45}               # squared distances

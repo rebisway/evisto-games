@@ -1,0 +1,34 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 900
+shot {out}/noon.png
+key b
+wait 120
+shot {out}/evening.png
+key b
+wait 120
+shot {out}/dusk.png
+key b
+wait 120
+shot {out}/night.png
+key b
+wait 500
+shot {out}/lake_evening.png
+key b
+wait 120
+shot {out}/lake_night.png
+key b
+wait 500
+shot {out}/dawn.png
+key b
+wait 500
+shot {out}/shower.png
+key b
+wait 500
+shot {out}/sand.png
+channels "{out}/values.txt" end

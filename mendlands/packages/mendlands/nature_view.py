@@ -12,7 +12,9 @@ from .plants import KINDS, shadow
 from .pond import LEVEL, POND, WIDE, depth
 from .turns import product, yaw
 
-PLANT, WATER, MIRROR = "#A0A0A0", "#700000", "#70FF00"      # tell the shader what the meshes are; water without, then with its mirror
+PLANT = "#A0A0A0"           # tells the shader what the meshes are
+WATER = "#70{:02X}{:02X}"        # the same: 255 with its mirror, then how muddy it is, up to MUDDY
+MUDDY = 114
 TREES = {"oak": models.oak, "birch": models.birch, "pine": models.pine, "spruce": models.spruce, "bush": models.bush, "rock": models.rock}
 COVERS = {"grass": models.grass, "purple": models.purple, "pink": models.pink, "white": models.white, "yellow": models.yellow,
           "reeds": models.reeds, "lilies": models.lilies}
@@ -68,10 +70,12 @@ class NatureView:
                 self.woods.setdefault((int(plant.x // WOOD), int(plant.z // WOOD)), []).append(plant)
         self.wanted = []
         found = self.trees(ui, camera, sees, level) + self.covers(ui, terrain, eye, sees, level)
-        found += self.pond(ui, terrain, camera, sees, level)
+        found += self.pond(ui, terrain, camera, sees, level, town.lake.mud)
         found += self.basins.draws(ui, terrain, eye, sees, self.time)
         if town.rain:
             found.append(self.basins.shower(ui, eye, self.time))
+        if town.storm > .15:
+            found.append(self.basins.sandstorm(ui, eye, terrain.ground(eye[0], eye[2]), self.time))
         self.work(ui, terrain)
         return [(draw, None) for draw in found]
 
@@ -144,7 +148,7 @@ class NatureView:
                                         "params": ((light + .5) / LIGHTS, 0, 0 if cover == "lilies" else LOW, 0), "pick": False, "shadow": False})
         return self.meadow
 
-    def pond(self, ui, terrain, camera, sees, level):
+    def pond(self, ui, terrain, camera, sees, level, mud):
         """The water, once there is some, and what it reflects."""
         eye = camera.eye
         self.mirror = None
@@ -161,7 +165,7 @@ class NatureView:
                 ui.mesh_update(self.water, *made)
         if level.close and eye[1] > terrain.water + .1:
             self.mirror = self.trees(ui, camera, lambda *_: True, level, 1, POND)
-        return [{"mesh": self.water, "color": WATER if self.mirror is None else MIRROR, "params": (*eye, self.time % 3600), "pick": False, "shadow": False}]
+        return [{"mesh": self.water, "color": WATER.format(255 * (self.mirror is not None), round(MUDDY * mud)), "params": (*eye, self.time % 3600), "pick": False, "shadow": False}]
 
     def work(self, ui, terrain):
         """Go on with the squares, then with the models, the simplest first."""

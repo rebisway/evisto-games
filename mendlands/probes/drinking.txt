@@ -10,9 +10,9 @@ channels "{out}/values.txt" start
 key h
 wait 60
 shot {out}/shop.png
-move 1640 617
+move 1356 651
 wait 20
-click 1640 617
+click 1356 651
 wait 40
 channels "{out}/values.txt" ordered
 shot {out}/ordered.png

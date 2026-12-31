@@ -7,7 +7,11 @@ from .animals_view import AnimalsView
 from .basins import RADIUS
 from .camp import BARROWS, CASK, DEPOT, FILTER, FIRE, HUT, LOGS, RACK, TENTS, WATER
 from .ground_view import GroundView
+from .hoist_view import HoistView
+from .lake_view import LakeView
 from .light import corner_light
+from .machine_view import MachineView
+from .machines import Drive
 from .people import draw_person
 from .pipe_view import PipeView
 from .place_view import PlaceView
@@ -62,6 +66,7 @@ class Things:
         self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
         self.ruins, self.places_built, self.pipes = RuinView(), PlaceView(), PipeView()
         self.grounds, self.animals = GroundView(), AnimalsView()
+        self.lake, self.machine, self.hoist = LakeView(), MachineView(), HoistView()
         self.laying = []                    # points of the pipe in the hand
         self.planned = None                 # a place in the hand, and whether it can stand there
         self.busy = False                   # a simpler model was made for this frame
@@ -75,6 +80,7 @@ class Things:
         self.ruins.forget()
         self.places_built.forget()
         self.grounds.forget()
+        self.lake.forget()
         self.animals.forget()
 
     def mesh(self, ui, name, make, *values):
@@ -96,22 +102,28 @@ class Things:
             self.meshes[key] = ui.mesh_upload(lowest(simpler(make, size), share) or lowest(simpler(make, size / 2), share) or lowest(make(), share))
         return self.meshes[key]
 
-    def draws(self, ui, world, camera, chosen, dt, brush=0, visit=None):
+    def draws(self, ui, world, camera, chosen, dt, brush=0, visit=None, film=None):
         """[(element of scene3d, what its copies are)]: ("item", numbers), ("agent", numbers) or None."""
         self.time += 0 if world.clock.paused else dt
         self.brush, self.busy = brush, False
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.lake.draws(self, ui, town):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
         if self.planned:
             found += self.by_distance(ui, self.places_built.planned(terrain, *self.planned), eye)
         found += self.ruins.visible(self, ui, town, camera, sees)
         found += self.animals.draws(self, ui, town, eye, sees)
+        found += [(draw, None) for draw in self.lake.waters(ui, town, eye, sees, self.time)]
         part = min(1., world.clock.pending_ticks)
-        people = [(agent, *agent.place(part)) for agent in town.agents if not town.arrivals.indoors(agent)]
+        found += self.machine.draws(self, ui, town, eye, sees, part) + self.hoist.draws(self, ui, town, sees)
+        driving = next((agent for agent in town.agents if agent.state == "work" and isinstance(agent.item, Drive)), None)
+        people = [(agent, *agent.place(part)) for agent in town.agents if not town.arrivals.indoors(agent) and agent is not driving]
+        if driving:
+            at, heading = self.machine.seat(terrain, town.machines, part)
+            found += draw_person(self, ui, town, driving, at, heading, part, math.dist(at, eye), False)
         somebody = visit.person(town) if visit and visit.view else None
         if somebody and visit.followed is None:
             people.append((somebody, somebody.x, somebody.z, somebody.heading))
@@ -120,10 +132,15 @@ class Things:
             followed = person is somebody
             found += draw_person(self, ui, town, person, at, heading, part, math.dist(at, eye),
                                  chosen == ("agent", person.id) and not followed, followed and visit.view == "eyes")
-        if town.trade.here and sees(town.trade.visitor.x, terrain.height(town.trade.visitor.x, town.trade.visitor.z), town.trade.visitor.z, 3):
-            x, z, heading = town.trade.visitor.place(part)
-            at, number = (x, terrain.height(x, z), z), town.yard.places.index(town.trade.market)
-            found += [(draw, what and ("place", [number])) for draw, what in draw_person(self, ui, town, town.trade.visitor, at, heading, part, math.dist(at, eye), False)]
+        for caller, place in ((town.trade.visitor, town.trade.market), (town.relief.visitor, town.depot)):
+            if caller.here and sees(caller.x, terrain.height(caller.x, caller.z), caller.z, 3):
+                x, z, heading = caller.place(part)
+                at, number = (x, terrain.height(x, z), z), town.yard.places.index(place)
+                found += [(draw, what and ("place", [number])) for draw, what in draw_person(self, ui, town, caller, at, heading, part, math.dist(at, eye), False)]
+        if film and film.truck:
+            found += self.machine.lorry(self, ui, terrain, *film.truck)
+            for person, x, z, heading in film.people():
+                found += draw_person(self, ui, town, person, (x, terrain.ground(x, z), z), heading, part, 0., False)
         for spot in town.spots:
             at = spot.x, terrain.height(spot.x, spot.z), spot.z
             if sees(*at, 2):

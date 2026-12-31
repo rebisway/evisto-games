@@ -1,10 +1,14 @@
-"""Shader of the wind: it moves the vertices of what grows, see shader.py for the kinds. param[3].z of a plant: 0 still, 1 a tree, 2 low."""
+"""Shader of the vertices: the wind in what grows, see shader.py for the kinds, and the pose of the inhabitants, see shader_people.py.
+param[3].z of a plant: 0 still, 1 a tree, 2 low."""
+from .shader_people import BONES, MOVE
 
-WIND = """
+WIND = BONES + MOVE + """
 const vec2 WAY = vec2(0.8, 0.6);
 vec3 move(vec3 position, vec3 normal, vec2 uv, vec3 at)
 {
     float kind = param[1].x, high = position.y - at.y;
+    if (kind > 0.27 && kind < 0.29)
+        return bent(position, uv, at);
     bool plant = kind > 0.6 && kind < 0.7, tuft = kind > 0.7 && kind < 0.8;
     if (high <= 0.0 || !(tuft || plant && param[3].z > 0.0))
         return position;

@@ -13,6 +13,7 @@ from mendlands.garden import CROP, DAYS, YIELD
 from mendlands.meals import FIRST, HUNGRY, PORTION, WORST
 from mendlands.missions import GOALS
 from mendlands.record import pack, unpack
+from mendlands.relief import MOST
 from mendlands.texts import TEXTS, translator
 from mendlands.town_panel import describe_place
 from test_windows import Pointer
@@ -100,7 +101,7 @@ class GardenTest(unittest.TestCase):
         self.ticks(DAY)                             # from 8:00 to 8:00
         meals = self.town.meals
         self.assertEqual(FIRST - 9, meals.portions)
-        meals.portions = 0.
+        meals.portions, self.town.relief.sent = 0., MOST       # no help any more
         self.ticks(3 * DAY)
         self.assertEqual([WORST] * 3, [agent.hunger for agent in self.town.agents])
         self.assertEqual("hungry", self.town.reason)

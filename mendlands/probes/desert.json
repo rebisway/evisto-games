@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "desert",
+  "title": "Desert",
+  "presentation": "..",
+  "probe": "desert.py",
+  "script": "desert.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 20
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "start.png",
+    "hollow.png",
+    "near.png",
+    "tree.png",
+    "road.png",
+    "pit.png"
+  ],
+  "visual_review": true
+}

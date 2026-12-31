@@ -1,0 +1,28 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 500
+shot {out}/parked.png
+key b
+wait 200
+shot {out}/heap.png
+key b
+wait 200
+shot {out}/load.png
+key b
+wait 200
+shot {out}/carry.png
+key b
+wait 200
+shot {out}/dump.png
+key b
+wait 200
+shot {out}/mound.png
+key b
+wait 200
+shot {out}/gantry.png
+channels "{out}/values.txt" end

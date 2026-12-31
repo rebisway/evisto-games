@@ -1,0 +1,43 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 800
+key n
+wait 240
+shot {out}/arrival0.png
+wait 480
+shot {out}/arrival1.png
+wait 430
+shot {out}/arrival2.png
+wait 440
+shot {out}/arrival3.png
+wait 420
+channels "{out}/values.txt" played
+key n
+wait 200
+shot {out}/lake0.png
+wait 280
+shot {out}/lake1.png
+wait 200
+key n
+wait 250
+shot {out}/finale0.png
+wait 360
+shot {out}/finale1.png
+wait 380
+shot {out}/finale2.png
+wait 400
+shot {out}/finale3.png
+wait 400
+shot {out}/finale4.png
+wait 460
+shot {out}/finale5.png
+wait 520
+shot {out}/finale6.png
+click 960 520
+wait 30
+channels "{out}/values.txt" skipped

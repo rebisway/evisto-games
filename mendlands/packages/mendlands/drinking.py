@@ -9,9 +9,11 @@ WORST = .04             # the most it grows to
 SLOWED = .5             # part of the work a parched one does
 HOLDS = .3              # m³ of the cask of drinking water, full at first
 POT = .02               # m³ boiled at once
-FLOW = .01              # m³ which run through the filter in an hour
-CLEAR = .06             # m³ of filtered water kept under it
-MEDIA = .6              # m³ until its sand and charcoal are worn
+FLOW = .015             # m³ which run through the filter in an hour
+CLEAR = .12             # m³ of filtered water kept under it
+MEDIA = 1.2             # m³ until its sand and charcoal are worn
+WORN = .3               # the same when the next filter is to be made
+SPARE = 2               # days of water left without any filter when the player is told
 
 
 class Drinking:
@@ -25,6 +27,22 @@ class Drinking:
     def low(self):
         return self.cask < HOLDS / 2
 
+    @property
+    def replaced(self):
+        """Whether a filter is ready to take the place of the one in use, or ordered."""
+        return self.yard.count("filter") > (self.media > 0) or any("filter" in shop.orders for shop in self.yard.workshops)
+
+    def renew(self):
+        """Have the next filter made: a camp which has had one goes on with it."""
+        if not self.replaced and self.yard.workshops:
+            self.yard.order(self.yard.workshops[0], "filter")
+
+    def short(self, people):
+        """Whether these people soon have nothing to drink, for want of a filter."""
+        if self.replaced or self.media > WORN:
+            return False
+        return self.media > 0 or self.cask + self.clear < SPARE * NEED * people
+
     def step(self, hours):
         """Water runs through the filter. True when it has just worn out."""
         if self.media <= 0:
@@ -34,6 +52,8 @@ class Drinking:
         volume = max(0., min(FLOW * hours, self.watering.barrels.volume, CLEAR - self.clear, self.media))
         self.watering.barrels.pour(-volume)
         self.clear += volume
+        if self.media > WORN >= self.media - volume:
+            self.renew()
         self.media -= volume
         if self.media > 1e-9:
             return False

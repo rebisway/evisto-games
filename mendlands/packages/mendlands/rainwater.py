@@ -5,6 +5,7 @@ from .basins import RADIUS
 from .places import Place
 
 HOLDS = 2.              # m³ in the drum of a tower
+LARGE = 6.              # the same in the old tank
 OUTLET = 2.75           # metres from the foot of a tower to the bottom of its drum
 INLET = 4.1             # the same to its top, where the water comes in
 WET = .04               # metres of rain in a shower
@@ -31,9 +32,20 @@ class Tank:
 
 
 class Tower(Place):
+    outlet, inlet = OUTLET, INLET
+
     def __init__(self, kind, x, z, turn=0., held=(), done=0, volume=0.):
         super().__init__(kind, x, z, turn, held, done)
         self.tank = Tank(self, volume)
+
+
+class BigTank(Tower):
+    """The old tank of the quarry, on its cradle: large, but low."""
+    outlet, inlet = .45, 2.5
+
+    def __init__(self, *values):
+        super().__init__(*values)
+        self.tank.holds = LARGE
 
 
 class RainSheet(Place):

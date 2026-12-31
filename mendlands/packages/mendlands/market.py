@@ -2,8 +2,8 @@
 from collections import Counter
 from dataclasses import dataclass
 
-from .agents import MOST as MOST_PEOPLE, WALK, Agent
-from .clock import MINUTES_PER_TICK
+from .agents import MOST as MOST_PEOPLE
+from .callers import Caller
 from .places import Place
 
 CREDITS = 80            # at the beginning, of use only once the road is open
@@ -26,8 +26,8 @@ class Good:
 
 GOODS = {"board": Good(10, 5, 2), "scrap_wood": Good(10, 3, 1), "scrap_metal": Good(10, 6, 3), "gravel": Good(20, 2, 0), "charcoal": Good(10, 8, 3),
          "vegetables": Good(10, 6, 3), "scrap_glass": Good(10, 0, 2), "scrap_plastic": Good(10, 0, 2), "scrap_rubber": Good(10, 4, 2),
-         "meals": Good(10, 30, 0), "seeds": Good(5, 10, 0)}
-AWAY = "meals", "seeds"         # which are not kept in the market
+         "meals": Good(10, 30, 0), "seeds": Good(5, 10, 0), "kit": Good(1, 20, 0)}
+AWAY = "meals", "seeds", "kit"         # which are not kept in the market
 
 
 class Market(Place):
@@ -65,8 +65,7 @@ class Trade:
         self.bought = Counter()     # lots which are paid and not here yet
         self.last = -1              # day of the last exchange
         self.news = None            # credits earned by the visit which has just been
-        self.visitor = Agent(TRADER, "", 0., 0.)    # the trader, whose place follows from the hour
-        self.visitor.barrow = True
+        self.visitor = Caller(TRADER)       # the trader
         self.way = None, None       # the road to the market, and what it was found for
 
     @property
@@ -130,35 +129,18 @@ class Trade:
         if minutes % 1440 == 0:
             for kind, level in list(self.level.items()):
                 self.level[kind] = min(1., level + BACK) if level < 1 else max(1., level - BACK)
-        here = self.visitor
-        here.route, here.state = None, "away"
+        self.visitor.leave()
         since = minutes % 1440 - HOUR
         if since < 0 or not self.open or not (route := self.route):
             return
-        speed = WALK / MINUTES_PER_TICK
-        long = route.length / speed
-        if since > 2 * long + STAY:
-            return
-        if since < long or since > long + STAY:
-            coming = since < long
-            here.along = since * speed if coming else (since - long - STAY) * speed
-            here.before, here.state = max(0., here.along - WALK), "walk"
-            if coming:
-                here.route = route
-            else:
-                here.route = type(route)(route.points[::-1])
-            here.x, here.z, here.heading = here.route.at(here.along)
-        else:
-            here.x, here.z, here.heading = route.at(route.length)
-            here.state = "trade"
-            if self.last < minutes // 1440:
-                self.last = minutes // 1440
-                self.exchange()
+        if self.visitor.follow(route, since, STAY) and self.last < minutes // 1440:
+            self.last = minutes // 1440
+            self.exchange()
 
     @property
     def here(self):
         """Whether the trader is on the map."""
-        return self.visitor.state in ("walk", "trade")
+        return self.visitor.here
 
     def exchange(self):
         """Whole lots leave and are paid, what was bought is unloaded, as far as there is room."""
@@ -181,7 +163,9 @@ class Trade:
         for kind, lots in list(self.bought.items()):
             for _ in range(lots):
                 if kind == "meals":
-                    town.meals.portions += GOODS[kind].lot
+                    town.meals.bring(GOODS[kind].lot)
+                elif kind == "kit":
+                    town.machines.kits += GOODS[kind].lot
                 elif kind == "seeds":
                     for seed in town.nature.seeds:
                         town.nature.seeds[seed] += 1

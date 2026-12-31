@@ -1,4 +1,5 @@
 """The game in its Script widget: inputs, clock, scene and texts of a frame."""
+from dataclasses import replace
 import math
 import time
 
@@ -6,17 +7,25 @@ from . import basins
 from .animals import KINDS
 from .basins import RADIUS
 from .camera import Camera
-from .clock import DAY_LENGTHS, DEFAULT_DAY, SPEEDS
+from .clock import DAY_LENGTHS, DEFAULT_DAY, MINUTES_PER_TICK, SPEEDS
+from .film import Film, arrival, finale, mission
 from .flight import DoubleClick
+from .hoist_window import HoistWindow
+from .journal_window import JournalWindow
 from .knowledge_window import KnowledgeWindow
+from .lake import OUTLET, SOURCE
+from .machines import WIDE as MOUND_WIDE
 from .market_window import MarketWindow
 from .missions_window import STUCK, Guide, MissionsWindow
 from .model import World
 from .nature_view import NatureView
+from .papers_window import PapersWindow
+from .photos import HIGH as TALL, WIDE as LONG, PhotoCamera, Photos, opened
 from .pipes import SAME
 from .places import PLANS
 from .pollution import ACRE, SPOTS
-from .pond import POND, depth
+from .pond import POND, depth, near_pond
+from .priorities_window import PrioritiesWindow
 from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
@@ -24,18 +33,23 @@ from .road import PIECE, PIECES, SOFT
 from .saving import Saving
 from .shelter_window import ShelterWindow
 from .shop_window import ShopWindow
+from .sky import Weather, light
+from .sounds import SAVE_KEY as SOUND_KEY, Sounds
 from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
-from .toolbar import GOOD, PALE, SHORT, TEXT, Toolbar
-from .town_panel import BASIN, PIPE, ROAD, SOIL, amounts, describe, draw_town, growing
+from .toolbar import GOOD, HIGH, PALE, SHORT, TEXT, WIDE, Panel, Toolbar
+from .town_panel import BASIN, GROUNDS, LAKE, MOUND, PIPE, ROAD, SOIL, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "j", "k", "u", "y", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4")
+        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "j", "k", "u", "y", "l", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4", "5", "6", "7")
 DAY_KEY = "mendlands_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
+PAGES = "missions", "knowledge", "priorities", "journal", "papers", "tank"       # windows which belong to no place
 SCENE_HEIGHT = 556
+PHOTO = 800.                # units of the width of a photograph beside the scene
+PHOTO_WIDE, PHOTO_HIGH = .19, 100       # of a photograph, against the widget and in the units of a height
 SCENE_SHAPE = .4544         # the same, against the width of the widget
 CAMP = (66., 98.)            # first point looked at
 BRUSH = 5.                  # metres around the pointer, to mark the waste
@@ -45,7 +59,7 @@ EASY = .012                 # part of the distance of the eye within which a sma
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
             "left", "marked", "carried", "stored", "collecting", "chosen_agent", "chosen_item", "chosen_ruin", "in_ruins", "ordered", "view", "followed", "seeds", "spots", "trees", "living", "water", "sites", "built", "capacity", "barrows", "orders", "boards", "basins", "basin_water", "buckets", "rain", "window", "pipes", "barrels", "drinking", "filter", "tower", "sheets", "missions", "goals", "people", "beds", "known", "improved", "gardens", "portions", "vegetables",
-            "road", "firm", "credits", "exchanges", "surveyed", "risk", "treated", "species", "animals")
+            "road", "firm", "credits", "exchanges", "surveyed", "risk", "treated", "species", "animals", "lake_quality", "lake_banks", "lake_good", "fish")
 
 
 def terrain_water(world):
@@ -59,19 +73,26 @@ def register(ui):
 
 
 class Game:
-    def __init__(self):
+    def __init__(self, played=False):
+        """`played`: by somebody, who hears it and sees the lorry arrive. The probes do without."""
+        self.played = played
         self.world = World()
         self.camera = Camera(*CAMP)     # the one above the ground
         self.visit = Visit()
         self.renderer = Renderer()
         self.quality = Quality()
         self.rate = FrameRate()
+        self.weather = Weather()
+        self.sounds, self.photos = Sounds(played), Photos()
+        self.framed = None, None    # the photograph on show in a scene, as ui.cells takes it
+        self.film = None            # the scene which is shown instead of the game
+        self.due = None             # name of the mission whose scene waits for the player to be free
         self.things = Things()
         self.nature = NatureView()
         self.saving = Saving()
         self.bar, store = Toolbar(), StoreWindow()
         self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow(), "missions": MissionsWindow(), "shelter": ShelterWindow(),
-                        "knowledge": KnowledgeWindow(), "market": MarketWindow()}      # by kind of place
+                        "knowledge": KnowledgeWindow(), "market": MarketWindow(), "priorities": PrioritiesWindow(), "journal": JournalWindow(), "papers": PapersWindow(), "hoist": HoistWindow()}      # by kind of place
         self.guide = Guide()
         self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
@@ -82,7 +103,8 @@ class Game:
         self.points = []            # of the pipe which is being drawn, the first one in some water
         self.turn = math.pi         # of this place
         self.refused = None         # why the last one could not be planted, or the place cannot stand there
-        self.chosen = None          # ("agent", "item", "ruin", "place", "missions" or "knowledge", number)
+        self.chosen = None          # ("agent", "item", "ruin", "place" or a name of PAGES, number)
+        self.held = None            # what was chosen at the last frame, and the place it was, see keep_chosen()
         self.hovered = self.selected = None
         self.aim = None
         self.left_down = False
@@ -91,19 +113,30 @@ class Game:
     def draw(self, ui):
         if not self.begun:
             self.begun = True
-            self.world = self.saving.resume(ui, self.camera) or self.world
+            resumed = self.saving.resume(ui, self.camera)
+            self.world, self.film = resumed or self.world, None if resumed or not self.played else Film(arrival())
+            self.photos.find(ui, self.world.journal.book)
         ui.capture_keys(keys=list(KEYS))
         dt = ui.dt()
         self.asked = max(0., self.asked - dt)
         self.rate.frame(time.perf_counter())
+        if self.film:
+            self.draw_film(ui, translator(ui.lang), dt)
+            return
+        self.keep_chosen()
         self.draw_header(ui, translator(ui.lang))
         self.world.advance(dt)
-        self.guide.watch(self.world.missions, self.world.settlement, 0. if self.world.clock.paused else dt)
+        if self.guide.watch(self.world.missions, self.world.settlement, 0. if self.world.clock.paused else dt):
+            done = self.guide.news[0] == "mission_done"
+            self.sounds.sign(ui, "mission" if done else "moment")
+            if done:
+                self.due = self.guide.news[1].removeprefix("mission_")
+        self.begin_scene()
         self.move_camera(ui, dt)
         camera = self.seen_by
         self.quality.watch(dt)
         hovered = self.hovered
-        brush = (BRUSH if self.collecting else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else 0) if self.aim else 0
+        brush = (BRUSH if self.collecting else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else MOUND_WIDE if self.placing == MOUND else 0) if self.aim else 0
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
         self.things.planned = self.plan()
@@ -114,7 +147,8 @@ class Game:
         if opened:                  # its window stands beside the scene
             ui.begin_columns([1 - SHARE, SHARE])
         self.point(ui, self.renderer.draw(ui, self.world.terrain, camera, self.quality.level,
-                                          hovered, self.selected, SCENE_HEIGHT, things, brush, self.nature.mirror))
+                                          hovered, self.selected, SCENE_HEIGHT, things, brush, self.nature.mirror,
+                                          self.sunlight(dt)))
         if opened:
             ui.next_column()
             if not self.windows[opened.kind].draw(ui, translator(ui.lang), self, opened, SCENE_SHAPE / SHARE):
@@ -124,7 +158,14 @@ class Game:
         self.approach(turning or self.left_down)
         if ui.key("escape"):
             self.clear()
+        self.hoist(ui, dt)
         self.draw_footer(ui, translator(ui.lang))
+        self.sounds.engine = self.near_engine()
+        if self.weather.rolls:
+            self.weather.rolls = False
+            self.sounds.play(ui, "thunder", .7)
+        self.sounds.frame(ui, self.world.settlement, self.seen_by, self.hour, dt, self.world.clock.paused)
+        self.photos.step(ui, self)
         self.saving.watch(ui, self.world, self.camera, dt, self.when(translator(ui.lang)))
         self.publish(ui)
 
@@ -135,7 +176,10 @@ class Game:
         if self.placing == BASIN:
             self.refused = basins.refusal(self.world.settlement, *self.aim)
             return None
-        if self.placing in (PIPE, ROAD, SOIL):
+        if self.placing == MOUND:
+            self.refused = self.world.settlement.machines.refusal(*self.aim)
+            return None
+        if self.placing in (PIPE, *GROUNDS):
             return None
         place = self.world.settlement.placed(self.placing, *self.aim, self.turn)
         self.refused = self.world.settlement.refuses(place)
@@ -153,17 +197,32 @@ class Game:
         elif aim:
             self.camera.fly_to(*aim)
 
+    def keep_chosen(self):
+        """The numbers of the places change when one of them goes away: go on with the one which was chosen, or with nothing."""
+        places, before = self.world.settlement.yard.places, self.held
+        self.held = None
+        if self.chosen and self.chosen[0] == "place":
+            place = places[self.chosen[1]] if self.chosen[1] < len(places) else None
+            if before and before[0] == self.chosen and before[1] is not place:      # the same number, another place
+                self.chosen, place = (("place", places.index(before[1])), before[1]) if before[1] in places else (None, None)
+            self.held = self.chosen and (self.chosen, place)
+
     @property
     def opened(self):
-        """The chosen place whose window is open, the missions or the knowledge, or None."""
+        """The chosen place whose window is open, or what one of PAGES shows, or None."""
         kind, number = self.chosen or (None, 0)
-        if kind in ("missions", "knowledge"):
-            return self.world.missions if kind == "missions" else self.world.settlement.learned
+        if kind in PAGES:
+            return self.page(kind)
         place = self.world.settlement.yard.places[number] if kind == "place" else None
         if place is None or not place.built:
             self.rising = place
             return None
         return place if place.kind in self.windows and place is not self.rising else None
+
+    def page(self, kind):
+        """What the window of a name of PAGES shows."""
+        town = self.world.settlement
+        return {"missions": self.world.missions, "knowledge": town.learned, "priorities": town.priorities, "journal": self.world.journal, "papers": town.papers, "tank": town.hoist}[kind]
 
     def open(self, place):
         """Choose a place, or nothing."""
@@ -172,7 +231,7 @@ class Game:
             self.rising, self.chosen = None, ("place", self.world.settlement.yard.places.index(place))
 
     def open_page(self, kind):
-        """Open the window of the missions or of the knowledge, or close it."""
+        """Open a window of PAGES, or close it."""
         opened = self.chosen == (kind, 0)
         self.clear()
         self.windows["missions"].chosen = None
@@ -185,6 +244,112 @@ class Game:
         else:
             self.camera.fly_to(x, z)
 
+    def begin_scene(self):
+        """Show what the last mission has changed, once the player holds nothing; after the last of them, the end."""
+        if not self.due or self.collecting or self.planting or self.placing or self.things.hoist.busy or self.visit.view:
+            return
+        name, self.due = self.due, None
+        missions, journal = self.world.missions, self.world.journal
+        everything = missions.done == missions.count
+        self.film = Film(finale(self.world.settlement, self.photos.taken, journal.entries) if everything else mission(self.world.settlement, name), name)
+
+    def draw_film(self, ui, tr, dt):
+        """A frame of the scene which is shown. The game waits."""
+        film, terrain, town = self.film, self.world.terrain, self.world.settlement
+        film.step(terrain, dt)
+        bar, skipped = self.bar, any(map(ui.key, ("space", "escape")))
+        Panel.lights = ()
+        bar.begin(ui)
+        shown = "" if film.over else tr(film.shot.text)
+        if shown:
+            shade = f"{round(255 * film.fade):02X}"
+            bar.text(shown, WIDE / 2, HIGH / 2 - 8, "#F0F0EC" + shade, 1.35, "center")
+        bar.text(tr("film_skip"), WIDE, HIGH - 14, PALE, .75, "left")
+        skipped |= bar.clicked
+        bar.end()
+        if film.over:
+            self.film = None
+            return
+        shot, camera = film.shot, film.camera
+        mud = town.lake.mud
+        if shot.mud is not None:        # the water becomes clear while one looks at it
+            town.lake.mud = shot.mud + (mud - shot.mud) * film.part
+        things = self.things.draws(ui, self.world, camera, None, dt, film=film) + self.nature.draws(ui, town, camera, self.quality.level, dt)
+        town.lake.mud = mud
+        photo = self.photos.taken.get(shot.photo)
+        if photo:
+            ui.begin_columns([.5, .5])
+            self.draw_photo(ui, photo, tr("film_then", 1 + next(minutes for name, minutes, _ in self.world.journal.entries if name == shot.photo) // 1440))
+            ui.next_column()
+        hour = self.hour if shot.hour is None else shot.hour
+        hit = self.renderer.draw(ui, terrain, camera, self.quality.level, None, None, SCENE_HEIGHT, things, 0, self.nature.mirror, light(hour, self.weather.update(0., dt)))
+        if photo:
+            ui.end_columns()
+        pressed = bool(hit and hit[1][0])
+        skipped |= pressed and not self.left_down
+        self.left_down = pressed
+        if not film.armed:          # the click which has begun the scene does not end it
+            film.armed, skipped = not (pressed or bar.down), False
+        ui.text("")
+        self.sounds.frame(ui, town, camera, hour, dt, True)
+        if skipped:
+            self.film = None
+
+    def draw_photo(self, ui, photo, label):
+        """A photograph as high as the scene beside it."""
+        if self.framed[0] is not photo:
+            self.framed = photo, opened(photo)
+        palette, numbers = self.framed[1]
+        ui.begin_canvas((0, PHOTO), (0, PHOTO * 2 * SCENE_SHAPE), height=2 * SCENE_SHAPE, background="#1B2226")
+        high, middle = PHOTO * TALL / LONG, PHOTO * SCENE_SHAPE
+        ui.cells(numbers, LONG, palette, low=(8, middle - high / 2 + 8), high=(PHOTO - 8, middle + high / 2 - 8))
+        ui.label(label, (PHOTO / 2, middle - high / 2 - 24), TEXT, 1.1, "center")
+        ui.end_canvas()
+
+    def near_engine(self):
+        """How loud the loader is from the eye."""
+        machines = self.world.settlement.machines
+        if not machines.running or self.world.clock.paused:
+            return 0.
+        away = math.dist(self.seen_by.eye, (machines.x, self.world.terrain.height(machines.x, machines.z), machines.z))
+        return .6 * max(0., 1 - away / 110) ** 2
+
+    def hoist(self, ui, dt):
+        """Go on with the old tank on its cable, as long as its window is open."""
+        hoist, view, window = self.world.settlement.hoist, self.things.hoist, self.windows["hoist"]
+        wanted, window.wanted = window.wanted, None
+        if wanted == "stop" or view.busy and self.chosen != ("tank", 0):
+            view.stop(ui)
+        elif wanted:
+            view.begin(ui, hoist, wanted)
+        if not view.busy:
+            return
+        done = view.advance(ui, hoist, dt, window.pull, window.brake)
+        if window.pull and view.due_creak():
+            self.sounds.play(ui, "rope", .35)
+        if done:
+            view.stop(ui)
+            self.sounds.play(ui, "hammer_1", .8)
+            hoist.succeed() if done == "up" else hoist.fail()
+
+    def stand(self, x, z, away, yaw, pitch):
+        """Look from the point of view of a photograph."""
+        while self.visit.view:
+            self.visit.next_view(self.world.settlement, self.camera, None)
+        camera = PhotoCamera(self.world.terrain, x, z, away, yaw, pitch)
+        for name in ("x", "y", "z", "yaw", "pitch", "distance", "wanted"):
+            setattr(self.camera, name, getattr(camera, name))
+        self.camera.approach = None
+
+    def prepare(self, ui, camera):
+        """What a photograph from this eye takes: the elements of the scene. More of them come from a frame to the next."""
+        level = replace(self.quality.level, close=False)        # without the mirror of the pond
+        return self.things.draws(ui, self.world, camera, None, 0.) + self.nature.draws(ui, self.world.settlement, camera, level, 0.)
+
+    def photograph(self, ui, camera, name):
+        """A small picture of the scene, by day."""
+        self.renderer.photograph(ui, self.world.terrain, camera, self.quality.level, self.prepare(ui, camera), light(min(17.5, max(7.5, self.hour))), name, PHOTO_WIDE, PHOTO_HIGH)
+
     def follow(self, agent):
         """Choose somebody and look at them."""
         self.clear()
@@ -195,6 +360,19 @@ class Game:
         elif self.visit.view:
             self.visit.follow(self.world.settlement, agent.id)
 
+    def sunlight(self, dt):
+        """Direction which holds the hour and the weather, or a flash of lightning."""
+        town = self.world.settlement
+        if self.weather.flash(town.weather.thunder and not self.world.clock.paused, dt):
+            return light()
+        return light(self.hour, self.weather.update(1 + town.storm if town.storm else float(town.rain), dt))
+
+    @property
+    def hour(self):
+        """Hour of the day, with the part of a tick which has gone by."""
+        clock = self.world.clock
+        return (clock.minutes + MINUTES_PER_TICK * min(1., clock.pending_ticks)) / 60 % 24
+
     @property
     def seen_by(self):
         """The camera of the picture."""
@@ -202,18 +380,29 @@ class Game:
 
     def when(self, tr):
         day, minute = divmod(self.world.clock.minutes, 1440)
-        return tr("when", day + 1, *divmod(minute, 60)) + (tr("raining") if self.world.settlement.rain else "")
+        return tr("when", day + 1, *divmod(minute, 60)) + self.sky(tr)
+
+    def sky(self, tr):
+        """The weather in a word, or nothing on a fair day."""
+        weather, town = self.world.settlement.weather, self.world.settlement
+        return tr("sandy" if weather.storm else "thundery" if weather.thunder else "raining") if weather.storm or town.rain else tr("droughty") if weather.dry else ""
 
     def restart(self):
         """A new game. The former one stays among the saved versions."""
         self.world, self.camera, self.visit, self.guide = World(), Camera(*CAMP), Visit(), Guide()
+        self.things.hoist.way = None
         self.things.forget()
+        self.photos.forget()
         self.clear()
         self.saving.begin(self.world.clock.tick)
+        self.film, self.due = Film(arrival()) if self.played else None, None
 
     def draw_header(self, ui, tr):
         clock, bar, quality = self.world.clock, self.bar, self.quality
         bar.begin(ui)
+        opening = self.world.opening
+        opening.watch(self)
+        Panel.lights = opening.lights(self)
         if bar.add("play" if clock.paused else "pause", tr("go_on" if clock.paused else "stop"), tr("space"), on=clock.paused) or ui.key("space"):
             clock.paused = not clock.paused
         if bar.add("speed", tr("speed", clock.speed), "1–4", badge=f"×{clock.speed}"):
@@ -230,6 +419,7 @@ class Game:
         shown = tr(quality.level.name)
         if bar.add("quality", tr("quality", tr("auto", shown) if quality.choice == "auto" else shown), "G"):
             ui.data[SAVE_KEY] = quality.following()
+        self.sounds.choose(ui.data.get(SOUND_KEY))
         draw_visit(self, bar, tr)
         if bar.add("new_game", tr("sure" if self.asked else "new_game"), on=bool(self.asked)):
             if self.asked:
@@ -237,12 +427,16 @@ class Game:
             self.asked = 0. if self.asked else ASKED
         bar.gap()
         draw_town(self, bar, tr)
+        if bar.add("sound_off" if self.sounds.choice == "off" else "sound", tr("sound", tr("sound_" + self.sounds.choice)), dim=self.sounds.choice == "low"):
+            ui.data[SOUND_KEY] = self.sounds.following()
         town = self.world.settlement
         if ui.key("f"):
             ui.data[RATE_KEY] = not ui.data.get(RATE_KEY)
         last = ((tr("rate", self.rate.fps, self.rate.worst), PALE) if ui.data.get(RATE_KEY)
                 else (tr("trees", town.nature.trees, 100 * town.nature.living), GOOD))
         bar.figures((self.when(tr) + tr("meals", int(town.meals.portions)), SHORT if town.meals.low else TEXT), (tr("depot", town.yard.total, town.yard.capacity, town.left), TEXT), last, self.guide.line(tr, self.world.missions))
+        if opening.current and bar.advice(tr("open_step", tr("open_wait") if opening.waits(self) else tr("open_" + opening.current.name)), tr("open_leave")):
+            opening.leave()
         bar.end()
 
     def clear(self):
@@ -295,7 +489,12 @@ class Game:
                     self.world.settlement.take_up(*self.aim)
                 else:
                     self.draw_pipe(self.aim)
-        elif self.placing in (ROAD, SOIL):
+        elif self.placing == MOUND:
+            if left and self.aim and not self.left_down:
+                self.refused = self.world.settlement.machines.dump_at(self.aim)
+                if not self.refused:
+                    self.placing, self.chosen = None, ("machine", 0)
+        elif self.placing in GROUNDS:
             pass                # ordered as a whole, with their button
         elif self.placing:
             if left and self.aim and not self.left_down:
@@ -305,6 +504,10 @@ class Game:
                     self.placing, self.chosen = None, ("place", len(town.yard.places) - 1)
         elif left and not self.left_down:
             self.chosen, self.rising = seen or self.nearest(), None
+            if self.chosen and self.chosen[0] == "place" and self.world.settlement.yard.places[self.chosen[1]].kind == "gantry":
+                self.chosen = "tank", 0
+            if self.aim and near_pond(*self.aim):
+                self.world.settlement.records["water_found"] = 1
             self.selected = None if self.chosen or self.visit.view else self.hovered
         if right:
             self.clear()
@@ -351,7 +554,9 @@ class Game:
             ui.text(tr("to_dig", tr(self.refused or "dig_help"), 1000 * town.watering.barrels.volume), color="#E8A33D" if self.refused else None)
         elif self.placing == PIPE:
             self.draw_pipe_help(ui, tr, town.pipes)
-        elif self.placing in (ROAD, SOIL):
+        elif self.placing == MOUND:
+            ui.text(tr(self.refused or "mound_help"), color="#E8A33D" if self.refused else None)
+        elif self.placing in GROUNDS:
             self.draw_ground_help(ui, tr, town)
         elif self.placing:
             ui.text(tr("to_build", tr(self.placing), amounts(tr, PLANS[self.placing].cost), tr(self.refused or ("sheet_help" if self.placing == "rain_sheet" else "place_help"))),
@@ -369,7 +574,8 @@ class Game:
         """What goes wrong, else a hint, else the keys."""
         goal = self.world.missions.goal
         if town.reason:
-            ui.text(tr(town.reason), color="#E8A33D")
+            scarce = town.yard.scarce if town.reason == "wanting" else ()
+            ui.text(tr("wanting_for", ", ".join(map(tr, scarce))) if scarce else tr(town.reason), color="#E8A33D")
         elif self.saving.failed:
             ui.text(tr("not_saved"), color="#E8A33D")
         elif goal and self.guide.still > STUCK:
@@ -388,10 +594,12 @@ class Game:
         ui.text(tr("pipe_way", line.long, line.pieces, pipes.free, tr("pipe_climbs" if line.pumped else "pipe_falls"), pipes.free_pumps), color="#E8A33D" if short else None)
 
     def draw_ground_help(self, ui, tr, town):
-        """How far the road or the terrace is, and what lies under the pointer."""
-        road, soil = town.road, town.soil
+        """How far the road, the terrace or the lake is, and what lies under the pointer."""
+        road, soil, lake = town.road, town.soil, town.lake
         if self.placing == ROAD:
             text = tr("road_state", road.metres, PIECE * len(PIECES), road.firm_metres, PIECE * len(SOFT))
+        elif self.placing == LAKE:
+            text = tr("lake_state", len(lake.opened), SOURCE, len(lake.firm), len(OUTLET), lake.held, 100 * lake.quality) if lake.ordered or lake.opened else tr("lake_help")
         else:
             text = tr("soil_state", soil.area, ACRE * len(SPOTS), 100 - soil.removed) if soil.known else tr("soil_help")
         ui.text(text + (growing(tr, town, *self.aim) if self.aim else ""))
@@ -415,7 +623,7 @@ class Game:
                   len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
                   sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places),
                   len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain),
-                  ("", "store", "craft_shop", "missions", "inhabitants", "knowledge", "market").index(self.windows[self.opened.kind].title if self.opened else ""),
+                  ("", "store", "craft_shop", "missions", "inhabitants", "knowledge", "market", "priorities", "journal", "papers", "old_tank").index(self.windows[self.opened.kind].title if self.opened else ""),
                   sum(line.done for line in town.pipes.lines), 1000 * town.watering.barrels.volume,
                   1000 * town.drinking.cask, 1000 * town.drinking.media,
                   1000 * sum(tank.volume for tank in town.yard.tanks), len(town.yard.sheets),
@@ -423,6 +631,6 @@ class Game:
                   len(town.agents), town.arrivals.beds, len(town.learned.known), sum(place.improved for place in town.yard.places),
                   len(town.yard.gardens), town.meals.portions, town.meals.raw,
                   town.road.metres, town.road.firm_metres, town.trade.credits, town.records["exchanges"],
-                  town.soil.area, 100 - town.soil.removed, town.records["treated"], len(town.animals.present), sum(map(town.animals.number, KINDS)))
+                  town.soil.area, 100 - town.soil.removed, town.records["treated"], len(town.animals.present), sum(map(town.animals.number, KINDS)), 100 * town.lake.quality, town.lake.held, town.lake.good, town.animals.number("fish"))
         for name, value in zip(CHANNELS, values):
             ui.shared["mendlands_" + name] = value

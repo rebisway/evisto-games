@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "name": "hoist",
+  "title": "Old tank",
+  "presentation": "..",
+  "probe": "hoist.py",
+  "script": "hoist.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "winch",
+      "channel": "hoist_done",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "weight",
+      "channel": "hoist_done",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "arms",
+      "channel": "hoist_done",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "heavy",
+      "channel": "hoist_done",
+      "op": "eq",
+      "value": -1
+    },
+    {
+      "snapshot": "hasty",
+      "channel": "hoist_done",
+      "op": "eq",
+      "value": -1
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "winch.png",
+    "weight.png",
+    "arms.png",
+    "heavy.png",
+    "hasty.png"
+  ],
+  "visual_review": true
+}

@@ -1,0 +1,106 @@
+"""The journal of the camp: a line for each great moment, the first time it happens, with a photograph, see photos.py."""
+from dataclasses import dataclass
+import math
+from typing import Callable
+
+from .camp import FIRE
+from .lake import OUTFLOW, SPRING
+from .missions import built, cleared, green
+from .pond import POND
+from .road import WAY
+
+EVERY = 10                  # ticks between two looks at what has changed
+
+
+@dataclass(frozen=True)
+class Moment:
+    name: str               # "moment_" + name in the texts
+    check: Callable         # whether it has come, for a world
+    view: Callable          # x, z, metres, direction and slope in degrees of the photograph, for a town
+
+
+def place_of(kind, away=22., pitch=20.):
+    """A view of the first building of a kind, from its front."""
+    def view(town):
+        place = next((place for place in town.yard.places if place.kind == kind), town.depot)
+        return place.x, place.z, away, math.degrees(place.turn) + 205, pitch
+    return view
+
+
+def at(x, z, away, yaw, pitch):
+    return lambda town: (x, z, away, yaw, pitch)
+
+
+def animal(name):
+    return lambda world: world.settlement.animals.number(name) > 0
+
+
+def first_tree(town):
+    tree = next((plant for plant in town.plants if plant.kind != "rock"), None)
+    return (tree.x, tree.z, 14., 35., 16.) if tree else (*FIRE, 26., 30., 18.)
+
+
+def grove(town):
+    trees = [plant for plant in town.plants if plant.kind not in ("rock", "bush")]
+    x, z = (sum(getattr(plant, axis) for plant in trees) / len(trees) for axis in "xz") if trees else POND
+    return x, z, 60., 40., 18.
+
+
+CAMP_VIEW, LAKE_VIEW = (*FIRE, 62., 35., 22.), (POND[0], POND[1] + 4, 74., 20., 24.)
+MOMENTS = (Moment("arrival", lambda world: True, at(*CAMP_VIEW)),
+           Moment("dry_hollow", lambda world: True, at(*LAKE_VIEW)),
+           Moment("cleared", lambda world: cleared(world.settlement) >= 100, at(88., 108., 44., 35., 26.)),
+           Moment("sorting", lambda world: built("sorting")(world.settlement) > 0, place_of("sorting")),
+           Moment("craft_shop", lambda world: built("craft_shop")(world.settlement) > 0, place_of("craft_shop")),
+           Moment("first_seed", lambda world: world.settlement.nature.trees > 0, first_tree),
+           Moment("harvest", lambda world: world.settlement.records["harvested"] > 0, place_of("garden", 18., 24.)),
+           Moment("newcomers", lambda world: len(world.settlement.agents) > 3, at(*FIRE, 20., 30., 17.)),
+           Moment("road", lambda world: world.settlement.road.open, at(WAY[2][0], WAY[2][1], 60., 80., 24.)),
+           Moment("exchange", lambda world: world.settlement.records["exchanges"] > 0, place_of("market")),
+           Moment("spring", lambda world: world.settlement.lake.runs, at(SPRING[0], SPRING[1] + 4, 20., 160., 20.)),
+           Moment("fall", lambda world: world.settlement.lake.linked and world.settlement.lake.full, at(OUTFLOW[0], OUTFLOW[1] + 6, 30., 205., 12.)),
+           Moment("healthy_soil", lambda world: world.settlement.soil.done, at(68., 152., 48., 20., 30.)),
+           Moment("machine", lambda world: world.settlement.records["machines"] > 0, at(395., 335., 26., 60., 18.)),
+           Moment("meadow", lambda world: green(world.settlement)[0] >= 500, grove),
+           Moment("butterflies", animal("insects"), first_tree),
+           Moment("birds", animal("birds"), grove),
+           Moment("rabbits", animal("rabbits"), grove),
+           Moment("clear_lake", lambda world: world.settlement.lake.good >= 3, at(*LAKE_VIEW)),
+           Moment("fish", animal("fish"), at(POND[0], POND[1], 26., 40., 24.)),
+           Moment("deer", animal("deer"), grove),
+           Moment("camp_grown", lambda world: len(world.settlement.agents) >= 9, at(*CAMP_VIEW)),
+           Moment("emancipated", lambda world: world.missions.done == world.missions.count, at(*LAKE_VIEW)))
+NAMES = {moment.name: moment for moment in MOMENTS}
+
+
+class Journal:
+    kind = "journal"        # name of its window, see Game.windows
+
+    def __init__(self):
+        self.entries = []           # [name, minute, view], the oldest first
+        self.book = 0               # number which ties the photographs to this game
+        self.fresh = []             # names of the entries without their photograph yet
+
+    def watch(self, world):
+        """Look for what has come since the last time."""
+        known = {name for name, *_ in self.entries}
+        for moment in MOMENTS:
+            if moment.name not in known and moment.check(world):
+                self.entries.append([moment.name, world.clock.minutes, [round(v, 1) for v in moment.view(world.settlement)]])
+                self.fresh.append(moment.name)
+
+    # --- saved games
+
+    def pack(self):
+        return [self.book, self.entries]
+
+    def restore(self, saved):
+        self.book, entries = saved
+        if any(name not in NAMES or len(view) != 5 for name, _, view in entries):
+            raise ValueError("Unknown moment")
+        self.entries, self.fresh = [list(entry) for entry in entries], []
+
+    def begin_late(self, world):
+        """A game from before the journal: what has already happened is written on this day, without photographs."""
+        self.watch(world)
+        self.fresh = []

@@ -1,0 +1,77 @@
+"""The scenes: their views, their captions, how they end, and when they begin."""
+from pathlib import Path
+import math
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
+
+from mendlands.film import STOP, Film, arrival, finale, mission
+from mendlands.game import Game
+from mendlands.journal import MOMENTS
+from mendlands.missions import MISSIONS, PLAYABLE
+from mendlands.nature import flourish
+from mendlands.texts import TEXTS
+
+
+class FilmTest(unittest.TestCase):
+    def setUp(self):
+        self.game = Game()
+        self.town = self.game.world.settlement
+
+    def play(self, shots):
+        """Every caption is written, and the eye always stays above the ground. Gives the seconds of the scene."""
+        film, terrain, time = Film(shots), self.game.world.terrain, 0.
+        while not film.over:
+            for texts in TEXTS.values():
+                self.assertIn(film.shot.text, texts)
+            film.step(terrain, .1)
+            time += .1
+            if not film.over:
+                x, y, z = film.camera.eye
+                self.assertGreater(y, terrain.ground(x, z) + 1)
+        return time
+
+    def test_arrival(self):
+        self.assertLess(self.play(arrival()), 35)
+        film, places = Film(arrival()), []
+        while not film.over:
+            film.step(self.game.world.terrain, .1)
+            if film.truck:
+                places.append(film.truck)
+        self.assertAlmostEqual(STOP, places[-1][3])
+        self.assertTrue(all(a[3] <= b[3] for a, b in zip(places, places[1:])))
+        self.assertLess(places[-1][0], 4)           # before the stones
+
+    def test_missions(self):
+        for grown in (False, True):
+            for each in PLAYABLE:
+                self.assertLess(self.play(mission(self.town, each.name)), 11)
+            flourish(self.town, count=60)
+        self.assertEqual(MISSIONS, PLAYABLE)        # none is only to come any more
+
+    def test_finale(self):
+        entries = [[moment.name, 0, list(moment.view(self.town))] for moment in MOMENTS]
+        bare, full = self.play(finale(self.town, {}, entries)), self.play(finale(self.town, {moment.name: b"" for moment in MOMENTS}, entries))
+        self.assertTrue(30 <= bare < full <= 65, (bare, full))
+
+    def test_waits_for_the_player(self):
+        game = self.game
+        game.due, game.placing = "road", "storage"
+        game.begin_scene()
+        self.assertIsNone(game.film)
+        game.placing = None
+        game.begin_scene()
+        self.assertEqual(("road", None), (game.film.name, game.due))
+
+    def test_the_last_one(self):
+        missions = self.game.world.missions
+        missions.reached = {goal.name for each in PLAYABLE for goal in each.goals}
+        self.game.due = "free"
+        self.game.begin_scene()
+        self.assertGreater(len(self.game.film.shots), 4)
+        self.assertTrue(math.isfinite(self.game.film.fade))
+
+
+if __name__ == "__main__":
+    unittest.main()

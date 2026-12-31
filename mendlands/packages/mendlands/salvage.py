@@ -5,8 +5,9 @@ from random import Random
 from .debris import FLAT, KINDS, Item, masses
 from .ruins import RUINS, SOLID
 
-# kg of scrap metal of each kind of ruin; the others stay, with the text which tells why
-YIELD = {"conveyor": 150, "wreck": 110, "truck": 190, "rolls": 60, "wagon": 70, "drums": 120, "silos": 160}
+# kg of scrap of each kind of ruin, metal unless it is told below; the others stay, with the text which tells why
+YIELD = {"conveyor": 150, "wreck": 110, "truck": 190, "rolls": 60, "wagon": 70, "drums": 120, "silos": 160, "dead_tree": 24}
+MATTER = {"dead_tree": "scrap_wood"}
 KEPT = {"bucket_wheel": "monument", "loader": "to_repair", "excavator": "to_repair", "crusher": "too_heavy",
         "office": "too_heavy", "workshop": "too_heavy", "heap": "gravel_later"}
 LIGHTEST, HEAVIEST = 8, 16  # kg of a piece, which one person carries
@@ -19,7 +20,8 @@ def pieces(terrain, paths, seed, first):
     for number, ruin in enumerate(RUINS):
         for kg in masses(YIELD.get(ruin.kind, 0), LIGHTEST, HEAVIEST, rng):
             x, z = beside(terrain, paths, ruin, rng)
-            items.append(Item(first + len(items), "scrap_metal", rng.randrange(KINDS["scrap_metal"][3]), x, z,
+            kind = MATTER.get(ruin.kind, "scrap_metal")
+            items.append(Item(first + len(items), kind, rng.randrange(KINDS[kind][3]), x, z,
                               rng.uniform(0, math.tau), kg, ruin=number))
     return items
 

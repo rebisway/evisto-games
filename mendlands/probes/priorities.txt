@@ -1,0 +1,17 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 300
+shot {out}/begin.png
+move 700 500
+wheel 3
+wait 90
+shot {out}/collect.png
+key l
+wait 60
+channels "{out}/values.txt" opened
+shot {out}/window.png

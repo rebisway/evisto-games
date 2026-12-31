@@ -5,6 +5,7 @@ from typing import Callable
 
 from .camp import BEDS
 from .garden import AREA
+from .lake import OUTLET
 from .nature import LIVING
 from .plants import KINDS
 
@@ -69,7 +70,7 @@ def green(town):
 
 
 MISSIONS = (
-    Mission("first_camp", (Goal("cleared", 100, cleared, "kg"),), ("analysis", "water_found")),
+    Mission("first_camp", (Goal("cleared", 100, cleared, "kg"), Goal("water_found", 1, done("water_found")))),
     Mission("recover", (Goal("sorting", 1, built("sorting")), Goal("craft_shop", 1, built("craft_shop")), Goal("sorted", 200, done("sorted"), "kg"),
                         Goal("boards", 30, done("board"), "kg"), Goal("wheelbarrow", 1, done("wheelbarrow")))),
     Mission("road", (Goal("road_cleared", 100, lambda town: town.road.metres, "m"), Goal("road_firm", 40, lambda town: town.road.firm_metres, "m"),
@@ -77,13 +78,16 @@ MISSIONS = (
     Mission("pump", (Goal("hollow", 1, hollows), Goal("pump", 1, done("pump")), Goal("brought", 5, lambda town: town.pipes.brought, "m3")), ("pump_repaired",)),
     Mission("soiled", (Goal("surveyed", 570, lambda town: town.soil.area, "m2"), Goal("removed", 65, lambda town: town.soil.removed, "percent"),
                        Goal("healthy", 85, lambda town: town.soil.healthy, "percent"), Goal("treated", 100, done("treated"), "kg"))),
-    Mission("machines", later=("machine", "rubble")),
-    Mission("lake", later=("shores", "water_clean")),
+    Mission("machines", (Goal("machine", 1, done("machines")), Goal("garage", 1, built("garage")), Goal("rubble", 30, lambda town: town.machines.moved, "m3"),
+                         Goal("tank", 1, done("raised")))),
+    Mission("lake", (Goal("spring", 4, lambda town: len(town.lake.opened)), Goal("outlet", 100, lambda town: 100 * len(town.lake.firm) / len(OUTLET), "percent"),
+                     Goal("shores", 400, lambda town: town.lake.held, "m2", True), Goal("water_clean", 3, lambda town: town.lake.good, "days", True))),
     Mission("feed", (Goal("beds", 4, lambda town: town.arrivals.beds - len(BEDS)), Goal("newcomers", 2, lambda town: len(town.agents) - len(BEDS)),
                      Goal("garden", 200, lambda town: AREA * len(town.yard.gardens), "m2"), Goal("harvest", 30, done("harvested"), "kg"))),
     Mission("life", (Goal("meadow", 1000, lambda town: green(town)[0], "m2", True), Goal("wood", 600, lambda town: green(town)[1], "m2", True),
                      Goal("animals", 3, lambda town: len(town.animals.present), "count", True)), ("rocks",)),
-    Mission("free", (Goal("waste", 90, cleared_part, "percent"),), ("needs", "tidy")))
+    Mission("free", (Goal("waste", 90, cleared_part, "percent"), Goal("water_kept", 5, lambda town: town.lake.best, "days", True), Goal("needs", 5, lambda town: town.meals.fed, "days", True),
+                     Goal("tidy", 2, done("taken_down")))))
 PLAYABLE = tuple(mission for mission in MISSIONS if mission.goals)
 GOALS = {goal.name: goal for mission in MISSIONS for goal in mission.goals}
 
@@ -113,6 +117,8 @@ class Missions:
     @property
     def done(self):
         return sum(map(self.is_done, PLAYABLE))
+
+    count = len(PLAYABLE)
 
     @property
     def current(self):

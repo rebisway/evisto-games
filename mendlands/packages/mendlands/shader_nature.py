@@ -26,6 +26,20 @@ vec3 heaven(vec3 way, float size)
     float cover = smoothstep(0.54, 0.70, thick);
     float lit_ = clamp(0.62 + 2.6 * (thick - kept(cloud + 0.16 * normalize(SUN.xz), max(size, 0.03))) - 0.9 * smoothstep(0.62, 0.95, thick), 0.0, 1.0);
     vec3 heap = mix(vec3(0.66, 0.71, 0.78), vec3(1.0, 0.985, 0.95), lit_);
+    if (dark + red + grey + sand > 0.0)
+    {
+        // evening: rose low and violet above, the clouds lit from under; then the stars
+        blue = mix(blue, mix(SKY, mix(vec3(0.80, 0.52, 0.48), vec3(0.32, 0.36, 0.56), smoothstep(0.05, 0.45, up)), 1.0 - exp(-7.0 * up)), red);
+        heap = mix(heap, mix(vec3(0.55, 0.42, 0.50), vec3(1.0, 0.70, 0.46), lit_), red);
+        vec2 dots = way.xz / (up + 0.35) * 46.0, spot = floor(dots), near = fract(dots) - 0.5 - 0.6 * (vec2(hash(spot), hash(spot + 9.1)) - 0.5);
+        float star = step(0.90, hash(spot + 4.3)) * smoothstep(0.012, 0.0, dot(near, near)) * (0.4 + 0.6 * hash(spot + 2.2)) * smoothstep(0.04, 0.25, up);
+        blue = mix(blue, mix(SKY, vec3(0.018, 0.032, 0.080), 1.0 - exp(-5.0 * up)) + 0.85 * star, dark);
+        heap = mix(heap, mix(vec3(0.055, 0.070, 0.110), vec3(0.150, 0.180, 0.250), lit_), dark);
+        cover = mix(cover, 1.0, 0.85 * grey) * (1.0 - 0.5 * sand);
+        heap = mix(heap, mix(vec3(0.40, 0.44, 0.49), vec3(0.66, 0.69, 0.73), lit_) * (1.0 - 0.85 * dark), 0.9 * grey);
+        blue = mix(blue, SKY * (1.0 - 0.15 * up), 0.92 * sand);
+        heap = mix(heap, SKY, sand);
+    }
     return mix(blue, heap, 0.94 * cover * smoothstep(0.03, 0.20, up));
 }
 // Place of the eye, from the matrix of the camera
@@ -68,14 +82,14 @@ vec4 plant(vec3 position, vec3 n, vec2 uv, float deep)
     vec3 way = normalize(position - seeing());
     float facing = matter < 10 || matter == 16 ? max(0.70 * dot(n, SUN) + 0.30, 0.0) : max(dot(n, SUN), 0.0), against = max(dot(way, SUN), 0.0);
     vec3 light = SUNLIGHT * facing * sun + SKYLIGHT * mix(0.10, 1.0, open_) * (0.70 + 0.30 * n.y);
-    vec3 leaf = color * color;
-    vec3 shown = leaf * light * 1.5;
+    vec3 leaf = color * color, day = SUNLIGHT / vec3(1.56, 1.34, 1.02);
+    vec3 shown = leaf * (light + glow) * 1.5;
     // the sun through the leaves, stronger when it is ahead, and what they throw back to each other
-    shown += leaf * vec3(1.35, 1.30, 0.50) * through * sun * (0.22 + 1.6 * against * against * against);
-    shown += leaf * leaf * vec3(0.9, 1.0, 0.5) * through * open_;
+    shown += leaf * day * vec3(1.35, 1.30, 0.50) * through * sun * (0.22 + 1.6 * against * against * against);
+    shown += leaf * leaf * day * vec3(0.9, 1.0, 0.5) * through * open_;
     // the sky on the waxed face of a leaf
     if (matter < 6)
-        shown += (vec3(1.0, 0.95, 0.84) * 0.30 * sun * pow(max(dot(n, normalize(SUN - way)), 0.0), 14.0) + SKYLIGHT * 0.05 * open_) * (0.4 + 0.6 * vary);
+        shown += (day * vec3(1.0, 0.95, 0.84) * 0.30 * sun * pow(max(dot(n, normalize(SUN - way)), 0.0), 14.0) + SKYLIGHT * 0.05 * open_) * (0.4 + 0.6 * vary);
     return hazy(screen(shown), deep);
 }
 const float RIPPLE = 0.036;
@@ -84,10 +98,24 @@ float swell(vec2 p, float time, float size)
     return 0.60 * kept(p * 0.55 + vec2(0.16, 0.10) * time, size * 0.55) + 0.28 * kept(p.yx * 1.7 - vec2(0.21, -0.13) * time, size * 1.7)
          + 0.12 * kept(p * 4.6 + vec2(-0.33, 0.27) * time, size * 4.6);
 }
-// Still water: its bottom through a depth of uv.x metres, the sky and the trees of its banks on it.
-// param[1].y: 1 when image1 holds its mirror; param[1].z: 1 without the reeds of the pond; param[3]: place of the eye, then the time
-vec4 water(vec3 position, vec2 uv, float deep)
+// Running water, see lake_view.py: uv holds its side, from 10 to 12, and the metres it has run
+vec4 stream(vec3 position, float full, vec2 uv, float deep)
 {
+    float side = uv.x - 11.0, time = param[3].w, size = max(length(fwidth(position)), 1e-3);
+    vec2 run = vec2(side * 1.3, uv.y * 0.55 - 2.4 * time);
+    float threads = kept(run * vec2(2.2, 0.8), size), drops = kept(run * vec2(5.0, 2.4) + 7.0, 2.4 * size);
+    float foam = smoothstep(0.42, 0.68, 0.6 * threads + 0.4 * drops);
+    float edge = 1.0 - smoothstep(0.55, 1.0, abs(side) + 0.7 * (threads - 0.5));
+    vec3 color = mix(vec3(0.10, 0.20, 0.22), vec3(0.95, 0.98, 1.0), 0.25 + 0.75 * foam) * (0.55 + 0.45 * cast_()) * sqrt(SUNLIGHT / vec3(1.56, 1.34, 1.02) * 0.8 + 0.1 * SKYLIGHT);
+    return vec4(hazy(screen(color * color * 1.5), deep).rgb, clamp(full * edge * (0.45 + 0.55 * foam), 0.0, 1.0));
+}
+// Still water: its bottom through a depth of uv.x metres, the sky and the trees of its banks on it.
+// param[1].y: 1 when image1 holds its mirror; param[1].z: 1 without the reeds of the pond, else how muddy it is, up to 0.447; param[3]: place of the eye, then the time
+vec4 water(vec3 position, vec3 normal, vec2 uv, float deep)
+{
+    if (uv.x > 9.0)
+        return stream(position, length(normal), uv, deep);
+    float mud = param[1].z < 0.5 ? param[1].z / 0.447 : 0.0;
     vec3 way = normalize(position - param[3].xyz);
     vec2 place = position.xz;
     float time = param[3].w, size = max(length(fwidth(place)), 1e-4), depth = max(uv.x, 0.0), sun = uv.y * cast_();
@@ -104,9 +132,12 @@ vec4 water(vec3 position, vec2 uv, float deep)
     float net = 1.0 - smoothstep(0.0, 0.10, abs(kept(seen * 1.3 + vec2(0.12, 0.09) * time, size * 1.3) - kept(seen * 1.1 - vec2(0.10, 0.07) * time + 7.0, size * 1.1)));
     vec3 under = bottom * bottom * (0.55 + 0.95 * sun + 0.55 * net * sun * exp(-1.2 * depth) * smoothstep(0.03, 0.25, depth));
     float path = depth * (1.0 + 0.9 / max(-way.y, 0.25));
-    vec3 left = exp(-path * vec3(1.15, 0.30, 0.34));
-    vec3 body = vec3(0.010, 0.112, 0.128) * (0.45 + 0.75 * sun);
-    vec3 color = under * left + body * (1.0 - exp(-path * 0.62));
+    vec3 left = exp(-path * mix(vec3(1.15, 0.30, 0.34), vec3(4.0, 5.0, 7.5), mud));
+    // blue-green when it is clear, then olive, then the colour of clay
+    vec3 body = mix(vec3(0.010, 0.112, 0.128), mix(vec3(0.085, 0.125, 0.055), vec3(0.300, 0.200, 0.105), smoothstep(0.30, 0.85, mud)), smoothstep(0.05, 0.40, mud));
+    body *= (0.45 + 0.75 * sun) * (1.0 + 0.35 * mud * (kept(place * 0.16 + 0.015 * time, 0.02) - 0.5));
+    vec3 day = 0.75 * SUNLIGHT / vec3(1.56, 1.34, 1.02) + 0.25 * SKYLIGHT / vec3(0.27, 0.34, 0.45);
+    vec3 color = (under * left + body * (1.0 - exp(-path * mix(0.62, 4.0, mud)))) * day;
 
     // what it reflects: the picture of the scene seen from under the water, see render.py, or only the sky and the bank
     vec3 back = reflect(way, n);
@@ -129,10 +160,10 @@ vec4 water(vec3 position, vec2 uv, float deep)
     float blades = kept(bank * 2.6, 0.05), tops = 0.55 + 0.9 * blades + 0.9 * smoothstep(0.45, 0.65, kept(bank * 0.12, 0.02));
     vec3 reed = mix(vec3(0.16, 0.22, 0.08), vec3(0.42, 0.48, 0.22), clamp(blades + 0.25 * high - 0.2, 0.0, 1.0));
     if (param[1].z < 0.5)
-        mirror = mix(mirror, reed * reed * 1.4, 1.0 - smoothstep(tops - 0.25, tops, high));
+        mirror = mix(mirror, reed * reed * 1.4, (1.0 - smoothstep(tops - 0.25, tops, high)) * (1.0 - smoothstep(0.3, 0.7, mud)));
     float shine = 0.025 + 0.975 * pow(1.0 - max(dot(-way, n), 0.0), 5.0);
     color = mix(color, mirror, shine * smoothstep(0.0, 0.06, depth));
-    color += vec3(1.0, 0.93, 0.78) * 1.6 * sun * pow(max(dot(back, SUN), 0.0), 420.0) * smoothstep(0.0, 0.1, depth);
+    color += day * vec3(1.0, 0.93, 0.78) * 1.6 * sun * pow(max(dot(back, SUN), 0.0), 420.0) * smoothstep(0.0, 0.1, depth);
     return hazy(screen(color), deep);
 }
 """

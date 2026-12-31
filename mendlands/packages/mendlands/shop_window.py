@@ -3,8 +3,8 @@ from .toolbar import EDGE, GOOD, PALE, SHORT, TEXT
 from .window import MARGIN, WIDE, Window
 from .workshop import LONGEST, RECIPES
 
-CARD, HIGH, PICTURE = 278., 92., 66.     # units of the plate of a thing to make, and of its picture
-MADE = 58.                  # units of a picture in the rows below the cards
+CARD, HIGH, PICTURE = 278., 79., 56.     # units of the plate of a thing to make, and of its picture
+MADE = 52.                  # units of a picture in the rows below the cards
 
 
 class ShopWindow(Window):
@@ -14,8 +14,8 @@ class ShopWindow(Window):
         yard = game.world.settlement.yard
         y = self.heading(tr("to_make"), 58, tr("shop_full" if len(shop.orders) >= LONGEST else "order_one"))
         for n, (name, recipe) in enumerate(RECIPES.items()):
-            self.card(tr, yard, shop, name, recipe, MARGIN + n % 2 * (WIDE - 2 * MARGIN - CARD), y + n // 2 * (HIGH + 8))
-        y += -(-len(RECIPES) // 2) * (HIGH + 8)
+            self.card(tr, yard, shop, name, recipe, MARGIN + n % 2 * (WIDE - 2 * MARGIN - CARD), y + n // 2 * (HIGH + 7))
+        y += -(-len(RECIPES) // 2) * (HIGH + 7)
         self.queue(tr, shop, self.heading(tr("in_hand"), y + 6))
         self.ready(tr, yard, self.heading(tr("made"), y + 6 + 32 + 62 + 18))
 
@@ -24,13 +24,13 @@ class ShopWindow(Window):
         full = len(shop.orders) >= LONGEST
         over = self.over(x, y, CARD, HIGH)
         self.box(x, y, CARD, HIGH, "#3D4B53" if over and not full else "#2C363C", EDGE if over and not full else None)
-        self.picture(name, x + 4, y + 24, PICTURE)
+        self.picture(name, x + 4, y + 22, PICTURE)
         waiting = shop.orders.count(name)
         self.text(tr(name) + (f"  ×{waiting}" if waiting else ""), x, y + 16, TEXT, 1.)
         for n, (kind, kg) in enumerate(recipe.inputs.items()):
             left, held = x + 88 + 62 * n, sum(place.held.get(kind, 0) for place in yard.places)
-            self.picture(kind, left + 7, y + 27, 44)
-            self.text(tr("kilograms", held, kg), left + 30, y + 80, GOOD if held >= kg else SHORT, .68, "center")
+            self.picture(kind, left + 11, y + 25, 36)
+            self.text(tr("kilograms", held, kg), left + 30, y + 69, GOOD if held >= kg else SHORT, .68, "center")
             if self.over(left, y + 24, 62, HIGH - 24):
                 self.caption = tr("needs", tr(kind), kg, held), left + 30, y + HIGH + 4
         if over and self.clicked and not full:
@@ -51,4 +51,4 @@ class ShopWindow(Window):
         for name, recipe in RECIPES.items():
             count = yard.count(name) if recipe.tool else sum(place.held.get(name, 0) for place in yard.places)
             self.button(name, tr(name), x, y, MADE, badge=str(count) if recipe.tool else f"{count} kg", dim=not count)
-            x += MADE + 12
+            x += MADE + 11

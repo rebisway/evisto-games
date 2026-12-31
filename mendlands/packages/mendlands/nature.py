@@ -132,22 +132,33 @@ class Nature:
         old = max(0., plant.age - DAYS[plant.kind])
         radius = round(2 * (1. + 1.7 * KINDS[plant.kind][1] * plant.size + min(FURTHEST, SPREAD * old))) / 2
         strength = round(10 * smooth(.02, .45, plant.grown)) / 10
-        key, done = (plant.x, plant.z), (radius, strength)
+        if not self.quicken((plant.x, plant.z), radius, strength):
+            return False
+        self.touch(*shadow(plant), wider=False)
+        return True
+
+    def quicken(self, key, radius, strength):
+        """Bring life to the ground around a point, the less the further. False when it was already done."""
+        done, (px, pz) = (radius, strength), key
         if self.reached.get(key) == done:
             return False
         self.reached[key] = done
         terrain, size = self.terrain, self.terrain.cell_m
-        for j in range(max(0, math.ceil((plant.z - radius) / size)), min(terrain.cells, int((plant.z + radius) / size)) + 1):
-            for i in range(max(0, math.ceil((plant.x - radius) / size)), min(terrain.cells, int((plant.x + radius) / size)) + 1):
+        for j in range(max(0, math.ceil((pz - radius) / size)), min(terrain.cells, int((pz + radius) / size)) + 1):
+            for i in range(max(0, math.ceil((px - radius) / size)), min(terrain.cells, int((px + radius) / size)) + 1):
                 x, z = i * size, j * size
                 far = math.dist((x, z), key) / radius * (1 + .35 * self.rough(x / 5, z / 5))
                 life, n = strength * (1 - smooth(.45, 1, far)), j * terrain.side + i
                 if life > self.life[n]:
                     self.life[n] = life
                     terrain.bare[n] = self.first[n] * (1 - life) - life
-        self.touch(plant.x, plant.z, radius + size)
-        self.touch(*shadow(plant), wider=False)
+        self.touch(px, pz, radius + size)
         return True
+
+    def refresh(self):
+        """The ground has come alive without a new plant."""
+        self.living = sum(self.life) / len(self.life)
+        self.version += 1
 
     def touch(self, x, z, radius, wider=True):
         """What is drawn around a point is to be made again. The meadow may get `wider`."""
@@ -179,6 +190,16 @@ class Nature:
                 self.first[n] = max(self.first[n], .85 * (1 - smooth(3, REACH, away)))
                 terrain.bare[n] = self.first[n] * (1 - self.life[n]) - self.life[n]
         self.freshen(basin)
+
+    def bare(self, x, z, radius):
+        """The ground is covered with rubble around a point."""
+        terrain, size = self.terrain, self.terrain.cell_m
+        for j in range(math.ceil((z - radius) / size), int((z + radius) / size) + 1):
+            for i in range(math.ceil((x - radius) / size), int((x + radius) / size) + 1):
+                n, away = j * terrain.side + i, math.dist((i * size, j * size), (x, z))
+                self.first[n] = max(self.first[n], .9 * (1 - smooth(.6 * radius, radius, away)))
+                terrain.bare[n] = self.first[n] * (1 - self.life[n]) - self.life[n]
+        self.touch(x, z, radius + size)
 
     def freshen(self, basin):
         """The meadow around a basin is to be made again."""

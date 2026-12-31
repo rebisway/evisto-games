@@ -22,7 +22,9 @@ class SettlementTest(unittest.TestCase):
         self.town = self.world.settlement
 
     def total(self):
-        return self.town.left + self.town.carried + self.town.depot.total
+        """kg of the first waste: what came down from the ruins and the dead trees does not count."""
+        fallen = sum(self.town.whole) - sum(self.town.holding)
+        return self.town.left + self.town.carried + self.town.depot.total - fallen
 
     def hours(self, count):
         """Let time pass, watching the rules at every tick."""
@@ -37,7 +39,7 @@ class SettlementTest(unittest.TestCase):
             tools = [a.tool for a in town.agents if a.tool]
             self.assertEqual(len(tools), len(set(tools)))
             self.assertEqual(sorted(tools), sorted(t for t, owner in town.tools.items() if owner is not None))
-            self.assertEqual(town.depot.coming, town.carried + sum(a.item.kg for a in town.agents if isinstance(a.item, Item)))
+            self.assertEqual(town.depot.coming, town.carried + sum(a.item.kg for a in town.agents if isinstance(a.item, Item) and a.item.loose))
             for agent, place in zip(town.agents, places):
                 self.assertLessEqual(math.dist((agent.x, agent.z), place), WALK + 1e-6)
                 self.assertLessEqual(agent.carried, CARRY)
@@ -73,7 +75,7 @@ class SettlementTest(unittest.TestCase):
     def test_evening(self):
         self.town.brush((0, 0), (512, 512), 999)
         self.hours(10)
-        self.assertEqual({a.state for a in self.town.agents}, {"rest"})
+        self.assertLessEqual({a.state for a in self.town.agents}, {"rest", "home"})     # the furthest dead trees are an hour away
         self.assertEqual(self.town.reason, "after_hours")
         self.assertEqual(self.town.depot.coming, 0)
 

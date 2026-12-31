@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from .garden import Garden
 from .market import Market
 from .places import Place
-from .rainwater import RainSheet, Tower
+from .rainwater import BigTank, RainSheet, Tower
 
 LONGEST = 8             # orders waiting in a workshop
 
@@ -34,6 +34,7 @@ RECIPES = {"board": Recipe({"scrap_wood": 20}, {"board": 16, "organic_waste": 4}
            "pump": Recipe({"scrap_metal": 16, "scrap_rubber": 2}, {}, 200),
            "sand": Recipe({"gravel": 12}, {"sand": 10, "inert_residue": 2}, 40),
            "charcoal": Recipe({"scrap_wood": 15}, {"charcoal": 5}, 80, 10),
+           "kit": Recipe({"scrap_metal": 12, "scrap_rubber": 3}, {}, 160),
            "filter": Recipe({"scrap_metal": 6, "sand": 10, "charcoal": 5}, {}, 100)}
 
 
@@ -80,6 +81,10 @@ class Workshop(Place):
         self.orders.append(name)
         return True
 
+    def hurry(self, names):
+        """Make these orders before the others."""
+        self.orders.sort(key=lambda name: name not in names)
+
     def cancel(self, name):
         """Take back the last order of this kind, unless it is being made."""
         if self.orders.count(name) > (self.making == name):
@@ -101,4 +106,4 @@ class Workshop(Place):
 
 def new_place(kind, *values):
     """A place of this kind, with the same values as those of its class."""
-    return {"craft_shop": Workshop, "water_tower": Tower, "rain_sheet": RainSheet, "garden": Garden, "market": Market}.get(kind, Place)(kind, *values)
+    return {"craft_shop": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "market": Market}.get(kind, Place)(kind, *values)

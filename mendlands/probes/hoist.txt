@@ -1,0 +1,31 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 420
+shot {out}/winch.png
+wait 1500
+channels "{out}/values.txt" winch
+key n
+wait 300
+shot {out}/weight.png
+wait 900
+channels "{out}/values.txt" weight
+key n
+wait 300
+shot {out}/arms.png
+wait 2400
+channels "{out}/values.txt" arms
+key n
+wait 300
+shot {out}/heavy.png
+wait 300
+channels "{out}/values.txt" heavy
+key n
+wait 300
+shot {out}/hasty.png
+wait 900
+channels "{out}/values.txt" hasty

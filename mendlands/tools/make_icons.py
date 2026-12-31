@@ -35,7 +35,7 @@ def cells(picture):
     rows = runs(white.crop((left + 1, 0, left + 2, high)).tobytes(), 80)[:ROWS]
     top = rows[0][0] + 1
     columns = runs(white.crop((0, top, wide, top + 1)).tobytes(), 80)[:COLUMNS]
-    assert (len(columns), len(rows)) == (COLUMNS, ROWS), (columns, rows)
+    assert (len(columns), len(rows)) == (COLUMNS, -(-len(ICONS) // COLUMNS)), (columns, rows)
     return [(a + 2, c + 2, b - 2, d - 2) for c, d in rows for a, b in columns]
 
 

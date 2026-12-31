@@ -3,6 +3,7 @@ from array import array
 import math
 import time
 
+from .camp import FIRE
 from .copies import Copies
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
 from .light import light_chunk
@@ -11,7 +12,9 @@ from .pond import POND, WIDE
 from .shader import CELLS, GUARD, SHADER, TEXELS
 from .shader_fire import fire
 from .shader_nature import nature
+from .shader_people import BONES, SHADE
 from .shader_wind import WIND
+from .sky import LEAN, light as slanted
 from .shadows import SHADOW
 from .shapes import PAINTS
 from .terrain import CHUNK, SUN
@@ -163,25 +166,53 @@ class Renderer:
         for group, transforms in together.items():
             self.copies.put(ui, (block, group), transforms)
 
-    def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0, mirror=None):
+    def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0, mirror=None, sun=None):
         """Draw the map and the things of the game, see things.py. With a brush, its radius in metres, `hovered` is its centre
-        in cells. `mirror` holds what the pond reflects, when it is seen. Returns the point, the buttons and the thing under the pointer, or None."""
+        in cells. `mirror` holds what the pond reflects, when it is seen, `sun` the hour, see sky.py. Returns the point, the buttons and the thing under the pointer, or None."""
         if level != self.level:
             self.level = level
-            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9) + fire()) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
-                                    len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()))
+            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9) + fire()).replace("// PEOPLE", BONES + SHADE) % (CELLS, TEXELS, GUARD, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
+                                    len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()),
+                                    "%.2f, %.2f, %.2f" % (FIRE[0], terrain.height(*FIRE) + 1.1, FIRE[1]), LEAN)
         if terrain.cast != bool(level.shadow):
             terrain.cast = bool(level.shadow)
             self.old.update((key, fine) for key, made in self.meshes.items() for fine in made)
-        eye = camera.eye
+        eye, sun = camera.eye, sun or slanted()
         self.update_ground(ui, terrain, level, eye)
         camera.look_around(terrain)
         if self.sky is None:
             self.sky = ui.mesh_upload(*dome())
             self.shapes = {STONE: (ui.mesh_upload(stone()), ui.mesh_upload(stone(True)), "#808080"),
                            TUFT: (ui.mesh_upload(tuft()), ui.mesh_upload(tuft(5, .07)), "#C0C0C0")}
-        marks = (*(hovered or NOWHERE), *(selected or NOWHERE))
-        sees = camera.sight()
+        draws = self.compose(terrain, camera, level, (*(hovered or NOWHERE), *(selected or NOWHERE)), things, brush)
+        if mirror is not None:
+            # seen from under the water, the picture is the reflection upside down
+            under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
+            ui.scene3d([*mirror, {"mesh": self.sky, "at": under[0], "scale": 1.2 * HORIZON, "color": "#FFFFFF"}], eye=under[0], target=under[1],
+                       fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=.6, height=.6 * height, background=SKY, shader=self.shader,
+                       images=(NOISE, NOISE), vertex=WIND, name=MIRROR, shown=False, light=sun)
+        hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
+                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,
+                         samples=level.samples, vertex=WIND, light=sun,
+                         shadow=(*camera.shaded(terrain), level.shadow) if level.shadow else None)
+        if not hit:
+            return None
+        seen = things[hit[0]][1] if hit[0] < len(things) else None
+        return hit[2:5], hit[5:7], seen and (seen[0], seen[1][hit[1]])
+
+    def photograph(self, ui, terrain, camera, level, things, sun, name, wide, high):
+        """The same scene in a small picture which is not shown, a pass of this name."""
+        ui.scene3d(self.compose(terrain, camera, level, (*NOWHERE, *NOWHERE), things, 0), eye=camera.eye, target=camera.target, fov=camera.fov, near=camera.nearest,
+                   far=2 * HORIZON, width=wide, height=high, background=SKY, shader=self.shader, images=(NOISE, NOISE), samples=4, vertex=WIND, light=sun, name=name, shown=False)
+
+    @property
+    def ready(self):
+        """Whether all the relief has been drawn once."""
+        return self.sky is not None and self.country is not None
+
+    def compose(self, terrain, camera, level, marks, things, brush):
+        """The elements of the picture: the things, the relief and its objects, the country and the sky."""
+        sees, eye = camera.sight(), camera.eye
         size, tall = CHUNK * terrain.cell_m, (terrain.highest - terrain.lowest) / 2
         near = []
         for key, made in self.meshes.items():
@@ -192,7 +223,7 @@ class Renderer:
         near.sort(key=lambda chunk: chunk[0])
         if terrain.cast:
             # true shadows take the place of the drawn ones; the marks cast none
-            things = [(draw if draw["params"][1] < 1.5 else {**draw, "shadow": False}, what) for draw, what in things if draw["params"] != SHADOW]
+            things = [(draw if not 1.5 < draw["params"][1] < 9 else {**draw, "shadow": False}, what) for draw, what in things if draw["params"] != SHADOW]
         draws = [{**draw, "params": marks} if draw["params"] == SHADOW else draw for draw, _ in things]
         water = round((terrain.water - 25) * 25.4) + 1 if terrain.water > 25 else 0
         relief = f"#00{round(10 * brush):02X}{water:02X}"
@@ -213,17 +244,4 @@ class Renderer:
         if self.country is not None:
             draws.append({"mesh": self.country, "color": "#000000", "params": (*NOWHERE, *NOWHERE), "pick": False, "shadow": False})
         draws.append({"mesh": self.sky, "at": eye, "scale": 1.2 * HORIZON, "color": "#FFFFFF", "pick": False, "shadow": False})
-        if mirror is not None:
-            # seen from under the water, the picture is the reflection upside down
-            under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
-            ui.scene3d([*mirror, {"mesh": self.sky, "at": under[0], "scale": 1.2 * HORIZON, "color": "#FFFFFF"}], eye=under[0], target=under[1],
-                       fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=.6, height=.6 * height, background=SKY, shader=self.shader,
-                       images=(NOISE, NOISE), vertex=WIND, name=MIRROR, shown=False)
-        hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
-                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), hover=True,
-                         samples=level.samples, vertex=WIND, light=SUN,
-                         shadow=(*camera.shaded(terrain), level.shadow) if level.shadow else None)
-        if not hit:
-            return None
-        seen = things[hit[0]][1] if hit[0] < len(things) else None
-        return hit[2:5], hit[5:7], seen and (seen[0], seen[1][hit[1]])
+        return draws

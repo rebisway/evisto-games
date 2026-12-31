@@ -16,12 +16,12 @@ class Species:
     wood: int           # least m² of young wood
     each: float         # m² of what they live on for one of them
     most: int
-    on: str = "meadow"  # what they live on: "meadow", "wood" or "water"
+    on: str = "meadow"  # what they live on: "meadow", "wood", "water" or "lake"
     food: str = ""      # another kind they eat
 
 
 SPECIES = {"insects": Species(150, 0, 12, 60), "frogs": Species(150, 0, 12, 12, "water"), "birds": Species(150, 120, 40, 24, "wood", "insects"),
-           "rabbits": Species(500, 80, 90, 14), "deer": Species(1200, 1200, 700, 6, "wood")}
+           "rabbits": Species(500, 80, 90, 14), "deer": Species(1200, 1200, 700, 6, "wood"), "fish": Species(0, 0, 1, 24, "lake")}
 KINDS = tuple(SPECIES)
 
 
@@ -43,7 +43,7 @@ class Animals:
         kind, (meadow, wood) = SPECIES[name], green(self.town)
         if meadow < kind.meadow or wood < kind.wood or kind.food and self.count[kind.food] < 4:
             return 0
-        return min(kind.most, int({"meadow": meadow, "wood": wood, "water": self.water}[kind.on] / kind.each))
+        return min(kind.most, int({"meadow": meadow, "wood": wood, "water": self.water, "lake": self.town.lake.fish}[kind.on] / kind.each))
 
     def number(self, name):
         return int(self.count[name])

@@ -11,6 +11,7 @@ FINE = .45                  # metres of a square of the water
 AWAY = 220.                 # metres from the eye where a basin is still worth drawing
 DROPS, ROUND, TALL = 1600, 14., 12.      # streaks of rain, metres around the eye and of their fall
 FALL = 9.                   # metres a second
+GRAINS, WAY, BLOW = 900, 26., 13.        # grains of a sandstorm, metres of their way and metres a second
 
 
 def squares(basin):
@@ -34,6 +35,21 @@ def surface(bed, level, light):
     return vertices, indices
 
 
+def grains():
+    """Sand which flies along x around the origin, twice its way long for it to go on without a jump."""
+    rng, made = Random(9), array("f")
+    for _ in range(GRAINS):
+        y, z, long = 6 * rng.random() ** 1.6, rng.uniform(-ROUND, ROUND), rng.uniform(.10, .55)
+        x, thin = rng.uniform(0, WAY), .0025 + .004 * rng.random()
+        for ahead in (x, x + WAY):
+            for dy, dz in ((thin, 0), (0, thin)):
+                corners = (ahead, y - dy, z - dz), (ahead + long, y - dy, z - dz), (ahead + long, y + dy, z + dz), (ahead, y + dy, z + dz)
+                for order in ((0, 1, 2, 0, 2, 3), (0, 2, 1, 0, 3, 2)):
+                    for n in order:
+                        made.extend((*corners[n], 0, 1, 0, NUMBERS["straw"] + .5, .5))
+    return made
+
+
 def streaks():
     """Falling drops around the origin, twice their fall high for it to go on without a jump. Each is seen from all sides."""
     rng, made = Random(4), array("f")
@@ -53,7 +69,7 @@ def streaks():
 class BasinView:
     def __init__(self):
         self.pool = []              # meshes nobody uses
-        self.rain = None
+        self.rain = self.sand = None
         self.forget()
 
     def forget(self):
@@ -81,6 +97,13 @@ class BasinView:
                 self.made[basin] = mesh, state
             found.append({"mesh": mesh, "color": STILL, "params": (*eye, time % 3600), "pick": False, "shadow": False})
         return found
+
+    def sandstorm(self, ui, eye, ground, time):
+        """The sand around the eye."""
+        if self.sand is None:
+            self.sand = ui.mesh_upload(grains())
+        return {"mesh": self.sand, "at": (eye[0] - 1.5 * WAY + WAY * (time * BLOW / WAY % 1), max(ground, eye[1] - 4.), eye[2]), "scale": 1., "color": THING,
+                "params": (1, 2, 0, 0), "pick": False, "shadow": False}
 
     def shower(self, ui, eye, time):
         """The rain around the eye."""

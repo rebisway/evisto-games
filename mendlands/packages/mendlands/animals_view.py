@@ -3,7 +3,7 @@ from array import array
 import math
 from random import Random
 
-from . import models_animals as models
+from . import models_animals as models, models_lake
 from .camp import FIRE
 from .models_animals import DEER_HIP, DEER_LEGS, DEER_NECK, WING
 from .nature import LIVING
@@ -11,7 +11,7 @@ from .pond import LONG, POND, WIDE, depth
 from .shapes import THING
 from .turns import pitch, product, yaw
 
-SEEN = {"insects": 30., "frogs": 45., "rabbits": 130., "birds": 200., "deer": 300.}     # metres from the eye
+SEEN = {"insects": 30., "frogs": 45., "rabbits": 130., "birds": 200., "deer": 300., "fish": 60.}     # metres from the eye
 SHOWN = 14              # butterflies around the eye
 SHY = {"rabbits": 28., "deer": 60.}     # metres they keep from the fire
 ROAM = {"rabbits": 9., "deer": 26., "birds": 24.}       # metres around their home
@@ -50,7 +50,7 @@ class AnimalsView:
         for number, name in enumerate(SEEN):
             self.what = name
             count = town.animals.number(name)
-            if not count or not self.living:
+            if not count or not (self.living or name == "fish"):
                 continue
             if name == "insects":
                 if not town.rain:
@@ -240,6 +240,32 @@ class AnimalsView:
 
     def draw_frogs(self, n):
         self.put(models.frog, self.at, yaw(self.state), scale=1.2)
+
+    def fish(self, n):
+        """Each goes round the lake at its own distance; now and then one leaps."""
+        water, t = self.terrain.water, .07 * self.time * (1 + .13 * (n % 4)) * (1 if n % 2 else -1)
+        a, part = n * 2.4 + t, .25 + .50 * (n * .618 % 1) + .08 * math.sin(3.1 * t + n)
+
+        def at(a):
+            return POND[0] + LONG * WIDE * part * math.sin(a), POND[1] + WIDE * part * math.cos(a)
+        x, z = at(a)
+        if depth(self.terrain, x, z) < .5:
+            return None
+        way = turn_of((x, z), at(a + (.02 if n % 2 else -.02)))
+        since = (self.time + 5.7 * n) % (31 + n % 7)
+        self.state = way + .10 * math.sin(6 * self.time + n), since / .9 if since < .9 else None
+        self.at = x, water, z
+        return self.at
+
+    def draw_fish(self, n):
+        way, leap = self.state
+        x, y, z = self.at
+        size = 1.3 + .5 * (n * .382 % 1)
+        if leap is None:
+            self.put(models_lake.swimmer, (x, y + .02, z), yaw(way), scale=size)
+        else:
+            along = .8 * (leap - .5)
+            self.put(models_lake.fish, (x + along * math.sin(way), y + 1.5 * leap * (1 - leap) - .04, z + along * math.cos(way)), product(yaw(way), pitch(-1.2 * (1 - 2 * leap))), scale=size)
 
     def butterflies(self, eye, sees, count):
         """Those around the eye: the more there are, the more corners of the meadow have one."""

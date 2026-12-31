@@ -4,7 +4,7 @@ import math
 from .basins import RADIUS, Basin
 from .chores import Lay, Pump
 from .pond import depth, near_pond
-from .rainwater import INLET, OUTLET, Tank
+from .rainwater import Tank
 from .watering import Barrels
 
 LENGTH = 10.            # metres of a pipe made at the workshop
@@ -104,7 +104,7 @@ class Pipes:
         if isinstance(source, Barrels):
             return self.terrain.height(source.x, source.z) + TALL
         if isinstance(source, Tank):
-            return source.tower.floor(self.terrain) + OUTLET
+            return source.tower.floor(self.terrain) + source.tower.outlet
         if isinstance(source, Basin):
             return source.brim if most else source.level
         return self.terrain.water
@@ -118,7 +118,7 @@ class Pipes:
         if isinstance(vessel, Basin):
             return vessel.brim
         if isinstance(vessel, Tank):
-            return vessel.tower.floor(self.terrain) + INLET
+            return vessel.tower.floor(self.terrain) + vessel.tower.inlet
         return self.terrain.height(vessel.x, vessel.z) + TALL
 
     def climbs(self, line):

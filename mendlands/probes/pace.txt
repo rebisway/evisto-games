@@ -1,0 +1,31 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 500
+channels "{out}/values.txt" start
+key b
+wait 200
+channels "{out}/values.txt" camp
+key b
+wait 900
+channels "{out}/values.txt" forest
+key b
+wait 900
+channels "{out}/values.txt" animals
+key b
+wait 200
+channels "{out}/values.txt" night
+key b
+wait 200
+channels "{out}/values.txt" rain
+key b
+wait 900
+channels "{out}/values.txt" lake
+key b
+wait 200
+channels "{out}/values.txt" camp_night
+shot {out}/last.png

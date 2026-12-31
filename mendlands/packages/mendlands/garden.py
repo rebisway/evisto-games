@@ -6,7 +6,7 @@ from .watering import DAMP, SHOWER
 CROP = "vegetables"
 AREA = 50               # m² of a garden
 BEDS = -2.5, 2.5        # x of the middle of its beds
-YIELD = 5               # kg a bed gives
+YIELD = 8               # kg a bed gives: a garden feeds three people
 DAYS = 3.5              # from the seed to the harvest, when the ground is wet
 STAGES = 10             # looks of a crop while it grows
 SIDE = 3.6              # metres from the middle of the garden to somebody who works there

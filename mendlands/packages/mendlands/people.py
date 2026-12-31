@@ -4,8 +4,11 @@ from dataclasses import dataclass
 import math
 
 from . import models_people, models_waste, models_yard
+from .models_body import HIP, NECK, SHOULDER, SHOULDERS, UPPER_ARM, body
 from .chores import Craft, Drink, Pump, Sort, Water
-from .shapes import THING, pointer
+from .machines import Drive
+from .shader_people import color, parameters
+from .shapes import THING, pointer, simpler
 from .turns import moved, pitch, product, yaw
 
 LANE = .55          # metres between two people on the same way
@@ -16,12 +19,11 @@ LOOKS = (("ochre", "denim", "skin2", "brown_hair", "tail", None), ("sky", "khaki
          ("khaki", "denim", "skin2", "fair_hair", "short", None), ("burlap", "denim", "skin3", "black_hair", "bun", None),
          ("denim", "khaki", "skin2", "brown_hair", "beard", "yellow"), ("grey", "olive", "skin2", "fair_hair", "bun", "straw"),
          ("shirt", "denim", "skin2", "black_hair", "short", None), ("sky", "ochre", "skin1", "brown_hair", "beard", "straw"))
-# metres: height of the hips, from the hips to the neck and to the shoulders, half width of the hips and of the shoulders, bones
-HIP, NECK, SHOULDER = .92, .60, .445
-HIPS, SHOULDERS = .088, .190
-THIGH, UPPER_ARM, HAND = .44, .30, .33
+HAND = .33          # metres from the elbow to the hand
+FINE = 22.          # metres from the eye where a simpler body is enough, and the smallest part it keeps
+SMALL = .03
 STRIDE = 1.5        # metres of two steps
-EYES = 0., .115, .10 # metres from the neck to the eyes
+EYES = 0., .125, .11 # metres from the neck to the eyes
 FAR = 45.           # metres of the eye from which a mark shows the people
 
 
@@ -80,6 +82,7 @@ def pumping(time):
 
 POURING = Pose((-.22, .16), (.20, .10), (-.35, -1.05), (-.50, -.45), .22, .16, .02)
 DRINKING = Pose((-.05, .05), (.06, .05), (.05, -1.05), (-.25, -1.95), .02, -.16, .004)
+DRIVING = Pose((-1.45, -1.42), (1.20, 1.15), (-.95, -.90), (-.55, -.60), .04, -.04, HIP - .54)
 SITTING = Pose((-1.45, -1.42), (1.33, 1.24), (-.45, -.50), (-.95, -.85), .20, .06, HIP - .54)
 LYING = Pose((-.04, -.02), (.06, .03), (.10, .10), (-.35, -.30), 0., 0., HIP - .23)
 STANDING = Pose((-.03, .03), (.04, .04), low=.004)
@@ -91,6 +94,8 @@ def pose_of(town, agent, part, time):
     if agent.route and agent.along != agent.before:
         steps = walking(agent.before + (agent.along - agent.before) * part, bool(agent.load))
         return pushing(steps) if agent.barrow else steps
+    if agent.state == "work" and isinstance(agent.item, Drive):
+        return DRIVING
     if agent.state == "work" and isinstance(agent.item, Water):
         return POURING
     if agent.state == "work" and isinstance(agent.item, Pump):
@@ -155,8 +160,7 @@ def draw_barrow(things, ui, terrain, agent, at, heading, light, what):
 
 
 def draw_person(things, ui, town, agent, at, heading, part, away, chosen, inside=False):
-    """Somebody, limb by limb: [(element of scene3d, what its copies are)]. Seen from `inside`, the head is not drawn."""
-    jacket, trousers, skin, hair, style, hat = LOOKS[agent.id]
+    """Somebody, with what they carry: [(element of scene3d, what its copies are)]. Seen from `inside`, the head is not drawn."""
     pose, whole, at, hips = stance(town, agent, at, heading, part, things.time)
     light = things.light(town.terrain, at[0], at[2])
     what = None if inside or agent.state == "visit" else ("agent", [agent.id])
@@ -171,20 +175,15 @@ def draw_person(things, ui, town, agent, at, heading, part, away, chosen, inside
         """End of a bone which hangs from a joint."""
         return tuple(a + b for a, b in zip(joint, moved(turn, (0, -bone, 0))))
 
-    n, back = agent.id, pitch(pose.back)
-    limb(f"torso{n}", models_people.torso, (jacket, trousers, skin), (0, 0, 0), back)
-    if pose is LYING:
-        hat = None
-    if not inside:
-        limb(f"head{n}{hat}", models_people.head, (skin, hair, style, hat), moved(back, (0, NECK, 0)), pitch(pose.back + pose.head))
+    n, back, lying = agent.id, pitch(pose.back), pose is LYING
+    fine = away < FINE
+    values = LOOKS[n], not lying, inside
+    mesh = things.mesh(ui, f"body{n}{lying}{inside}{fine}", body if fine else simpler, *(values if fine else (body, SMALL, *values)))
+    found.append(({"mesh": mesh, "color": color(heading), "params": parameters(pose, light, lying), "pick": what is not None,
+                   "transforms": array("f", (hips[0], hips[1] - HIP, hips[2], 1., 0., 0., 0., 1.))}, what))
     for k, side in enumerate((-1, 1)):
-        joint, turn = (side * HIPS, -.02, 0), pitch(pose.thighs[k])
-        limb(f"thigh{n}", models_people.thigh, (trousers,), joint, turn)
-        limb(f"shin{n}", models_people.shin, (trousers,), after(joint, turn, THIGH), pitch(pose.thighs[k] + pose.knees[k]))
         joint, turn = moved(back, (side * SHOULDERS, SHOULDER, 0)), pitch(pose.back * .3 + pose.arms[k])
-        limb(f"arm{n}", models_people.upper_arm, (jacket,), joint, turn)
         elbow, bent = after(joint, turn, UPPER_ARM), pitch(pose.back * .3 + pose.arms[k] + pose.elbows[k])
-        limb(f"forearm{n}", models_people.forearm, (jacket, skin), elbow, bent)
         if side > 0 and agent.ready and not (agent.barrow and agent.route):
             limb(agent.tool, getattr(models_people, agent.tool), (), after(elbow, bent, HAND), pitch(.55 if agent.state == "work" else .20))
         if side > 0 and isinstance(agent.item, Water):
@@ -195,7 +194,7 @@ def draw_person(things, ui, town, agent, at, heading, part, away, chosen, inside
     elif agent.load:
         limb("pack", models_people.pack, (), (0, 0, 0), back)
     if pose is not LYING:
-        found.append((things.shadow(ui, town.terrain, at, "sitting" if pose is SITTING else "person"), None))
+        found.append((things.shadow(ui, town.terrain, at, "sitting" if pose in (SITTING, DRIVING) else "person"), None))
     if chosen:
         found.append((things.mark(ui, at, .8), None))
     if away > FAR:

@@ -44,6 +44,8 @@ class Arrivals:
             if number < self.sleepers(shelter):
                 break
             number -= self.sleepers(shelter)
+        else:                       # nowhere: by the fire
+            return SEATS[number % len(SEATS)]
         return *shelter.front, shelter.turn
 
     def indoors(self, agent):

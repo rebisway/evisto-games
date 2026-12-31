@@ -26,12 +26,17 @@ PLANS = {"depot": Plan({}, 0, 250, (), 0, (3.2, 1.7)),
          "sorting": Plan({"scrap_wood": 40, "scrap_metal": 20}, 200, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.)),
          "craft_shop": Plan({"scrap_wood": 60, "scrap_metal": 20}, 300, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.)),
          "shelter": Plan({"scrap_wood": 40, "scrap_metal": 10}, 180, 0, tuple((x, z, 1.2) for x in (-.9, .9) for z in (-.9, .9)), 3., (2.1, 2.1)),
-         "garden": Plan({"scrap_wood": 8, "organic_waste": 6}, 100, 20, tuple((x, 0, 2.3) for x in (-3.4, -1.2, 1.2, 3.4)), 3.6, (5., 2.5)),
+         "garden": Plan({"scrap_wood": 8, "organic_waste": 6}, 100, 40, tuple((x, 0, 2.3) for x in (-3.4, -1.2, 1.2, 3.4)), 3.6, (5., 2.5)),
          "market": Plan({"scrap_wood": 60, "gravel": 40, "scrap_metal": 20}, 300, 600, ((-1.9, -.7, 1.8), (0, -.7, 1.8), (1.9, -.7, 1.8)), 3., (3.3, 2.6)),
          "rain_sheet": Plan({"scrap_metal": 12, "scrap_wood": 8}, 50, 0, ((-.6, 0, 1.2), (.6, 0, 1.2)), 2.1, (1.4, 1.1)),
+         "filter_bed": Plan({"gravel": 30, "scrap_wood": 12, "organic_waste": 6}, 140, 0, ((-1.2, 0, 1.5), (1.2, 0, 1.5)), 2.6, (2.6, 1.6)),
+         "gantry": Plan({"board": 24, "scrap_metal": 24}, 240, 0, ((-1.4, 0, .6), (1.4, 0, .6), (0, 0, .8)), 3.6, (2.2, 2.)),
+         "big_tank": Plan({}, 0, 0, ((-.8, 0, 1.2), (.8, 0, 1.2)), 2.2, (1.6, 1.2)),
+         "garage": Plan({"scrap_wood": 70, "scrap_metal": 40, "gravel": 20}, 320, 0, (*((side * 2.5, z, .5) for side in (-1, 1) for z in (-2.2, 0, 2.2)), *((x, -2.4, .7) for x in (-1.5, 0, 1.5))), 4.2, (2.9, 2.9)),
          "water_tower": Plan({"scrap_wood": 50, "scrap_metal": 30}, 260, 0, ((0, 0, 1.4),), 2.6, (1.1, 1.1))}
 SLEEPERS = 3            # beds of a shelter, twice as many once it is improved
-TO_BUILD = tuple(kind for kind, plan in PLANS.items() if plan.cost)
+ALONE = "gantry",        # built at the only place where it is of use, see hoist.py
+TO_BUILD = tuple(kind for kind, plan in PLANS.items() if plan.cost and kind not in ALONE)
 
 
 class Place(Stock):

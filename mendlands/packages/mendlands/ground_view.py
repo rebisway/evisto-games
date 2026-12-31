@@ -1,8 +1,9 @@
-"""Drawing of the road and of the soiled terrace, on the relief as it is."""
+"""Drawing of the road, of the soiled terrace and of the works of the lake, on the relief as it is."""
 from array import array
 import math
 
 from . import models_market
+from .lake_view import lake_skin
 from .pollution import CLEAN, COLUMNS, FIRST, MIDDLE, ROWS, SIDE, SPOTS, WORST, leaked
 from .road import PIECE, PIECES, WIDE
 from .shapes import NUMBERS, THING
@@ -104,8 +105,8 @@ class GroundView:
 
     def draws(self, things, ui, town):
         """[(element of scene3d, what its copies are)]"""
-        terrain, road, soil = town.terrain, town.road, town.soil
-        state = terrain.version, road, road.changes, soil, soil.changes, things.brush
+        terrain, road, soil, lake = town.terrain, town.road, town.soil, town.lake
+        state = terrain.version, road, road.changes, soil, soil.changes, lake, lake.changes, things.brush
         if self.shown != state:
             self.shown, self.kept = state, []
             groups = {}
@@ -124,7 +125,7 @@ class GroundView:
                 put(models_market.flag_bad if risk > WORST else models_market.flag_poor if risk > CLEAN else models_market.flag_good,
                     SPOTS[number][0] - 1.6, SPOTS[number][1] - 1.6, .6 + .3 * (number % 3))
             self.kept = [({"model": make, "transforms": places, "color": THING, "params": (1, 0, 0, 0), "pick": False}, None) for make, places in groups.items()]
-            for name, make, ground in (("road", road_skin, road), ("soil", soil_skin, soil)):
+            for name, make, ground in (("road", road_skin, road), ("soil", soil_skin, soil), ("lake", lambda terrain, lake: lake_skin(Skin(terrain), lake), lake)):
                 if (mesh := self.skin(ui, name, make, terrain, ground)) is not None:
                     self.kept.append(({"mesh": mesh, "color": THING, "params": (1, -1, 0, 0), "blend": True, "pick": False, "shadow": False}, None))
         return self.kept

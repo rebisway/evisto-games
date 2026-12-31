@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "name": "machines",
+  "title": "Loader",
+  "presentation": "..",
+  "probe": "machines.py",
+  "script": "machines.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 20
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "parked.png",
+    "heap.png",
+    "load.png",
+    "carry.png",
+    "dump.png",
+    "mound.png",
+    "gantry.png"
+  ],
+  "visual_review": true
+}

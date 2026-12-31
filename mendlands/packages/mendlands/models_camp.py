@@ -1,5 +1,6 @@
 """Models of the first camp."""
 import math
+from random import Random
 
 from .shader_fire import PANE
 from .shapes import Shape, wavy
@@ -226,3 +227,30 @@ def cauldron():
     shape.bar(top, (0, .86, 0), .008, "steel", 6)
     shape.turned((0, .50, 0), ((.04, 0), (.15, .02), (.21, .10), (.21, .20), (.18, .25), (.20, .27), (.17, .27), (.17, .22)), "steel", sides=24, tone=.8, ends=False)
     return shape.turned((0, .71, 0), ((.01, .004), (.18, 0)), "blue", sides=20, tone=1.2)
+
+
+def dead_tree():
+    """A bare trunk, forked and broken, which has stood dry for years."""
+    shape, rng = Shape(), Random(12)
+    shape.loft((0, 0, 0), ((-.4, .34, .32), (.0, .25, .24), (.25, .19, .18), (1.2, .155, .150, .03, .02), (2.4, .130, .125, -.02, .05), (3.4, .100, .098, .04, .02), (4.3, .068, .066, .10, -.02)), "old_wood", sides=16, rough=.05, pleats=.10, tone=.86)
+    for n in range(5):              # roots
+        a = n * math.tau / 5 + .4
+        shape.bar((.12 * math.sin(a), .16, .12 * math.cos(a)), (.62 * math.sin(a), -.10, .62 * math.cos(a)), .085, "old_wood", 9, .82, end=.03)
+
+    def limb(at, way, long, thick, depth):
+        """A branch of three crooked parts, then two smaller ones."""
+        for k in range(3):
+            end = tuple(p + long / 3 * w for p, w in zip(at, way))
+            shape.bar(at, end, thick * (1 - .22 * k), "old_wood", 9 if depth else 6, .84 + .05 * rng.random(), end=thick * (.78 - .22 * k))
+            at, way = end, tuple(w + rng.uniform(-.28, .28) for w in way)
+            size = math.sqrt(sum(w * w for w in way))
+            way = tuple(w / size for w in way)
+            if depth and k:
+                turn = rng.uniform(0, math.tau)
+                aside = tuple(.62 * w + v for w, v in zip(way, (.75 * math.sin(turn), .22, .75 * math.cos(turn))))
+                size = math.sqrt(sum(w * w for w in aside))
+                limb(at, tuple(w / size for w in aside), long * .58, thick * .48, depth - 1)
+    for high, turn, up, long, thick in ((2.1, .9, .55, 1.9, .075), (2.7, 3.6, .75, 2.1, .080), (3.3, 5.2, .60, 1.7, .062), (3.7, 2.2, .95, 1.8, .060), (4.25, .3, 1.5, 1.5, .052)):
+        flat = math.cos(math.atan(up))
+        limb((.03, high, .02), (flat * math.sin(turn), math.sin(math.atan(up)), flat * math.cos(turn)), long, thick, 2)
+    return shape

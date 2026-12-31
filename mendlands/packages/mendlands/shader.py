@@ -1,6 +1,6 @@
 """Shader of the scene: ground, rock, sky and things, with the light of the sun and the haze."""
 
-# param[1].x: 0 relief, up to 0.125 shadow on the ground, see shadows.py, 0.2 fire, see shader_fire.py, 0.25 things of the game, 0.5 stones, 0.75 tufts, 1 sky
+# param[1].x: 0 relief, up to 0.125 shadow on the ground, see shadows.py, 0.2 fire, see shader_fire.py, 0.25 things of the game, 0.28 inhabitants, see shader_people.py, 0.5 stones, 0.75 tufts, 1 sky
 # param[1].z of the relief: altitude of the pond, see render.py, 0 without water
 # param[1].y of the relief: radius of the brush, 25.5 m for 1; its centre then takes the place of the cell under the pointer
 # param[3] of the things: x light of the sun, y -1 for a layer on the ground, or mark, from 0 to 1, 2 bright without light, 3 and more colour of an inhabitant
@@ -15,8 +15,41 @@ const int OCTAVES = %d;
 const bool CLOSE = %s, CAST = %s;
 const int PAINT_COUNT = %d;
 const vec4 PAINTS[PAINT_COUNT] = vec4[PAINT_COUNT](%s);
-const vec3 SKY = vec3(0.700, 0.775, 0.830);
-const vec3 SUNLIGHT = vec3(1.56, 1.34, 1.02), SKYLIGHT = vec3(0.27, 0.34, 0.45);
+// Colours of the light, those of the day until hour_() has read what time it is
+vec3 SKY = vec3(0.700, 0.775, 0.830), SUNLIGHT = vec3(1.56, 1.34, 1.02), SKYLIGHT = vec3(0.27, 0.34, 0.45);
+// How dark, how red, how overcast and how full of sand it is, from 0 to 1; light of the fire of the camp on the point which is drawn
+float dark = 0.0, red = 0.0, grey = 0.0, sand = 0.0;
+vec3 glow = vec3(0.0);
+const vec3 HEARTH = vec3(%s);
+// The hour and the weather are hidden in the direction of the light, see sky.py
+void hour_(vec3 position, vec3 n)
+{
+    const float LEAN = %s, FLAT = 1.0 - SUN.y * SUN.y;
+    // both turns are so small that their sine is enough
+    float hour = ((param[0].y - SUN.y) / (sqrt(FLAT) * LEAN) - 0.1) / 0.8, cover = ((param[0].x * SUN.z - param[0].z * SUN.x) / (FLAT * LEAN) - 0.1) / 0.8 * 2.0;
+    if (hour < -0.05 || hour > 1.05 || cover < -0.1 || cover > 2.1)
+        return;
+    hour = clamp(hour, 0.0, 1.0) * 24.0;
+    if (hour > 8.4 && hour < 16.8 && cover < 0.02)
+        return;
+    dark = max(smoothstep(19.6, 21.6, hour), 1.0 - smoothstep(4.6, 6.4, hour));
+    red = max(smoothstep(16.8, 19.0, hour) * (1.0 - smoothstep(19.8, 21.2, hour)), smoothstep(4.8, 6.0, hour) * (1.0 - smoothstep(6.6, 8.4, hour)));
+    grey = cover > 1.004 ? 0.0 : clamp(cover, 0.0, 1.0);
+    sand = clamp(cover - 1.0, 0.0, 1.0);
+    SUNLIGHT = mix(mix(SUNLIGHT, vec3(1.62, 0.92, 0.46), red), vec3(0.150, 0.205, 0.330), dark) * (1.0 - 0.72 * max(grey, sand));
+    SKYLIGHT = mix(mix(SKYLIGHT, vec3(0.34, 0.29, 0.38), red), vec3(0.060, 0.085, 0.150), dark) * (1.0 + 0.45 * grey);
+    SKY = mix(mix(SKY, vec3(0.900, 0.690, 0.530), 0.85 * red), vec3(0.075, 0.105, 0.175), dark);
+    SKY = mix(SKY, vec3(0.560, 0.600, 0.640) * (1.0 - 0.82 * dark), 0.8 * grey);
+    SKYLIGHT = mix(SKYLIGHT, vec3(0.46, 0.33, 0.19) * (1.0 - 0.8 * dark), sand);
+    SKY = mix(SKY, vec3(0.760, 0.610, 0.430) * (1.0 - 0.8 * dark), sand);
+    float night = max(dark, 0.45 * red);
+    if (night > 0.0)
+    {
+        vec3 way = HEARTH - position;
+        float away = dot(way, way), flicker = 0.88 + 0.12 * sin(9.0 * param[0].w + 2.0 * sin(5.3 * param[0].w));
+        glow = vec3(2.10, 0.92, 0.32) * night * flicker * (0.25 + 0.75 * max(dot(n, way / sqrt(away)), 0.0)) / (0.6 + 0.10 * away) * smoothstep(900.0, 200.0, away);
+    }
+}
 // Part of the sun left by the true shadows
 float cast_()
 {
@@ -97,7 +130,7 @@ float faces(vec2 along_x, vec2 along_z, float side, float size)
 vec3 lit(vec3 color, vec3 n, float sun, float sky)
 {
     vec3 light = SUNLIGHT * max(dot(n, SUN), 0.0) * sun
-               + SKYLIGHT * sky * sky * (0.62 + 0.38 * n.y) + vec3(0.11, 0.095, 0.075) * (1.0 - sky);
+               + SKYLIGHT * sky * sky * (0.62 + 0.38 * n.y) + vec3(0.11, 0.095, 0.075) * (1.0 - sky) * (1.0 - 0.8 * dark) + glow;
     return color * color * light * 1.5;
 }
 vec4 screen(vec3 color)
@@ -109,7 +142,7 @@ vec4 screen(vec3 color)
 }
 vec4 hazy(vec4 color, float deep)
 {
-    return vec4(mix(color.rgb, SKY, 0.97 * (1.0 - exp(-max(deep - 50.0, 0.0) / 1300.0))), 1.0);
+    return vec4(mix(color.rgb, SKY, 0.97 * (1.0 - exp(-max(deep - 50.0 * (1.0 - sand), 0.0) / mix(1300.0 - 850.0 * grey, 85.0, sand)))), 1.0);
 }
 // Normal of a surface raised by `bump` metres, from the difference between neighbouring pixels
 vec3 bumped(vec3 position, vec3 n, float bump, float strength)
@@ -137,14 +170,14 @@ vec4 layer(vec3 position, vec3 n, vec3 color, float left, float stones, float de
     return vec4(hazy(screen(lit(color, n, param[3].x * cast_(), 0.9)), deep).rgb, 0.94 * full);
 }
 // Things of the game: uv holds the paint, the tone and the place on the face, see shapes.py
-vec4 thing(vec3 position, vec3 n, vec2 uv, float deep)
+vec4 thing(vec3 position, vec3 n, vec2 uv, float deep, vec4 what)
 {
-    if (param[3].y > 2.5)
-        return vec4(param[3].y < 3.5 ? vec3(0.96, 0.62, 0.28) : param[3].y < 4.5 ? vec3(0.42, 0.72, 0.86) : vec3(0.70, 0.82, 0.42), 1.0);
+    if (what.y > 2.5)
+        return vec4(what.y < 3.5 ? vec3(0.96, 0.62, 0.28) : what.y < 4.5 ? vec3(0.42, 0.72, 0.86) : vec3(0.70, 0.82, 0.42), 1.0);
     vec4 paint = PAINTS[clamp(int(uv.x), 0, PAINT_COUNT - 1)];
-    if (param[3].y < -0.5)
+    if (what.y < -0.5)
         return layer(position, n, paint.rgb, (fract(uv.x) - 0.02) / 0.96, uv.y, deep);
-    if (param[3].y > 1.5)
+    if (what.y > 1.5)
         return vec4(paint.rgb, 1.0);
     vec2 st = (fract(uv) - 0.02) / 0.96;
     float number = floor(uv.y), tone = mod(number, 16.0), matter = paint.w;
@@ -193,18 +226,20 @@ vec4 thing(vec3 position, vec3 n, vec2 uv, float deep)
         color *= 0.86 + 0.28 * layers(st * 7.0 + shift, size * 7.0);
     if (CLOSE)
         n = bumped(position, n, bump, 1.0 - smoothstep(0.01, 0.06, pixel));
-    color = mix(color, vec3(1.0, 0.62, 0.16), param[3].y);
-    float sun = param[3].x * cast_();
+    color = mix(color, vec3(1.0, 0.62, 0.16), what.y);
+    float sun = what.x * cast_();
     vec3 shown = lit(color, n, sun, 0.66 + 0.34 * n.y);
     // shine of the sun, the eye being taken as far away
     vec3 ahead = normalize(vec3(param[4].w, param[5].w, param[6].w));
     shown += vec3(1.0, 0.94, 0.82) * gloss * 0.45 * sun * pow(max(dot(n, normalize(SUN - ahead)), 0.0), sharp);
     return hazy(screen(shown), deep);
 }
+// PEOPLE
 // NATURE
 vec4 shade(vec3 position, vec3 normal, vec2 uv)
 {
     vec3 n = normalize(normal);
+    hour_(position, n);
     // distance ahead of the eye, from the matrix of the camera
     float deep = dot(vec4(param[4].w, param[5].w, param[6].w, param[7].w), vec4(position, 1.0));
     vec2 place = position.xz;
@@ -215,12 +250,12 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
         vec3 way = normalize(position);
         vec3 blue = heaven(way, length(fwidth(way.xz / (max(way.y, 0.0) + 0.12))));
         float near = max(dot(way, SUN), 0.0);
-        return vec4(blue + vec3(1.0, 0.90, 0.70) * (0.12 * pow(near, 8.0) + 0.35 * pow(near, 180.0)), 1.0);
+        return vec4(blue + mix(vec3(1.0, 0.90, 0.70), vec3(0.45, 0.50, 0.60), dark) * (0.12 * pow(near, 8.0) + 0.35 * pow(near, 180.0)) * (1.0 - 0.7 * dark) * (1.0 - max(grey, sand)), 1.0);
     }
     if (kind > 0.6 && kind < 0.7)
         return plant(position, n, uv, deep);
     if (kind > 0.4 && kind < 0.47)
-        return water(position, uv, deep);
+        return water(position, normal, uv, deep);
     float broad = layers(place * 0.07 + 5.0, 0.05);
     if (kind > 0.6)
     {
@@ -236,7 +271,12 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     if (kind > 0.15 && kind < 0.22)
         return fire(normal, deep);
     if (kind > 0.15)
-        return thing(position, n, uv, deep);
+    {
+        vec4 what = param[3];
+        if (kind > 0.27)
+            turned_(n, uv, what);
+        return thing(position, n, uv, deep, what);      // called once: twice would halve the speed of the whole scene
+    }
     // the shadow of a thing is a piece of ground, its light and its grass being in the colour
     vec2 light = uv;
     float ground_ = length(normal) - 2.0;
@@ -286,9 +326,13 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     vec3 clay = mix(vec3(0.30, 0.27, 0.23), vec3(0.44, 0.39, 0.33), 0.6 * fine + 0.4 * grit);
     // desert: dry earth in patches, its crust cracked, sand blown over it
     vec3 grass = mix(vec3(0.57, 0.46, 0.34), vec3(0.72, 0.61, 0.46), smoothstep(0.2, 0.8, 0.55 * mottled + 0.45 * grit));
-    float crust = smoothstep(0.42, 0.58, layers(place * 0.23 + 60.0, pixel * 0.23));
+    // the crust shows where the wind has swept, along long soft tongues; the sand between them has ripples
+    vec2 swept = vec2(0.80 * place.x + 0.60 * place.y, 0.80 * place.y - 0.60 * place.x);
+    float tongues = 0.65 * kept(swept * vec2(0.045, 0.13) + 60.0, pixel * 0.13) + 0.35 * kept(place * 0.31 + 20.0, pixel * 0.31);
+    float crust = smoothstep(0.38, 0.66, tongues);
+    float ripple = sin(6.2832 * (swept.x * 1.9 + 1.6 * fine + 0.8 * grit)) * (1.0 - crust) * (1.0 - smoothstep(0.05, 0.20, pixel));
     float crack = (1.0 - smoothstep(0.0, 0.045, abs(layers(place * 1.7 + 80.0, pixel * 1.7) - 0.5))) * crust * (1.0 - smoothstep(0.03, 0.20, pixel));
-    grass = mix(grass, vec3(0.78, 0.69, 0.54), 0.55 * (1.0 - crust)) * (1.0 - 0.30 * crack);
+    grass = mix(grass * mix(vec3(1.0), vec3(0.90, 0.86, 0.84), broad), vec3(0.74, 0.645, 0.50), 0.50 * (1.0 - crust)) * (1.0 - 0.30 * crack) * (1.0 + 0.035 * ripple);
     // living meadow, then the mud of the shore
     float lush = smoothstep(0.15, 0.60, alive + 0.5 * (fine - 0.5));
     vec3 meadow = mix(vec3(0.24, 0.31, 0.14), vec3(0.45, 0.49, 0.25), smoothstep(0.2, 0.8, 0.4 * grit + 0.3 * fine + 0.3 * broad));
@@ -317,7 +361,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     // small bumps, from the slope of the noise between neighbouring pixels
     if (CLOSE)
     {
-        float bump = mix(0.045 * grit + 0.05 * stones.x, 0.42 * rough + 0.20 * clefts - 0.06 * joint - 0.03 * cleft, steep);
+        float bump = mix(0.045 * grit + 0.05 * stones.x + 0.012 * ripple * top * (1.0 - lush), 0.42 * rough + 0.20 * clefts - 0.06 * joint - 0.03 * cleft, steep);
         n = bumped(position, n, bump, 1.0 - smoothstep(0.08, 0.35, pixel));
     }
     color = lit(color, n, light.x, light.y);

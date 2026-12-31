@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "name": "film",
+  "title": "Scenes",
+  "presentation": "..",
+  "probe": "film.py",
+  "script": "film.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "played",
+      "channel": "film_shot",
+      "op": "eq",
+      "value": -1
+    },
+    {
+      "snapshot": "skipped",
+      "channel": "film_shot",
+      "op": "eq",
+      "value": -1
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "arrival0.png",
+    "arrival1.png",
+    "arrival2.png",
+    "arrival3.png",
+    "lake0.png",
+    "lake1.png",
+    "finale0.png",
+    "finale1.png",
+    "finale2.png",
+    "finale3.png",
+    "finale4.png",
+    "finale5.png",
+    "finale6.png"
+  ],
+  "visual_review": true
+}

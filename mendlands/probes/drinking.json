@@ -10,7 +10,7 @@
   "checks": [
     {"snapshot": "start", "channel": "mendlands_filter", "op": "eq", "value": 0},
     {"snapshot": "ordered", "channel": "mendlands_orders", "op": "eq", "value": 3},
-    {"snapshot": "end", "channel": "mendlands_filter", "op": "gt", "value": 100},
+    {"snapshot": "end", "channel": "mendlands_filter", "op": "gt", "value": 40},
     {"snapshot": "end", "channel": "mendlands_drinking", "op": "gt", "value": 60}
   ],
   "artifacts": ["values.txt", "shop.png", "ordered.png", "charcoal.png", "filter.png", "boiling.png", "drinking.png", "store.png"],

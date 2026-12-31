@@ -15,6 +15,7 @@ STEEP = .22             # steepest ground to build on
 EDGE = 8.               # metres kept from the border of the map
 CROWDED = 100           # kg of room under which a sorting area or a workshop is emptied before anything else
 DIGGING = 3.2           # metres from the middle of a basin to somebody who digs it
+FILTERING = "sand", "charcoal", "filter"        # what a water filter takes, and itself
 PASSAGE = 1.6           # metres kept free around a place where people stand
 
 
@@ -53,6 +54,10 @@ class Yard:
     @property
     def gardens(self):
         return [place for place in self.places if place.built and isinstance(place, Garden)]
+
+    @property
+    def sites_of_gardens(self):
+        return [site for site in self.sites if isinstance(site, Garden)]
 
     @property
     def beds(self):
@@ -112,7 +117,10 @@ class Yard:
             return coming - shop.needed(kind) + shop.free(kind) + sum(place.available(kind) for place in self.places if place is not shop)
 
         lacking = [kind for kind, kg in RECIPES[name].inputs.items() if kind in RECIPES and spare(kind) < kg]
-        return len(shop.orders) + len(lacking) < LONGEST and all([shop.order(kind) for kind in (*lacking, name)])
+        accepted = len(shop.orders) + len(lacking) < LONGEST and all([shop.order(kind) for kind in (*lacking, name)])
+        if accepted and name == "filter":       # nobody waits for a drink
+            shop.hurry(FILTERING)
+        return accepted
 
     def order_boards(self):
         """Have the boards made which the sites lack, as far as a workshop takes the orders."""
@@ -160,27 +168,46 @@ class Yard:
 
     # --- work
 
-    def urgent(self, tools):
-        """What comes before the waste on the ground: feed the sites, build, make, sort. `tools` can be taken: name -> tasks."""
-        built = [place for place in self.places if place.built]
-        for shop in self.workshops:
-            if "filter" in shop.orders and (work := self.serve(shop, built)):     # the sites would leave nothing for the water to drink
-                return work
-        for site in self.sites:
-            for kind in site.missing:
+    def raise_sites(self, sites, tools):
+        """Bring to these sites what they lack, then build them. `tools` can be taken: name -> tasks."""
+        built, kept = [place for place in self.places if place.built], self.for_filter
+        for site in sites:
+            for kind in (kind for kind in site.missing if kind not in kept):
                 if haul := self.source(kind, site, built):
                     return haul
-        for site in self.sites:
+        for site in sites:
             work = Till if isinstance(site, Garden) else Build
             if any(work.tool_for in tasks for tasks in tools.values()):
                 if not site.missing and site.done + site.under_way < site.plan.effort:
                     if point := self.beside(site, (site.done + site.under_way) // STINT):
                         return work(site, *point, min(STINT, site.plan.effort - site.done - site.under_way))
+        return None
+
+    @property
+    def for_filter(self):
+        """The kinds an ordered water filter still lacks: nothing else takes them."""
+        return {kind for shop in self.workshops if "filter" in shop.orders for name in FILTERING if name in shop.orders
+                for kind in RECIPES[name].inputs if kind not in RECIPES and shop.lacking(kind)}
+
+    def to_filter(self):
+        """What the next water filter waits for, or None."""
+        built = [place for place in self.places if place.built]
+        return next(filter(None, (self.serve(shop, built) for shop in self.workshops if "filter" in shop.orders)), None)
+
+    def to_dig(self, tools):
+        """A part of a basin to dig, or None."""
         if any("dig" in tasks for tasks in tools.values()):
             for basin in self.terrain.basins:
                 if basin.done + basin.under_way < basin.effort:
                     if point := self.beside(basin, (basin.done + basin.under_way) // STINT, DIGGING):
                         return Dig(basin, *point, min(STINT, basin.effort - basin.done - basin.under_way))
+        return None
+
+    def urgent(self, tools):
+        """The buildings, then what is made and sorted, or None."""
+        if work := self.raise_sites([site for site in self.sites if not isinstance(site, Garden)], tools):
+            return work
+        built = [place for place in self.places if place.built]
         for shop in self.workshops:
             if work := self.serve(shop, built):
                 return work
@@ -253,6 +280,12 @@ class Yard:
         """Whether a site or a workshop waits for materials which nobody has."""
         asked = [(site, kind) for site in self.sites for kind in site.missing] + [(shop, kind) for shop in self.workshops for kind in shop.wanted]
         return any(place.room_for(kind) > 0 and not any(other.available(kind) > 0 for other in self.places) for place, kind in asked)
+
+    @property
+    def scarce(self):
+        """The kinds a site or a workshop waits for, which nobody has."""
+        asked = [(site, kind) for site in self.sites for kind in site.missing] + [(shop, kind) for shop in self.workshops for kind in shop.wanted]
+        return list(dict.fromkeys(kind for place, kind in asked if place.room_for(kind) > 0 and not any(other.available(kind) > 0 for other in self.places)))
 
     @property
     def total(self):

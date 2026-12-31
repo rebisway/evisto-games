@@ -17,6 +17,10 @@ class Ground:
     def spot(self, number):
         """Where one stands to work on a piece."""
 
+    def brings(self, number):
+        """What is spread on a piece, and kg of it."""
+        return self.kind, self.load
+
     def tasks(self):
         """(task, piece) in the order they are to be done; the task "spread" brings something there."""
         return ()
@@ -32,8 +36,9 @@ class Ground:
             if number in self.busy or town.paths.far(self.spot(number)) == math.inf:
                 continue
             if task == "spread":
-                source = max((place for place in town.yard.places if place.built), key=lambda place: place.available(self.kind))
-                if source.available(self.kind) >= self.load:
+                kind, load = self.brings(number)
+                source = max((place for place in town.yard.places if place.built), key=lambda place: place.available(kind))
+                if source.available(kind) >= load and kind not in town.yard.for_filter:
                     return Spread(town, self, number, source)
             elif not (tool := EFFORT[task][1]) or any(tool in tasks for tasks in tools.values()):
                 return Work(town, self, task, number)
@@ -80,6 +85,7 @@ class Spread(Water):
     def __init__(self, town, ground, number, source, full=False):
         self.town, self.ground, self.number, self.source, self.full = town, ground, number, source, full
         self.shore, (self.x, self.z) = source.front, ground.spot(number)
+        self.kind, self.load = ground.brings(number)
 
     def pack(self):
         return ["spread", self.ground.name, self.number, self.town.yard.places.index(self.source), self.full]
@@ -87,16 +93,16 @@ class Spread(Water):
     def begin(self):
         self.ground.busy.add(self.number)
         if not self.full:
-            self.source.promise(self.ground.kind, self.ground.load)
+            self.source.promise(self.kind, self.load)
 
     def fill(self):
-        self.source.take(self.ground.kind, self.ground.load)
+        self.source.take(self.kind, self.load)
         self.full = True
 
     def give_up(self):
         """What was taken goes back where it comes from."""
         self.ground.busy.discard(self.number)
-        kind, kg = self.ground.kind, self.ground.load
+        kind, kg = self.kind, self.load
         if self.full:
             self.source.held[kind] = self.source.held.get(kind, 0) + kg
         else:
