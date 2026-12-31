@@ -119,7 +119,7 @@ def extras(brush, session):
                 brush.add(ride.model, place)
             if story.riding == name:
                 if ride.model == "cage":
-                    brush.models.heard.add("gears")
+                    brush.loop("gears", place, .22, 30)
                 else:
                     brush.loop("glow", place, .45, 12)
     # Rays between what has been joined.

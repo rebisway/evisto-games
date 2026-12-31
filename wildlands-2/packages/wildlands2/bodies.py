@@ -71,7 +71,8 @@ class Bodies:
     def __init__(self):
         self.ready = False
         self.home = None                     # place of the ball, see flags.py
-        self.heard = []                      # sounds to play: (name, loudness)
+        self.heard = []                      # sounds to play: (name, loudness, place)
+        self.source = None                   # place of the mechanism which moves
         self.clear()
 
     def clear(self):
@@ -215,6 +216,7 @@ class Bodies:
         def world(cell):
             return cell[0]+i, cell[1]+j, cell[2]+k
 
+        self.source = world(rig.foot)
         homes, plates = [world(cell) for cell in rig.crates], [world(cell) for cell in rig.plates]
         if self.rig != rig.name:
             self.drop(ui)
@@ -229,7 +231,7 @@ class Bodies:
                         [plates[plate] if plate >= 0 else home for home, plate in zip(homes, rig.loads)])
         for number, plate, at in self.push(ui, session, "rig crates", homes, plates, rig.recalled):
             if plate >= 0 and rig.loads[number] != plate:
-                self.heard.append(("load", .8))
+                self.heard.append(("load", .8, tuple(at)))
             rig.put(number, plate)
             rig.spots[number] = at[0]-i, at[1]-j, at[2]-k
         rig.recalled.clear()
@@ -269,7 +271,7 @@ class Bodies:
         self.ground(ui, session, *at)
         shock = math.dist(speed, self.rolling)
         if shock > 1.4:
-            self.heard.append(("ball", min(.8, shock/7)))
+            self.heard.append(("ball", min(.8, shock/7), tuple(at)))
         self.rolling = speed
         if body["active"] and math.hypot(speed[0], speed[2]) > .05:
             slow = math.exp(-ROLL*min(.1, max(0., ui.dt())))
@@ -289,7 +291,7 @@ class Bodies:
                               rig.foot[2]+rig.shift[2]-session.position[2]) < FAR]
         if self.rig and self.rig not in [rig.name for rig, current in rigs if current]:
             if any(rig.name == self.rig and rig.locked for rig, _ in rigs):
-                self.heard.append(("lock", .9))
+                self.heard.append(("lock", .9, self.source))
             self.drop(ui)
         if not self.debris and not self.caches and not self.ball and not any(current for _, current in rigs):
             if self.ready:

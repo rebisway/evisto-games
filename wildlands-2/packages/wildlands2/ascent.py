@@ -137,7 +137,7 @@ class Ascent(Expedition):
         if super().interact(choice):
             self.kindle()
             if self.lights(task) > lit:
-                self.finale_meshes.calls["ignite"] = .6
+                self.finale_meshes.calls["ignite"] = .6, None
             return True
         name = self.close()
         if name is None:
@@ -155,14 +155,14 @@ class Ascent(Expedition):
         if story.over:
             former, self.hour = self.hour, (self.hour+dt/DAY) % 1.
             if former < SUNRISE <= self.hour:
-                self.finale_meshes.calls["rooster"] = .4
+                self.finale_meshes.calls["rooster"] = .4, None
         if not story.riding:
             lamps = len(self.campaign.torches)
             super().update(ui, dt)
             if lamps != len(self.campaign.torches):
                 self.kindle()
                 if lamps < len(self.campaign.torches):
-                    self.finale_meshes.calls["ignite"] = .5
+                    self.finale_meshes.calls["ignite"] = .5, None
             return
         controls = self.controls
         if ui.key("b") or "right_thumb" in controls.pressed(ui):

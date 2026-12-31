@@ -131,7 +131,7 @@ class Flags:
             result.append({"soft": f"{BODIES}/ball", "color": BALL, "params": (*center, SKIN+kind)})
         return result
 
-    def loudness(self, session):
-        """Of the closest cloth, from 0 to 1."""
-        places = [self.places[index] for index in self.hung if self.places.get(index)]
-        return max((1-math.dist(place, session.position)/16 for place in places), default=0.)
+    def closest(self, session):
+        """Place of the closest cloth, or None."""
+        return min((self.places[index] for index in self.hung if self.places.get(index)),
+                   key=lambda place: math.dist(place, session.position), default=None)

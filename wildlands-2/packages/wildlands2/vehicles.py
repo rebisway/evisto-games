@@ -121,7 +121,7 @@ class Vehicles:
         self.rev = self.gas = 0.     # of the engine, from 0 to 1
         self.held = False            # the handbrake
         self.quiet = 0.              # seconds before the next shock is heard
-        self.heard = []              # sounds to play: (name, loudness)
+        self.heard = []              # sounds to play: (name, loudness, place or None)
 
     def stop(self, ui):
         if self.kind:
@@ -195,7 +195,7 @@ class Vehicles:
         self.rev += (max(0., min(1., (state["rpm"]-1000)/3000))-self.rev)*min(1., 6*dt)
         self.gas = abs(gas)
         if hold and not self.held and abs(self.speed) > 3:
-            self.heard.append(("brake", min(.8, abs(self.speed)/14)))
+            self.heard.append(("brake", min(.8, abs(self.speed)/14), None))
         self.held = hold
         self.shock(before["velocity"], body["velocity"], dt)
         self.over = self.over+dt if turned(turn, (0, 1, 0))[1] < .35 else 0.
@@ -230,7 +230,7 @@ class Vehicles:
         force = math.dist(before, after)-25*dt       # what the engine and the weight can do
         if force > 1.1 and self.quiet <= 0:
             self.quiet = .35
-            self.heard.append(("bump", min(1., force/6)))
+            self.heard.append(("bump", min(1., force/6), None))
 
     def recover(self, session):
         """Set the rover upright, a few metres back on its tracks."""

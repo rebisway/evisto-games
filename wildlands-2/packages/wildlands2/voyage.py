@@ -292,7 +292,7 @@ class Voyage(Expedition):
                 break
         else:
             if abs(self.speed) > 3:
-                self.vehicles.heard.append(("bump", min(.7, abs(self.speed)/14)))
+                self.vehicles.heard.append(("bump", min(.7, abs(self.speed)/14), None))
             self.speed = 0.
         story.rover, self.position = [x, y, z, yaw % math.tau], [x, y, z]
         self.yaw %= math.tau
