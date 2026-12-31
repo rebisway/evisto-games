@@ -2,10 +2,11 @@
 # Usage: .\pack.ps1 [game ...] [-Output folder]    without a name: every folder with a presentation.json
 param(
     [Parameter(ValueFromRemainingArguments)][string[]]$Games,
-    [string]$Output = (Join-Path $PSScriptRoot 'dist')
+    [string]$Output
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $Output) { $Output = Join-Path $PSScriptRoot 'evo' }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 # Development files, left out of the packages: folders at the root of a game, then names at any depth.
@@ -37,5 +38,6 @@ foreach ($game in $Games) {
     }
     finally { $archive.Dispose() }
     Move-Item -Force $partial $target
-    '{0}  {1:N0} KB' -f $target, ((Get-Item $target).Length / 1KB)
+    $version = (Get-Content -Raw -Encoding UTF8 (Join-Path $folder 'presentation.json') | ConvertFrom-Json).meta.version
+    '{0}  {1}  {2:N0} KB' -f $target, $version, ((Get-Item $target).Length / 1KB)
 }

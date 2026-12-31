@@ -1,4 +1,6 @@
+import json
 import math
+from pathlib import Path
 
 from .stored import compact
 from .i18n import LOCALE, LocalizedUI, short_code, translate, tr
@@ -53,6 +55,15 @@ SOUNDS = Sounds()
 SCENARIO_INFO = {name: load_scenario(name) for name in SCENARIOS}
 
 
+def release():
+    """Version written in the presentation, or an empty text."""
+    try:
+        document = json.loads((Path(__file__).resolve().parents[2]/"presentation.json").read_text(encoding="utf-8-sig"))
+        return str(document.get("meta",{}).get("version",""))
+    except (OSError,ValueError):
+        return ""
+
+
 def save_key(scenario):
     if scenario in (AWAKENING, VILLAGE, FORGE, TEMPLE, OBSERVATORY, DEPTHS, GRID, ISLANDS, ARCHIVES, SANCTUARY):
         return SAVE_KEY
@@ -62,6 +73,7 @@ def save_key(scenario):
 # One button per scenario on the start screen: (title, first mission, or None while it is not playable).
 PLOTS = {"orma": OrmaPlot, "realms": RealmsPlot, "drowned": DrownedPlot, "mechanical": MechanicalPlot,
          "lighthouse": LighthousePlot}
+VERSION = release()                       # shown on the start screen
 BANNER = "assets/images/banner.png"        # views of the six worlds, 2600 x 350
 MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (OrmaPlot.title, "orma"),
                 (RealmsPlot.title, "realms"), (DrownedPlot.title, "drowned"), (MechanicalPlot.title, "mechanical"),
@@ -100,6 +112,8 @@ def draw_menu(ui):
     pointer = ui.mouse()
     clicked = saves.SCREEN.click(pointer)
     ui.label("Wildlands 2",(800,805),"#f3d9a1",2.8)
+    if VERSION:
+        ui.label("v"+VERSION,(1500,24),"#6f8a88",1.)
     ui.sprite(BANNER,(800,660),width=1500)
     ui.label(tr("Six worlds, one Heart  |  Worlds awake: {0}/6",len(passages.awake(ui,PLOTS,SCENARIO_INFO))),(800,539),"#9bbab6",1.1)
     chosen = None

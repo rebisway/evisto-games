@@ -4,7 +4,7 @@
 set -eu
 
 root=$(cd "$(dirname "$0")" && pwd)
-output=$root/dist
+output=$root/evo
 while getopts o: option; do
     case $option in
         o) output=$OPTARG ;;
@@ -25,7 +25,11 @@ pack() {
     if command -v zip >/dev/null 2>&1; then
         list | zip -q -X -9 - -@ > "$1"
     else
-        python=$(command -v python3 || command -v python) || { echo "zip or Python 3 is needed" >&2; exit 1; }
+        # Windows has a python3 which only opens its store: keep one which runs.
+        for python in python3 python ""; do
+            [ -n "$python" ] || { echo "zip or Python 3 is needed" >&2; exit 1; }
+            "$python" -c "" >/dev/null 2>&1 && break
+        done
         list | "$python" -c '
 import sys, zipfile
 names = sys.stdin.buffer.read().decode("utf-8").splitlines()
