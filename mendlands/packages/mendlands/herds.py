@@ -7,14 +7,12 @@ from .camp import COOK
 from .chores import Water
 from .clock import MINUTES_PER_TICK
 from .garden import Garden
+from .grass import TILE, YIELD
 from .places import Place
 from .watering import BUCKET
 
-LEAST_LIFE = .5         # life of the ground where the grass is high enough to be mown
-PLOT = 8.               # metres along the side of the squares of the meadow which are mown
-REGROWS = 3.            # days before a square can be mown again
 FURTHEST = 110.         # metres between a pen and its hay
-BUNDLE, RACK = 6., 18.  # kg of hay carried at once, and which the rack of a pen holds
+BUNDLE, RACK = YIELD, 18.       # kg of hay carried at once, and which the rack of a pen holds
 TROUGH = 3 * BUCKET     # m³
 DRIES = .003            # m³ a trough loses in a day
 TRUST = 3.              # days with hay and water before the wild ones come in
@@ -93,7 +91,7 @@ class Mow(Water):
         self.herds.taken.add(self.plot)
 
     def fill(self):
-        self.herds.mown[self.plot] = REGROWS
+        self.herds.town.grass.shorten(self.plot)
         self.full = True
 
     def give_up(self):
@@ -160,10 +158,8 @@ class Collect(Water):
 class Herds:
     def __init__(self, town):
         self.town = town
-        self.mown = {}          # squares of the meadow which were mown: days before they can be again
-        self.taken = set()      # those somebody goes to
+        self.taken = set()      # squares of the meadow which somebody goes to mow
         self.news = None        # text, then kind of animals
-        self.grass = None, []   # version of the plants, then the squares with high grass
 
     @property
     def pens(self):
@@ -195,10 +191,6 @@ class Herds:
 
     def step(self):
         days = MINUTES_PER_TICK / 1440
-        for plot in list(self.mown):
-            self.mown[plot] -= days
-            if self.mown[plot] <= 0:
-                del self.mown[plot]
         for pen in self.pens:
             pen.water = max(0., pen.water - DRIES * days)
             if pen.animal:
@@ -239,25 +231,13 @@ class Herds:
 
     # --- work of the inhabitants
 
-    def meadow(self):
-        """Middles of the squares with high grass."""
-        nature, terrain = self.town.nature, self.town.terrain
-        if self.grass[0] != nature.version:
-            found = {}
-            for n, life in enumerate(nature.life):
-                if life >= LEAST_LIFE:
-                    x, z = n % terrain.side * terrain.cell_m, n // terrain.side * terrain.cell_m
-                    found.setdefault((int(x // PLOT), int(z // PLOT)), []).append((x, z))
-            self.grass = nature.version, [(plot, corners) for plot, corners in sorted(found.items()) if len(corners) >= 8]
-        return self.grass[1]
-
     def plot(self, pen):
         """(square, point) of the nearest grass to mow, or None."""
-        far = self.town.paths.far
+        far, grass = self.town.paths.far, self.town.grass
         ways = []
-        for plot, corners in self.meadow():
-            away = math.dist(((plot[0] + .5) * PLOT, (plot[1] + .5) * PLOT), (pen.x, pen.z))
-            if away < FURTHEST and plot not in self.mown and plot not in self.taken:
+        for plot, corners in grass.meadow():
+            away = math.dist(((plot[0] + .5) * TILE, (plot[1] + .5) * TILE), (pen.x, pen.z))
+            if away < FURTHEST and grass.high(plot) and plot not in self.taken:
                 ways.append((away, plot, corners))
         for _, plot, corners in sorted(ways):
             if stand := next((corner for corner in corners if far(corner) < math.inf), None):
@@ -289,12 +269,6 @@ class Herds:
         return "no_bucket" if pen.water <= 0 and not self.town.yard.count("bucket") else None
 
     # --- saved games
-
-    def pack(self):
-        return [[*plot, days] for plot, days in self.mown.items()]
-
-    def restore(self, saved):
-        self.mown = {(i, j): days for i, j, days in saved}
 
     def unpack(self, name, number, *values):
         """A chore of a saved game."""

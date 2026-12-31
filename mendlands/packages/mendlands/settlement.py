@@ -18,6 +18,7 @@ from .improvements import IMPROVEMENTS, Works, ease
 from .energy import Energy
 from .garden import YIELD
 from .herds import Herds
+from .grass import Grass
 from .hoist import Hoist
 from .knowledge import Learned
 from .lake import Lake
@@ -74,7 +75,7 @@ class Settlement:
         self.trade = Trade(self)
         self.animals = Animals(self)
         self.meals = Meals(self)
-        self.herds = Herds(self)
+        self.grass, self.herds = Grass(self), Herds(self)
         self.weather = Weather(self)
         self.relief = Relief(self)
         self.priorities = Priorities()
@@ -433,6 +434,7 @@ class Settlement:
         self.soil.step(MINUTES_PER_TICK / 1440)
         self.trade.step(minutes)
         self.animals.step(minutes)
+        self.grass.step(minutes)
         self.herds.step()
         for agent in self.agents:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)

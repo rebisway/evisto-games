@@ -29,6 +29,7 @@ WOOD = 32.                  # metres along the side of the squares of plants loo
 TREE, LOW = 1, 2            # how the wind moves them, see shader_wind.py
 TALLEST = 14.               # metres from the ground to the top of a tree
 SHORE = 60.                 # metres from the pond where what stands is reflected
+MOWN = .72                  # part of its height the grass loses when it is cut
 CAST = 2                    # degrees by which the tree which casts a shadow is simpler than the one which is seen
 
 
@@ -57,6 +58,7 @@ class NatureView:
     def draws(self, ui, town, camera, level, dt):
         """[(element of scene3d, None)], the nearest first."""
         self.time += dt
+        self.cut = town.grass.cut
         nature, terrain, eye, sees = town.nature, town.terrain, camera.eye, camera.sight()
         if self.nature is not nature:
             self.forget()
@@ -180,7 +182,7 @@ class NatureView:
         end = time.perf_counter() + WORK
         while self.missing and time.perf_counter() < end:
             i, j = self.missing.pop(0)
-            self.tiles[i, j] = self.nature.tiles[i, j], clumps(terrain, terrain.canopy, i, j)
+            self.tiles[i, j] = self.nature.tiles[i, j], clumps(terrain, terrain.canopy, i, j, self.cut)
             self.shown = None
         while time.perf_counter() < end:
             if self.making is None:
@@ -207,8 +209,9 @@ def falls(plant, sees):
     return sees(x, plant.y, z, radius)
 
 
-def clumps(terrain, canopy, i, j):
-    """What covers a square of the ground. The places never move: more and more are taken as the ground comes alive."""
+def clumps(terrain, canopy, i, j, cut=lambda x, z: 0.):
+    """What covers a square of the ground. The places never move: more and more are taken as the ground comes alive.
+    `cut` tells how short the grass is at a point."""
     rng, found = Random(i * 7919 + j * 104729 + 5), {}
     for _ in range(DENSE):
         x, z = (i + rng.random()) * TILE, (j + rng.random()) * TILE
@@ -219,7 +222,8 @@ def clumps(terrain, canopy, i, j):
         if wet <= 0 and pick > alive * 1.25:
             continue
         y, light = terrain.height(x, z), None
-        size *= .45 + .55 * min(1., 1.4 * alive) if wet <= 0 else 1.
+        short = cut(x, z) if wet <= -.10 else 0.
+        size *= (.45 + .55 * min(1., 1.4 * alive)) * (1 - MOWN * short) if wet <= 0 else 1.
         if wet > 0:
             if wet < .55 and patches(x + 40, z) > .1 and pick < .75:
                 cover, y = "reeds", y + wet
@@ -229,7 +233,7 @@ def clumps(terrain, canopy, i, j):
                 continue
         else:
             cover, light = "grass", canopy.light(x, y, z)
-            if light > .5 and alive > .55:
+            if light > .5 and alive > .55 and short < .3 + .4 * pick:
                 for name, shift, part in (("purple", 0, .62), ("white", 31, .42), ("yellow", 57, .34), ("pink", 83, .40)):
                     if choice < part * min(1., max(0., 3 * (patches(x + shift, z - shift) - .12))):
                         cover = name

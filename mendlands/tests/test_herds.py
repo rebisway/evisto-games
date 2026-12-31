@@ -129,7 +129,7 @@ class HerdsTest(unittest.TestCase):
         self.assertLessEqual({Mow, Fill, Collect}, seen)
         self.assertGreaterEqual(pen.number, 2)
         self.assertGreater(self.town.records["herd_food"], before + 5)
-        self.assertEqual((0, 0), (len(self.herds.taken - self.herds.mown.keys()), sum(plots <= 0 for plots in self.herds.mown.values())))
+        self.assertTrue(all(days > 0 for days in self.town.grass.low.values()))
 
     def test_taken_down(self):
         """The animals are let go, and whoever works for the pen does something else."""
@@ -149,8 +149,8 @@ class HerdsTest(unittest.TestCase):
     def test_no_grass(self):
         pen = self.pen()
         self.herds.tame(pen, "rabbits")
-        for plot, _ in self.herds.meadow():
-            self.herds.mown[plot] = 9.
+        for plot, _ in self.town.grass.meadow():
+            self.town.grass.shorten(plot)
         self.assertEqual("no_grass", self.herds.lacks(pen))
         self.assertFalse(isinstance(self.herds.to_do(), Mow))
 
@@ -171,8 +171,10 @@ class HerdsTest(unittest.TestCase):
 
     def test_older_game(self):
         saved = pack(self.world, self.camera)
-        del saved["herds"]
-        self.assertEqual({}, unpack(json.loads(json.dumps(saved)), self.camera).settlement.herds.mown)
+        del saved["grass"]
+        self.assertEqual({}, unpack(json.loads(json.dumps(saved)), self.camera).settlement.grass.low)
+        saved["herds"] = [[3, 4, 1.5]]          # from when only the hay was counted
+        self.assertEqual({(3, 4): 1.5}, unpack(json.loads(json.dumps(saved)), self.camera).settlement.grass.low)
 
     def test_told_and_drawn(self):
         pen = self.pen()

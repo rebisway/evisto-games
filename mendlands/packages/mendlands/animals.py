@@ -1,6 +1,7 @@
 """The wild animals: each kind comes by itself once the place suits it, grows in number, and goes away when it does not any more."""
 from dataclasses import dataclass
 
+from .grass import EATS
 from .missions import green
 from .pond import POND, depth
 
@@ -16,12 +17,14 @@ class Species:
     wood: int           # least m² of young wood
     each: float         # m² of what they live on for one of them
     most: int
-    on: str = "meadow"  # what they live on: "meadow", "wood", "water" or "lake"
+    on: str = "meadow"  # what they live on: "meadow", "wood", "water", "lake" or the "rabbits"
     food: str = ""      # another kind they eat
 
 
 SPECIES = {"insects": Species(150, 0, 12, 60), "frogs": Species(150, 0, 12, 12, "water"), "birds": Species(150, 120, 40, 24, "wood", "insects"),
-           "rabbits": Species(500, 80, 90, 14), "deer": Species(1200, 1200, 700, 6, "wood"), "fish": Species(0, 0, 1, 24, "lake")}
+           "rabbits": Species(500, 80, 90, 14), "deer": Species(1200, 1200, 700, 6, "wood"), "fish": Species(0, 0, 1, 24, "lake"),
+           "foxes": Species(500, 200, 5, 2, "rabbits", "rabbits")}
+HUNTED = .15            # part of the rabbits which each fox takes from the most there can be
 KINDS = tuple(SPECIES)
 
 
@@ -43,7 +46,12 @@ class Animals:
         kind, (meadow, wood) = SPECIES[name], green(self.town)
         if meadow < kind.meadow or wood < kind.wood or kind.food and self.count[kind.food] < 4:
             return 0
-        return min(kind.most, int({"meadow": meadow, "wood": wood, "water": self.water, "lake": self.town.lake.fish}[kind.on] / kind.each))
+        most = kind.most
+        if name in EATS:            # where the grass is short, there is not enough for all
+            most *= self.town.grass.enough
+        if name == "rabbits":
+            most *= 1 - HUNTED * self.number("foxes")
+        return min(int(most), int({"meadow": meadow, "wood": wood, "water": self.water, "lake": self.town.lake.fish, "rabbits": self.count["rabbits"]}[kind.on] / kind.each))
 
     def number(self, name):
         return int(self.count[name])

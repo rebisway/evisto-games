@@ -9,6 +9,7 @@ from .drinking import PARCHED
 from .energy import Supply
 from .engines import Care, TIRED
 from .garden import DAYS, Garden
+from .grass import EATS, HIGH, TILE
 from .herds import KINDS as RAISED, RACK, TRUST, TROUGH, Collect, Fill, Mow, Pen
 from .groundwork import Spread, Work
 from .improvements import IMPROVEMENTS, Works
@@ -282,7 +283,8 @@ def growing(tr, town, x, z):
         return tr("spring_there" if town.lake.runs else "spring_blocked")
     near = min((plant for plant in town.plants if plant.kind != "rock"), key=lambda plant: math.dist((plant.x, plant.z), (x, z)), default=None)
     if near is None or math.dist((near.x, near.z), (x, z)) > 2.5:
-        return ""
+        left = town.grass.low.get((int(x // TILE), int(z // TILE)), 0.)
+        return tr("grass_low", left) if left > HIGH else ""
     stage = "ripe" if near.ripe else "young" if near.grown > .3 else "seedling"
     water = "" if near.wet < 0 or near.ripe else tr("thirsty" if town.watering.thirsty(near) else "watered")
     return tr("growing", tr(near.kind), tr(stage), 100 * near.grown) + water
@@ -303,7 +305,8 @@ def describe(tr, town, chosen):
     """What is chosen, in a line."""
     kind, number = chosen
     if kind == "animal":
-        return tr("animals_there", tr(number), town.animals.number(number), tr("lives_" + number))
+        grazes = tr("grass_there", 100 * town.grass.share) if number in EATS else ""
+        return tr("animals_there", tr(number), town.animals.number(number), tr("lives_" + number)) + grazes
     if kind == "commands":
         return tr("commands_help")
     if kind in ("missions", "knowledge", "priorities", "journal"):

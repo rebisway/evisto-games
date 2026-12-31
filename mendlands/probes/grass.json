@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "grass",
+  "title": "Grazed meadow and foxes",
+  "presentation": "..",
+  "probe": "grass.py",
+  "script": "grass.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "high.png",
+    "mown.png",
+    "half.png",
+    "fox.png",
+    "fox_near.png",
+    "fox_rest.png"
+  ],
+  "visual_review": true
+}

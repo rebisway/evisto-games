@@ -6,20 +6,22 @@ from random import Random
 from . import models_animals as models, models_lake
 from .camp import FIRE
 from .models_pen import RACK, TROUGH
-from .models_animals import DEER_HIP, DEER_LEGS, DEER_NECK, WING
+from .models_animals import DEER_HIP, DEER_LEGS, DEER_NECK, FOX_HIP, FOX_LEGS, FOX_NECK, WING
 from .nature import LIVING
 from .pond import LONG, POND, WIDE, depth
 from .shapes import THING
 from .turns import pitch, product, yaw
 
-SEEN = {"insects": 30., "frogs": 45., "rabbits": 130., "birds": 200., "deer": 300., "fish": 60.}     # metres from the eye
+SEEN = {"insects": 30., "frogs": 45., "rabbits": 130., "birds": 200., "deer": 300., "fish": 60., "foxes": 180.}     # metres from the eye
 SHOWN = 14              # butterflies around the eye
-SHY = {"rabbits": 28., "deer": 60.}     # metres they keep from the fire
-ROAM = {"rabbits": 9., "deer": 26., "birds": 24.}       # metres around their home
-STILL = {"rabbits": 7., "deer": 16., "birds": 9.}       # seconds from one place to the next, more or less
-PACE = {"rabbits": 2.6, "deer": 1.25, "birds": 6.5}     # metres a second
-HOP, STRIDE = .55, 1.15 # metres of a jump, and of two steps
+SHY = {"rabbits": 28., "deer": 60., "foxes": 45.}     # metres they keep from the fire
+ROAM = {"rabbits": 9., "deer": 26., "birds": 24., "foxes": 34.}       # metres around their home
+STILL = {"rabbits": 7., "deer": 16., "birds": 9., "foxes": 11.}       # seconds from one place to the next, more or less
+PACE = {"rabbits": 2.6, "deer": 1.25, "birds": 6.5, "foxes": 1.9}     # metres a second
+HOP, STRIDE, TROT = .55, 1.15, .62     # metres of a jump, and of two steps of a deer and of a fox
+SHADOWS = {"rabbits": "rabbit", "deer": "deer", "foxes": "fox"}
 FLAP = 34.              # radians a second
+WIDE_RANGING = "deer", "foxes"  # which go anywhere on the living ground
 EDGE = .06, .42         # life of the ground where the grass is short enough for the small ones to be seen
 COLORS = ((models.yellow_left, models.yellow_right), (models.orange_left, models.orange_right), (models.white_left, models.white_right))
 
@@ -62,8 +64,8 @@ class AnimalsView:
                 if place is None or math.dist(place, eye) > SEEN[name] or not sees(*place, 2.):
                     continue
                 getattr(self, "draw_" + name)(n)
-                if name in ("rabbits", "deer") and math.dist(place, eye) < 70:
-                    found.append((things.shadow(ui, self.terrain, place, "rabbit" if name == "rabbits" else "deer"), None))
+                if name in SHADOWS and math.dist(place, eye) < 70:
+                    found.append((things.shadow(ui, self.terrain, place, SHADOWS[name]), None))
         for number, place in enumerate(town.yard.places):
             if place.kind == "pen" and place.built and place.number:
                 found += self.herd(things, ui, place, number, eye, sees)
@@ -99,8 +101,8 @@ class AnimalsView:
             if math.dist(self.at, eye) > SEEN[pen.animal] or not sees(*self.at, 2.):
                 continue
             getattr(self, "draw_" + pen.animal)(n)
-            if pen.animal != "birds" and math.dist(self.at, eye) < 70:
-                found.append((things.shadow(ui, self.terrain, self.at, "rabbit" if pen.animal == "rabbits" else "deer"), None))
+            if pen.animal in SHADOWS and math.dist(self.at, eye) < 70:
+                found.append((things.shadow(ui, self.terrain, self.at, SHADOWS[pen.animal]), None))
         return found
 
     def stroll(self, pen, number, n):
@@ -129,7 +131,7 @@ class AnimalsView:
     def suits(self, name, x, z):
         """Whether an animal can stand there."""
         cell = self.terrain.cell(x, z)
-        least, most = (.5 * LIVING, 1.) if name == "deer" else EDGE
+        least, most = (.5 * LIVING, 1.) if name in WIDE_RANGING else EDGE
         return (cell is not None and cell not in self.town.paths.closed and least <= self.terrain.alive(x, z) <= most and self.terrain.slope(cell) < .5
                 and depth(self.terrain, x, z) < 0 and math.dist((x, z), FIRE) > SHY.get(name, 0))
 
@@ -139,7 +141,7 @@ class AnimalsView:
         if known and self.suits(name, *known):
             return known
         rng = Random(f"{name}{n if name != 'deer' else n // 3}")        # the deer live by three
-        places = self.living if name == "deer" else self.edges or self.living
+        places = self.living if name in WIDE_RANGING else self.edges or self.living
         self.homes[name, n] = next((place for place in (rng.choice(places) for _ in range(40)) if self.suits(name, *place)), None)
         for key in [key for key in self.ways if key[:2] == (name, n)]:
             del self.ways[key]
@@ -217,6 +219,21 @@ class AnimalsView:
             bent = 1.85 * down + (.05 * math.sin(3 * rest) if down == 1 else 0)
         aside = .5 * math.sin(.7 * self.time + n) if rest is not None and bent < .1 else 0.
         self.put(models.deer_head, at, turn, DEER_NECK, product(yaw(aside), pitch(bent)), size)
+
+    def foxes(self, n):
+        return self.grounded("foxes", n)
+
+    def draw_foxes(self, n):
+        """It trots with its head low, then stops, listens, and noses the ground."""
+        _, _, heading, done, long, rest = self.state
+        at, turn, size = self.at, yaw(heading), 1.15 - .1 * (n % 2)
+        self.put(models.fox, at, turn, scale=size)
+        for leg, (x, z) in enumerate(FOX_LEGS):
+            swing = .55 * math.sin(math.tau * done / TROT + (0, math.pi, math.pi, 0)[leg]) if rest is None else 0.
+            self.put(models.fox_leg, at, turn, (x, FOX_HIP, z), pitch(swing), size)
+        nosing = 0. if rest is None else min(1., max(0., min(rest % 7 - 3, 7 - rest % 7)) / .5)
+        aside = 0. if rest is None else (1 - nosing) * .8 * math.sin(.9 * rest + n)
+        self.put(models.fox_head, at, turn, FOX_NECK, product(yaw(aside), pitch(.18 if rest is None else .95 * nosing + .06 * nosing * math.sin(5 * rest))), size)
 
     def birds(self, n):
         """One in three circles over the wood, the others fly from a place to another."""
