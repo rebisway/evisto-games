@@ -31,7 +31,7 @@ from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
 from .road import PIECE, PIECES, SOFT
-from .saving import Saving
+from .saving import EVERY, Saving
 from .shelter_window import ShelterWindow
 from .shop_window import ShopWindow
 from .sky import Weather, light
@@ -109,7 +109,8 @@ class Game:
         self.guide = Guide()
         self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
-        self.asking = False         # whether to begin a new game: the world waits for the answer
+        self.asking = False         # whether to begin a new game
+        self.menu = False           # the player goes back to the title, see title.py
         self.collecting = False     # the pointer is the brush which marks the waste
         self.planting = None        # kind of the seed in the hand
         self.placing = None         # kind of the place to build
@@ -137,8 +138,7 @@ class Game:
             return
         self.keep_chosen()
         self.draw_header(ui, translator(ui.lang))
-        self.ask(ui, translator(ui.lang))
-        self.world.advance(0. if self.asking else dt)
+        self.world.advance(dt)
         if self.guide.watch(self.world.missions, self.world.settlement, 0. if self.world.clock.paused else dt):
             done = self.guide.news[0] == "mission_done"
             self.sounds.sign(ui, "mission" if done else "moment")
@@ -168,7 +168,10 @@ class Game:
         turning = self.visit.look(ui, not (self.collecting or self.planting or self.placing))
         self.approach(turning or self.left_down)
         if ui.key("escape") or ui.key("6") and self.chosen == ("tank", 0):
-            self.clear()
+            if self.busy or self.visit.view:
+                self.clear()
+            else:
+                self.menu = True
         self.hoist(ui, dt)
         self.message = Message()
         self.explain(self.message, translator(ui.lang))
@@ -180,6 +183,22 @@ class Game:
         self.photos.step(ui, self)
         self.saving.watch(ui, self.world, self.camera, dt, self.when(translator(ui.lang)))
         self.publish(ui)
+        if self.menu:
+            self.leave(ui)
+
+    @property
+    def busy(self):
+        """Whether something is chosen or in the hand."""
+        return bool(self.chosen or self.selected or self.planting or self.placing or self.collecting or self.points)
+
+    def leave(self, ui):
+        """Before the menu: the game is written at once, and makes no more noise."""
+        if self.things.hoist.busy:
+            self.things.hoist.stop(ui)
+        self.photos.pause()
+        self.sounds.hush(ui)
+        self.saving.waited = EVERY
+        self.saving.watch(ui, self.world, self.camera, 0., self.when(translator(ui.lang)))
 
     def plan(self):
         """The place in the hand where the pointer is, and whether it can stand there."""
@@ -407,13 +426,30 @@ class Game:
 
     def restart(self):
         """A new game. The former one stays among the saved versions."""
-        self.world, self.camera, self.visit, self.guide = World(), Camera(*CAMP), Visit(), Guide()
+        self.camera = Camera(*CAMP)
+        self.enter(World())
+        self.photos.forget()
+        self.saving.begin(self.world.clock.tick)
+        self.film = Film(arrival()) if self.played else None
+
+    def enter(self, world):
+        """Another world takes the place of this one."""
+        self.world, self.visit, self.guide = world, Visit(), Guide()
         self.things.hoist.way = None
         self.things.forget()
-        self.photos.forget()
+        self.renderer.measured = None
         self.clear()
-        self.saving.begin(self.world.clock.tick)
-        self.film, self.due = Film(arrival()) if self.played else None, None
+        self.begun, self.film, self.due = True, None, None
+
+    def load(self, ui, version, newest):
+        """Go on with a saved game. False when it cannot be read."""
+        camera = Camera(*CAMP)
+        world = self.saving.open(ui, version, camera, newest)
+        if world:
+            self.camera = camera
+            self.enter(world)
+            self.photos.find(ui, world.journal.book)
+        return bool(world)
 
     def ask(self, ui, tr):
         """The question before a new game, as long as it has no answer."""
@@ -449,8 +485,8 @@ class Game:
             ui.data[SAVE_KEY] = quality.following()
         self.sounds.choose(ui.data.get(SOUND_KEY))
         draw_visit(self, bar, tr)
-        if bar.add("new_game", tr("new_game"), on=self.asking):
-            self.asking = True
+        if bar.add("menu", tr("menu")):
+            self.menu = True
         bar.gap()
         draw_town(self, bar, tr)
         if self.placing:            # the buildings take the room of the last buttons

@@ -9,6 +9,6 @@ game.sounds.on = False
 
 
 def draw(ui):
-    if not title.draw(ui):
+    if not title.draw(ui, game):
         game.draw(ui)
     ui.shared["start_film"] = 0 if title.shown else 1 if game.film else 2

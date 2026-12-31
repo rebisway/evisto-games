@@ -2502,6 +2502,7 @@ Rails => Schienen
 Supports => Stützen
 Settings => Einstellungen
 Settings  |  P => Einstellungen  |  P
+Quit  |  Q => Beenden  |  Q
 Language => Sprache
 Effects => Effekte
 Music off => Musik aus

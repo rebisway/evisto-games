@@ -134,12 +134,18 @@ def draw_menu(ui):
             continue
         if over and clicked or ui.key(str(index+1)) or index==0 and ui.key("enter"):
             chosen = scenario
-    for x,text,key in ((575,"Load a game  |  L","l"),(1025,"Settings  |  P","p")):
+    entries = [("Load a game  |  L","l"),("Settings  |  P","p")]
+    if hasattr(ui,"quit"):                 # not in Evisto 2.8.0
+        entries.append(("Quit  |  Q","q"))
+    for index,(text,key) in enumerate(entries):
+        x = 800+450*(index-(len(entries)-1)/2)
         over = pointer is not None and abs(pointer[0]-x)<205 and abs(pointer[1]-90)<30
         saves.panel(ui,x,90,205,30,over,text,1.2)
         if (over and clicked or ui.key(key)) and ui.active():
             if key=="l":
                 saves.open_list(ui,saved_scenarios())
+            elif key=="q":
+                ui.quit()
             else:
                 settings.WINDOW.opened = True
     ui.end_canvas()

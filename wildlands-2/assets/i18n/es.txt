@@ -2502,6 +2502,7 @@ Rails => Raíles
 Supports => Soportes
 Settings => Ajustes
 Settings  |  P => Ajustes  |  P
+Quit  |  Q => Salir  |  Q
 Language => Idioma
 Effects => Efectos
 Music off => Música apagada

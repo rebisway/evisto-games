@@ -1,0 +1,40 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 90
+channels "{out}/values.txt" first
+shot {out}/first.png
+key enter
+wait 300
+channels "{out}/values.txt" game
+move 512 104
+wait 20
+shot {out}/bar.png
+click 512 104
+wait 60
+channels "{out}/values.txt" menu
+shot {out}/menu.png
+key n
+wait 30
+key escape
+wait 60
+channels "{out}/values.txt" back
+key escape
+wait 60
+channels "{out}/values.txt" escape
+move 960 852
+wait 20
+click 960 852
+wait 60
+channels "{out}/values.txt" list
+shot {out}/list.png
+move 960 700
+wait 20
+click 960 700
+wait 120
+channels "{out}/values.txt" loaded
+shot {out}/loaded.png

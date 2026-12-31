@@ -5,7 +5,7 @@ from .record import pack, unpack
 NAME = "mendlands"
 EVERY = 10.                     # seconds between two writings of the current version
 VERSION_TICKS = 2 * TICKS_PER_DAY       # time of the game after which a new version begins
-KEPT = 3                        # versions
+KEPT = 10                       # versions
 
 
 class Saving:
@@ -23,19 +23,30 @@ class Saving:
         except ValueError:      # the presentation has no file yet
             self.failed = True
             return None
-        for version in reversed(versions):
-            try:
-                saved = ui.load(NAME, version)
-                world = unpack(saved, camera)
-            except ValueError:
-                continue
-            if version == versions[-1]:
-                self.version, self.last = version, saved
-                self.began = saved.get("began", world.clock.tick)
-            else:
-                self.began = world.clock.tick
-            return world
-        return None
+        return next(filter(None, (self.open(ui, version, camera, version == versions[-1]) for version in reversed(versions))), None)
+
+    def open(self, ui, version, camera, newest):
+        """The world of a version, or None when it cannot be read. The game then goes on in the newest one, or in another one after it."""
+        try:
+            saved = ui.load(NAME, version)
+            world = unpack(saved, camera)
+        except (ValueError, KeyError, TypeError):
+            return None
+        self.waited = 0.
+        if newest:
+            self.version, self.last = version, saved
+            self.began = saved.get("began", world.clock.tick)
+        else:
+            self.version, self.last, self.began = None, None, world.clock.tick
+        return world
+
+    @staticmethod
+    def versions(ui):
+        """[{"version", "label", "time"}] of the games which are kept, the newest first."""
+        try:
+            return ui.saves(NAME)[::-1]
+        except ValueError:      # the presentation has no file yet
+            return []
 
     def begin(self, tick):
         """Leave the current version as it is: the game goes to a new one from its next writing."""

@@ -85,6 +85,10 @@ class Photos:
         self.busy = False           # models are still to come
         self.reading = None         # name, and what is read of it so far
 
+    def pause(self):
+        """The scene is not drawn any more: a photograph which was being read is taken again later."""
+        self.reading, self.waiting = None, 0
+
     def find(self, ui, book):
         """The album of a game which goes on."""
         self.forget()

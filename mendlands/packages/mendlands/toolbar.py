@@ -6,7 +6,7 @@ SHEET = "assets/icons.png"
 COLUMNS, ROWS = 10, 10
 # places in the picture, row by row, made by probes/icons.py then tools/make_icons.py
 ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", "view_behind", "view_fly", "who",
-         "new_game", "collect", "plant", "build", "craft_shop", "take_apart", "give_up", "turn_place", "birch", "bush",
+         "menu", "collect", "plant", "build", "craft_shop", "take_apart", "give_up", "turn_place", "birch", "bush",
          "pine", "spruce", "oak", "storage", "sorting", "basin", "board", "wheelbarrow", "bucket", "person0",
          "person1", "person2", "scrap_wood", "scrap_metal", "scrap_rubber", "gravel", "mixed_waste", "organic_waste", "scrap_glass", "scrap_plastic",
          "inert_residue", "tongs", "rake", "hammer", "saw", "spade", "store", "pipe", "pump", "sand",

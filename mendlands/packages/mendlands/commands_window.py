@@ -3,7 +3,7 @@ from .toolbar import EDGE, TEXT
 from .window import MARGIN, WIDE, Window
 
 # sections: name of their title in the texts, and how many lines "command_<section>_<number>" they have
-SECTIONS = (("mouse", 5), ("view", 5), ("time", 4), ("tools", 7), ("windows", 5), ("walk", 6))
+SECTIONS = (("mouse", 5), ("view", 5), ("time", 4), ("tools", 7), ("windows", 6), ("walk", 6))
 ROW, AFTER = 18., 2.        # units of a line, and after a section
 ACTION = 208.               # where what a key does is written
 

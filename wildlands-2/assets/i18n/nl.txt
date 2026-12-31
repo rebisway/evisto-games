@@ -2502,6 +2502,7 @@ Rails => Rails
 Supports => Steunen
 Settings => Instellingen
 Settings  |  P => Instellingen  |  P
+Quit  |  Q => Afsluiten  |  Q
 Language => Taal
 Effects => Effecten
 Music off => Muziek uit

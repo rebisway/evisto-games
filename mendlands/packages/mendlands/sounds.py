@@ -109,6 +109,13 @@ class Sounds:
         pan, loud = heard_from(camera, at) if at else (0., 1.)
         self.play(ui, name, volume * loud, pan, self.rng.uniform(1 - LOOSE, 1 + LOOSE))
 
+    def hush(self, ui):
+        """Silence, until the next frame of the game."""
+        if self.playing:
+            ui.stop_sound()
+            self.playing.clear()
+        self.levels = dict.fromkeys(LOOPS, 0.)
+
     def frame(self, ui, town, camera, hour, dt, paused):
         """What is heard from the eye now."""
         if not self.on:

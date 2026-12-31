@@ -2502,6 +2502,7 @@ Rails => Rotaie
 Supports => Sostegni
 Settings => Impostazioni
 Settings  |  P => Impostazioni  |  P
+Quit  |  Q => Esci  |  Q
 Language => Lingua
 Effects => Effetti
 Music off => Musica disattivata

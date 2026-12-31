@@ -90,7 +90,7 @@ class SavingTest(unittest.TestCase):
             world.clock.tick += 1
             saving.watch(self.disk, world, self.camera, EVERY, "")
         self.assertEqual([1], sorted(self.disk.files))
-        for _ in range(4):
+        for _ in range(KEPT + 1):
             world.clock.tick += VERSION_TICKS
             saving.watch(self.disk, world, self.camera, EVERY, "")
         self.assertEqual(KEPT, len(self.disk.files))

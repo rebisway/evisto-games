@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "name": "menu",
+  "title": "Menu of the title",
+  "presentation": "..",
+  "probe": "menu.py",
+  "script": "menu.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "first",
+      "channel": "menu_shown",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "first",
+      "channel": "menu_saved",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "game",
+      "channel": "menu_shown",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "menu",
+      "channel": "menu_shown",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "menu",
+      "channel": "menu_saved",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "back",
+      "channel": "menu_shown",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "snapshot": "escape",
+      "channel": "menu_shown",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "escape",
+      "channel": "menu_saved",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "snapshot": "list",
+      "channel": "menu_listed",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "loaded",
+      "channel": "menu_shown",
+      "op": "eq",
+      "value": 0
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "first.png",
+    "bar.png",
+    "menu.png",
+    "list.png",
+    "loaded.png"
+  ],
+  "visual_review": true
+}

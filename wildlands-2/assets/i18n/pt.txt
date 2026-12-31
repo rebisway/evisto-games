@@ -2502,6 +2502,7 @@ Rails => Trilhos
 Supports => Suportes
 Settings => Configurações
 Settings  |  P => Configurações  |  P
+Quit  |  Q => Sair  |  Q
 Language => Idioma
 Effects => Efeitos
 Music off => Música desligada

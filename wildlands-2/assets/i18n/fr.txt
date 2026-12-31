@@ -2502,6 +2502,7 @@ Rails => Rails
 Supports => Supports
 Settings => Paramètres
 Settings  |  P => Paramètres  |  P
+Quit  |  Q => Quitter  |  Q
 Language => Langue
 Effects => Effets
 Music off => Musique coupée
