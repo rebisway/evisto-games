@@ -35,7 +35,10 @@ STROKE = 3.2                 # blocks between two strokes of the swimmer
 TOOLS = {"axe": "chop", "reinforced pickaxe": "mine", "metal pick": "mine", "torches": "place", "work hammer": "chop", "wrench": "tool",
          "multi-tool": "tool", "scanner": "tool",
          "maul": "chop", "stone pickaxe": "mine"}
-MACHINES = {"steam": .3, "train": .5, "conveyor": .3, "gears": .22, "heartbeat": .8, "heart asleep": .4}     # loops of the works
+WIDEST = .8                  # a sound is never in one ear only
+NEAR = 1.5                   # blocks within which a source is no longer clearly on one side
+TURN = .12                   # seconds for a loop to cross from the middle to one side
+LIVELY = ("step_", "bird_", "gull_", "bubble_", "drop_", "creak_", "swim", "chop", "mine", "place", "remove", "owl", "whale")   # never twice the same
 STONY = (FIRE, METAL)        # realms of bare rock
 ACTION_KEYS = "123456efgnv"
 
@@ -59,15 +62,36 @@ def surface(session):
 
 
 def shore(session):
-    """Loudness of the water around the player, from 0 to 1."""
+    """Loudness of the water around the player, from 0 to 1, and its place when it is on one side."""
     if not session.campaign:
-        return 0.
+        return 0., None
     if hasattr(session.campaign, "sea"):          # the sea around the islands
-        return max(0., 1-abs(session.position[1]-session.campaign.sea)/26)
+        return max(0., 1-abs(session.position[1]-session.campaign.sea)/26), None
     x, y, z = (math.floor(value) for value in session.position)
-    near = [math.hypot(a, c) for a in range(-8, 9, 2) for c in range(-8, 9, 2) for b in (-1, 0, 2)
+    near = [(math.hypot(a, c), a, c) for a in range(-8, 9, 2) for c in range(-8, 9, 2) for b in (-1, 0, 2)
             if session.campaign.block(x+a, y+b, z+c) in (WATER, FLUID, LAKE)]
-    return max(0., 1-min(near)/10) if near else 0.
+    if not near:
+        return 0., None
+    # The middle of the water heard: a pond is on one side, a stream on both sides of a bridge is not.
+    total = sum(10.5-away for away, _, _ in near if away < 10.5) or 1.
+    a, c = (sum((10.5-spot[0])*spot[axis] for spot in near if spot[0] < 10.5)/total for axis in (1, 2))
+    return max(0., 1-min(near)[0]/10), (x+a, y, z+c)
+
+
+def staged(session):
+    """Whether a scene is shown by another eye than that of the player."""
+    return (any(getattr(session, name, None) is not None for name in ("scene", "closure", "reunion"))
+            or getattr(session.world, "finale", None) is not None)
+
+
+def side(session, at):
+    """Place of a source between the left ear (-1) and the right one (1)."""
+    if at is None or staged(session):
+        return 0.
+    ear = getattr(session.world, "drone", None) or session.position       # the view follows the drone
+    dx, dz = at[0]-ear[0], at[2]-ear[2]
+    across = dx*math.cos(session.yaw)-dz*math.sin(session.yaw)
+    return WIDEST*across/math.hypot(dx, at[1]-ear[1], dz, NEAR)
 
 
 def pieces(session):
@@ -82,13 +106,20 @@ class Sounds:
     def __init__(self):
         self.session = self.last = None
         self.levels = {}     # loops being played: name -> loudness
+        self.sides = {}      # their places between the ears
+        self.pitches = {}    # their speeds
+        self.foot = 1        # side of the next footstep
         self.scores = {}     # pieces of music being played: name -> share of the volume
         self.hush = 0.       # time until which the music keeps quiet
         self.walked = self.water = self.moment = 0.
+        self.bank = None     # place of the closest water
+        self.places = {}     # of the loops of the frame
         self.next_call = self.next_shore = self.stored = self.next_chime = self.next_creak = 0.
 
-    def effect(self, ui, name, volume=1.):
-        ui.sound(FOLDER+name+".wav", volume=volume*self.gain)
+    def effect(self, ui, name, volume=1., pan=0., pitch=1.):
+        if name.startswith(LIVELY):
+            pitch *= random.uniform(.93, 1.07)
+        ui.sound(FOLDER+name+".wav", volume=volume*self.gain, pan=pan, pitch=pitch)
 
     def music(self, ui, session, volume, hidden):
         """Fade the music towards the piece of the scenario, or that of its finale."""
@@ -120,6 +151,8 @@ class Sounds:
         if self.levels and (started or not setting):
             ui.stop_sound()
             self.levels.clear()
+            self.sides.clear()
+            self.pitches.clear()
             self.scores.clear()
         self.music(ui, session, music, bool(notes))
         if started:
@@ -182,10 +215,11 @@ class Sounds:
             self.effect(ui, "secret", .8)
         elif clock >= self.next_chime and getattr(session, "journey", None):
             reach = 16 if session.journey.valley else 34
-            away = session.journey.distance(session.position)
+            place = session.journey.closest(session.position)
+            away = math.dist(place, session.position) if place else math.inf
             if away < reach:
                 self.next_chime = clock+1.4+2.2*away/reach
-                self.effect(ui, "chime", .15+.5*(1-away/reach))
+                self.effect(ui, "chime", .15+.5*(1-away/reach), side(session, place))
         sailing = hasattr(session, "swimming") and not session.world.over
         if now["driving"] != last["driving"]:
             powered = not sailing or session.powered
@@ -224,14 +258,13 @@ class Sounds:
         """Whether the ears are under water."""
         return (state["driving"] or state["swimming"]) and state["position"][1] < session.campaign.sea-1.8
 
-    @staticmethod
-    def sailing(session, sunk):
+    def sailing(self, session, sunk):
         """Loops of a vessel under way."""
         pace = min(1., abs(session.speed)/11)
+        self.pitches.update(screw=.8+.4*pace, wake=.85+.25*pace)
         return {"wake": 0. if sunk else .4*pace, "screw": .1+.3*pace if session.powered else 0.}
 
-    @staticmethod
-    def engine(vehicles, now, last, dt):
+    def engine(self, vehicles, now, last, dt):
         """Three loops of the engine, mixed by its speed, and the ground under the wheels."""
         if vehicles.kind == "rover":
             speed, rev, gas, ground = abs(vehicles.speed), vehicles.rev, vehicles.gas, vehicles.ground/4
@@ -240,6 +273,9 @@ class Sounds:
             rev = gas = min(1., speed/11)
             ground = 1.
         loud = .17+.12*gas+.08*rev
+        # Each loop is tuned to the present speed of the engine: a single note rises.
+        note = 38+54*rev
+        self.pitches.update(rover_low=note/38, rover_mid=note/62, rover_high=note/92, gravel=.8+.35*min(1., speed/11))
         return {"rover_low": loud*max(0., 1-2*rev), "rover_mid": loud*(1-abs(2*rev-1)),
                 "rover_high": loud*max(0., 2*rev-1), "gravel": .3*min(1., speed/11)*ground}
 
@@ -247,16 +283,20 @@ class Sounds:
         """Loops of the mechanisms, of the crates and of the flags; their shorter sounds are played."""
         bodies, vehicles = session.motion.bodies, getattr(session, "vehicles", None)
         for owner in (bodies, vehicles) if vehicles else (bodies,):
-            for name, volume in owner.heard[-3:]:
-                self.effect(ui, name, volume)
+            for name, volume, at in owner.heard[-3:]:
+                self.effect(ui, name, volume, side(session, at))
             owner.heard.clear()
         moving = min(1., bodies.moving*1.6)
         if moving > .06 and ui.time() >= self.next_creak:
             self.next_creak = ui.time()+random.uniform(.8, 1.7)
-            self.effect(ui, f"creak_{random.randint(1, 3)}", .25+.45*moving)
-        flags, winch = getattr(session, "flags", None), getattr(getattr(session, "hoists", None), "running", False)
+            self.effect(ui, f"creak_{random.randint(1, 3)}", .25+.45*moving, side(session, bodies.source))
+        flags, hoists = getattr(session, "flags", None), getattr(session, "hoists", None)
+        winch = getattr(hoists, "running", False)
+        self.pitches["chain"] = .9+.3*moving
+        self.places["chain"] = hoists.closest(session.position) if winch else bodies.source
+        cloth = self.places["flap"] = flags.closest(session) if flags else None
         return {"chain": max(.3*winch, .5*moving if moving > .06 else 0.), "slide": .5*min(1., bodies.sliding/2.5),
-                "flap": .35*max(0., flags.loudness(session)) if flags else 0.}
+                "flap": .35*max(0., 1-math.dist(cloth, session.position)/16) if cloth else 0.}
 
     def steps(self, ui, session, now, last):
         world = session.world
@@ -279,26 +319,28 @@ class Sounds:
             return
         if self.walked > STRIDE:
             self.walked = 0.
-            self.effect(ui, f"step_{surface(session)}_{random.randint(1, 3)}", random.uniform(.28, .42))
+            self.foot = -self.foot
+            self.effect(ui, f"step_{surface(session)}_{random.randint(1, 3)}", random.uniform(.28, .42), .14*self.foot)
 
     def ambience(self, ui, session, now, last):
         """Fade the loops towards those of the place, with a few creatures."""
         world, clock, dt = session.world, ui.time(), max(0., min(.1, ui.dt()))
         if clock >= self.next_shore:
-            self.next_shore, self.water = clock+.5, shore(session)
+            self.next_shore, (self.water, self.bank) = clock+.5, shore(session)
         wanted = {"water": .4*self.water}
+        self.places = {"water": self.bank}       # of the loops which come from one side
         climate = getattr(session, "climate", None)
         callers = BIRDS
         if climate is not None:
             heard = session.finale_meshes.heard
             wanted.update(desert=session.plot.desert*(1-climate), wind=.35*max(climate, 1-2*session.plot.desert), rain=.5*("drop" in heard),
                           rocket=.8*("flame" in heard), drone=.25*(world.drone is not None and session.plot.flyer == "drone"))
-            wanted.update((name, volume) for name, volume in MACHINES.items() if name in heard)
             heard.clear()
             models = session.finale_meshes
-            wanted.update(models.loops)
-            for name, volume in models.calls.items():
-                self.effect(ui, name, volume)
+            for name, (volume, at, pitch) in models.loops.items():
+                wanted[name], self.places[name], self.pitches[name] = volume, at, pitch
+            for name, (volume, at) in models.calls.items():
+                self.effect(ui, name, volume, side(session, at))
             models.loops.clear()
             models.calls.clear()
             afloat = hasattr(session, "swimming") and not world.over
@@ -336,6 +378,7 @@ class Sounds:
             if isinstance(world, Sanctuary) and world.stage == 10:
                 gate = session.campaign.district_for_play(session.position).position(world.layout["portal"])
                 near = max(0., 1-math.dist(gate, session.position)/16)
+                self.places["hum"] = gate
                 wanted["hum"] = .4 if world.finale is not None else .35*near
         wanted.update(self.machines(ui, session))
         moment = getattr(session, "reunion", None)
@@ -351,13 +394,24 @@ class Sounds:
                 continue
             step = dt/QUICK.get(name, FADE)
             level += max(-step, min(step, goal-level))
+            pan, pitch = self.sides.get(name), self.pitches.get(name, 1.)
+            if name in ("wind", "gusts"):        # the wind wanders around the player
+                place = .45*math.sin(clock*.31)+.2*math.sin(clock*.83)
+                pitch = 1+.05*math.sin(clock*.23)
+            elif goal or pan is None:
+                place = side(session, self.places.get(name))
+            else:                                # it fades where it was
+                place = pan
+            pan = place if pan is None else pan+max(-dt/TURN, min(dt/TURN, place-pan))
             if level < .005 and goal < .01:
                 level = 0.
                 self.levels.pop(name, None)
+                self.sides.pop(name, None)
             else:
-                self.levels[name] = level
-            # A loop is started once; the next calls only set its volume.
-            ui.sound(FOLDER+name+".wav", volume=level*self.gain, loop=True)
+                self.levels[name], self.sides[name] = level, pan
+            # A loop is started once; the next calls only set its volume, its place and its pitch.
+            ui.sound(FOLDER+name+".wav", volume=level*self.gain, loop=True, pan=pan, pitch=pitch)
         if callers and clock >= self.next_call:
             self.next_call = clock+random.uniform(4, 11)
-            self.effect(ui, random.choice(callers), random.uniform(.25, .6))
+            far = random.random()                # a distant creature is fainter, and lower
+            self.effect(ui, random.choice(callers), .6-.38*far, random.uniform(-WIDEST, WIDEST), 1.04-.08*far)

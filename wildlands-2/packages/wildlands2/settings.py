@@ -13,6 +13,8 @@ GUIDANCE_NOTES = ("The bottom line gives the objective, the way and the distance
                   "Only the world tells what to do. L gives the objective, then a clue, the place and the solution.",
                   "Only the world tells what to do. No help, no plan.")
 VOLUMES = ("effects", "Effects"), ("score", "Music")     # in percent
+# Share of the pixels computed along each side of the picture, by quality.
+RESOLUTION = .7, .85, 1.
 # Shadows of the sun, by quality: radius around the player, and pixels of their picture.
 SHADOWS = (None, (28., 1024), (46., 2048))
 DEFAULT = {"quality": HIGH, "guidance": CLUES, "effects": 100, "score": 60, "muted": False}

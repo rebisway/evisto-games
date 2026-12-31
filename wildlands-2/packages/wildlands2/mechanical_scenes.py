@@ -116,7 +116,7 @@ def chamber(brush, story, clock):
     """The heart, its pistons and its glow."""
     awake = story.over or stage(story, 9, 9)
     force = beat(clock) if awake else .25*beat(clock*.45)
-    brush.models.heard.add("heartbeat" if awake else "heart asleep")
+    brush.loop("heartbeat" if awake else "heart asleep", CORE, .9 if awake else .45, 70)
     brush.add("heart core", CORE, 1.15*(1+.05*force), (clock*(.02 if awake else .006) % 1., 0, 0))
     brush.shapes(("heart chain",), lambda: (((0, 0, 0), (.5, 5.6, .5), FRAME), ((0, -2.6, 0), (1.6, .5, 1.6), SEAM)),
                  (CORE[0], CORE[1]+5.6, CORE[2]))
@@ -178,14 +178,13 @@ def extras(brush, session):
         if math.hypot(a-x, c-z) < 150:
             locomotive(brush, own["at"], stage(story, 2, 7), session.turned)
         if abs(own["speed"]) > .5:
-            brush.models.heard.add("train")
+            brush.loop("train", (a, y, c), .55, 90, .8+.35*min(1., abs(own["speed"])/17))
     if index > 6 or index == 6 and story.step > 8:
         s = freight(session, clock)
         a, c, _ = railway.pose(s)
         if math.hypot(a-x, c-z) < 150:
             locomotive(brush, s, True, clock*2.2 % 1., (10, 6, 10))
-            if math.hypot(a-x, c-z) < 40:
-                brush.models.heard.add("train")
+            brush.loop("train", (a, y, c), .6, 60)
     if stage(story, 6, 6) and close(JUNCTION, 130):
         elevator(brush, RIDES["tower"].place(session.cabins["tower"]))
     if stage(story, 6, 7) and close(JUNCTION, 170):
@@ -199,12 +198,11 @@ def extras(brush, session):
                 site, a, c, high, _ = CHIMNEYS[number]
                 brush.draws.extend(session.stage.cloud(brush.ui, session.finale_meshes, f"chimney{number}", "smoke",
                                                        at(site, a+1, high, c+1), CLOTHING, brush.params, .6))
-                if away < 40:
-                    brush.models.heard.add("steam")
+                brush.loop("steam", at(site, a+1, 2, c+1), .45, 50)
         if index > 5 and close(FACTORY, 45):
-            brush.models.heard.add("conveyor")
+            brush.loop("conveyor", at(FACTORY, 0, 2, 0), .45, 55)
         elif index < 9 and story.step and close(SITES[index], 40):
-            brush.models.heard.add("gears")
+            brush.loop("gears", at(SITES[index], 0, 2, 0), .32, 50)
     # The head of the titan, beyond the northern edge.
     if story.over:
         blink = 0. if clock % 9 < .25 else 1.

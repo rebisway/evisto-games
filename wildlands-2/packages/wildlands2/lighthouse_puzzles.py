@@ -225,7 +225,7 @@ def ring(brush, at, pulses):
     if brush.beat(("crystal", pulses), count):
         near_ = max(0., 1-math.dist(at, brush.position)/11)
         if near_:
-            brush.call("crystal_low" if pulses < 4 else "crystal_high", .55*near_)
+            brush.call("crystal_low" if pulses < 4 else "crystal_high", .55*near_, at)
 
 
 class Crossing(Route):
@@ -274,7 +274,7 @@ def shadow(brush, at, angle, index=0, scale=1.):
     if brush.beat(("shadow", index), math.floor(brush.clock/(16+2.3*(index % 5))+index*.37)):
         far = math.dist(at, brush.position)
         if far < 26:
-            brush.call(f"shadow_{1+index % 3}", .5*(1-far/26))
+            brush.call(f"shadow_{1+index % 3}", .5*(1-far/26), at)
     y += .12+.1*math.sin(brush.clock*1.7+index)
     brush.add("shadow", (x, y, z), scale*(1.+.05*math.sin(brush.clock*2.3+index)), ((angle+math.pi)/math.tau, 0, 0))
 

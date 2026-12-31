@@ -54,6 +54,10 @@ class Hoists:
         if not self.made:
             self.release(ui)
 
+    def closest(self, position):
+        """Place of the closest load, or None."""
+        return min(self.made.values(), key=lambda place: math.dist(place, position), default=None)
+
     def drop(self, ui, name):
         for group in (name, f"{name} end"):
             ui.physics_remove(WORLD, group)

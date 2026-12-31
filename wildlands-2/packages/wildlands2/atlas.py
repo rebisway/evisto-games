@@ -102,11 +102,10 @@ class Journey:
         """Whether a secret can be seen and taken."""
         return index not in self.found and (not self.secrets[index].plates or index in self.opened)
 
-    def distance(self, position):
-        """Distance to the closest secret left to find."""
-        return min((math.dist(position, (x+.5, y, z+.5)) for index, (x, y, z) in
-                    ((index, secret.cell) for index, secret in enumerate(self.secrets)) if self.there(index)),
-                   default=math.inf)
+    def closest(self, position):
+        """Place of the closest secret left to find, or None."""
+        places = ((secret.cell[0]+.5, secret.cell[1], secret.cell[2]+.5) for index, secret in enumerate(self.secrets) if self.there(index))
+        return min(places, key=lambda place: math.dist(place, position), default=None)
 
     def take(self, position):
         """Pick up the secret in reach. Return the message to show, or None."""

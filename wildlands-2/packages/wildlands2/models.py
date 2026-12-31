@@ -267,8 +267,8 @@ class Models(FinaleMeshes):
     def __init__(self):
         super().__init__()
         self.heard = set()   # names drawn since the last frame, read by the sounds
-        self.loops = {}      # loops wanted by the scene of the frame: name -> loudness
-        self.calls = {}      # sounds to play once: name -> loudness
+        self.loops = {}      # loops wanted by the scene of the frame: name -> (loudness, place, pitch)
+        self.calls = {}      # sounds to play once: name -> (loudness, place or None)
         self.beats = {}      # last beat of each rhythm, and its time
 
     def mesh(self, ui, name, extent=None):
@@ -307,14 +307,16 @@ class Brush:
         self.position, self.params, self.clock = position, params, clock
         self.draws = []
 
-    def loop(self, name, at, volume, reach):
-        """Keep a loop playing, louder close to its source."""
+    def loop(self, name, at, volume, reach, pitch=1.):
+        """Keep a loop playing, louder close to its source. The loudest source of a name is heard."""
         volume *= max(0., 1-math.dist(at, self.position)/reach)
-        self.models.loops[name] = max(volume, self.models.loops.get(name, 0.))
+        if name not in self.models.loops or volume > self.models.loops[name][0]:
+            self.models.loops[name] = volume, tuple(at), pitch
 
-    def call(self, name, volume):
-        """Play a sound once."""
-        self.models.calls[name] = max(volume, self.models.calls.get(name, 0.))
+    def call(self, name, volume, at=None):
+        """Play a sound once, from a place if given."""
+        if name not in self.models.calls or volume > self.models.calls[name][0]:
+            self.models.calls[name] = volume, at
 
     def beat(self, key, count):
         """Whether a rhythm, given by the number of its last beat, has just struck."""
