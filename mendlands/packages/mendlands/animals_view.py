@@ -5,6 +5,7 @@ from random import Random
 
 from . import models_animals as models, models_lake
 from .camp import FIRE
+from .models_pen import RACK, TROUGH
 from .models_animals import DEER_HIP, DEER_LEGS, DEER_NECK, WING
 from .nature import LIVING
 from .pond import LONG, POND, WIDE, depth
@@ -63,8 +64,12 @@ class AnimalsView:
                 getattr(self, "draw_" + name)(n)
                 if name in ("rabbits", "deer") and math.dist(place, eye) < 70:
                     found.append((things.shadow(ui, self.terrain, place, "rabbit" if name == "rabbits" else "deer"), None))
+        for number, place in enumerate(town.yard.places):
+            if place.kind == "pen" and place.built and place.number:
+                found += self.herd(things, ui, place, number, eye, sees)
         for (make, name), places in self.groups.items():
-            group = {"model": make, "transforms": places, "color": THING, "params": (1, 0, 0, 0)}, ("animal", [name] * (len(places) // 8))
+            kind, which = ("animal", name) if isinstance(name, str) else ("place", name)
+            group = {"model": make, "transforms": places, "color": THING, "params": (1, 0, 0, 0)}, (kind, [which] * (len(places) // 8))
             found += things.by_distance(ui, group, eye)
         return found
 
@@ -81,6 +86,39 @@ class AnimalsView:
         if self.version is None or not (self.living or name == "fish"):
             return None
         return getattr(self, name)(n)
+
+    # --- those of a pen
+
+    def herd(self, things, ui, pen, number, eye, sees):
+        """The animals of a pen, which are drawn as the wild ones. The shadows of those near the eye."""
+        found, self.what = [], number
+        for n in range(pen.number):
+            self.state = self.stroll(pen, number, n)
+            x, z = self.state[:2]
+            self.at = x, self.terrain.height(x, z), z
+            if math.dist(self.at, eye) > SEEN[pen.animal] or not sees(*self.at, 2.):
+                continue
+            getattr(self, "draw_" + pen.animal)(n)
+            if pen.animal != "birds" and math.dist(self.at, eye) < 70:
+                found.append((things.shadow(ui, self.terrain, self.at, "rabbit" if pen.animal == "rabbits" else "deer"), None))
+        return found
+
+    def stroll(self, pen, number, n):
+        """The same as walk(), from the rack to the trough and anywhere in the open part of a pen."""
+        lasts = STILL[pen.animal] * (1. + .13 * (n * 7 % 6))
+        k, since = divmod(self.time + n * 5.3, lasts)
+
+        def stop(k):
+            rng = Random(f"pen{number}{n} {k}")
+            where = rng.random()
+            x, z = (RACK[0] + rng.uniform(-.6, .6), RACK[1] + 1.) if where < .25 else (TROUGH[0] + rng.uniform(-.6, .6), TROUGH[1] - .9) if where < .4 else (rng.uniform(-3.2, 3.2), rng.uniform(-.5, 2.4))
+            return pen.at(x, z)
+        a, b = stop(int(k)), stop(int(k) + 1)
+        long, pace = math.dist(a, b), .5 if pen.animal == "birds" else PACE[pen.animal]
+        done = since * max(pace, long / (.75 * lasts))
+        walks = done < long and pen.animal != "birds"       # these go on foot
+        part = min(1., done / long) if long > .01 else 1.
+        return a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part, turn_of(a, b), min(done, long), long, None if walks else since
 
     # --- where they live
 

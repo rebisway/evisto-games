@@ -7,6 +7,7 @@ from .basins import RADIUS
 from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pump, Refill, Sort, Sow, Till, Water
 from .drinking import PARCHED
 from .garden import DAYS, Garden
+from .herds import KINDS as RAISED, RACK, TRUST, TROUGH, Collect, Fill, Mow, Pen
 from .groundwork import Spread, Work
 from .improvements import IMPROVEMENTS, Works
 from .lake import SPRING
@@ -61,6 +62,12 @@ def doing(tr, town, agent):
         return tr("charring" if agent.item.by_fire else "crafting")
     if isinstance(agent.item, (Lay, Pump)):
         return tr("laying" if isinstance(agent.item, Lay) else "pumping" if agent.state == "work" else "to_pump")
+    if isinstance(agent.item, Mow):
+        return tr("bringing_hay" if agent.item.full else "to_mow")
+    if isinstance(agent.item, Fill):
+        return tr("filling_trough")
+    if isinstance(agent.item, Collect):
+        return tr("collecting_food")
     if isinstance(agent.item, Refill):
         return tr("refilling")
     if isinstance(agent.item, Water):
@@ -102,11 +109,14 @@ def draw_town(game, bar, tr):
             town.give_up(town.yard.places[game.chosen[1]])
             game.chosen = None
     elif game.chosen and game.chosen[0] == "place":
+        draw_herd(bar, tr, town, town.yard.places[game.chosen[1]])
         draw_improve(bar, tr, town, town.yard.places[game.chosen[1]])
         draw_removal(game, bar, tr, town, town.yard.places[game.chosen[1]])
     bar.gap()
+    chosen = town.yard.places[game.chosen[1]] if game.chosen and game.chosen[0] == "place" else None
+    choosing = isinstance(chosen, Pen) and chosen.built and not chosen.number      # the kinds of animals take the room of the portraits
     bar.make_room(len(town.agents), 7)
-    for agent in town.agents:
+    for agent in () if choosing else town.agents:
         if bar.person(agent.id, agent.name, doing(tr, town, agent), game.chosen == ("agent", agent.id)):
             game.follow(agent)
     if bar.add("priorities", tr("priorities"), "L", on=game.opened is town.priorities):
@@ -152,7 +162,7 @@ def draw_build(game, bar, tr):
         game.placing = kind
     if game.placing:
         bar.gap()
-        bar.step = 57.
+        bar.step = 54.
         for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS, *GROUNDS):
             cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
             if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
@@ -323,6 +333,21 @@ def draw_improve(bar, tr, town, place):
         town.give_up(works) if works else town.improve(place)
 
 
+def draw_herd(bar, tr, town, pen):
+    """The kinds which can be raised in a pen, and the way to let them go."""
+    if not isinstance(pen, Pen):
+        return
+    if pen.number:
+        if bar.add("give_up", tr("let_go", tr(pen.animal)), "X"):
+            town.herds.tame(pen, None)
+        return
+    for animal, kind in RAISED.items():
+        refused, on = town.herds.refusal(animal), pen.animal == animal
+        label = tr("too_few_of", tr(animal), town.animals.number(animal), kind.wild) if refused else tr("tame", tr(animal), tr("gives_" + animal))
+        if bar.add(animal, label, on=on, dim=bool(refused)):
+            town.herds.tame(pen, None if on else animal)
+
+
 def draw_removal(game, bar, tr, town, place):
     """The button which has a building taken down, or not any more."""
     going, refused = removal.under_way(town, place), removal.refusal(town, place)
@@ -343,9 +368,21 @@ def describe_garden(tr, town, garden):
     return tr("garden_holds", " · ".join(states), garden.total)
 
 
+def describe_pen(tr, town, pen):
+    """Who lives there, what they have to eat and to drink, then what is missing."""
+    if not pen.animal:
+        return tr("pen_empty")
+    who = tr("herd_there", tr(pen.animal), pen.number, RAISED[pen.animal].most) if pen.number else tr("herd_comes", tr(pen.animal), 100 * pen.trust / TRUST)
+    gives = tr("herd_gives", pen.food, pen.total) if pen.number else ""
+    lacks = town.herds.lacks(pen)
+    return tr("pen_holds", who, pen.hay, RACK, 1000 * pen.water, 1000 * TROUGH) + gives + (tr("pen_lacks", tr(lacks)) if lacks else "")
+
+
 def describe_place(tr, town, place):
     if place.built and isinstance(place, Garden):
         return describe_garden(tr, town, place)
+    if place.built and isinstance(place, Pen):
+        return describe_pen(tr, town, place)
     if place.built and isinstance(place, Market):
         return tr("market_holds", town.trade.credits, amounts(tr, place.held) or tr("nothing"))
     if place.built and isinstance(place, Tower):

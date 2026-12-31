@@ -32,9 +32,9 @@ def cells(picture):
 
     # the first pixels of a square are always background
     left = next(x for x in range(wide) if sum(white.crop((x, 0, x + 1, high)).tobytes()) > 255 * high // 4)
-    rows = runs(white.crop((left + 1, 0, left + 2, high)).tobytes(), 80)[:ROWS]
+    rows = runs(white.crop((left + 1, 0, left + 2, high)).tobytes(), 70)[:ROWS]
     top = rows[0][0] + 1
-    columns = runs(white.crop((0, top, wide, top + 1)).tobytes(), 80)[:COLUMNS]
+    columns = runs(white.crop((0, top, wide, top + 1)).tobytes(), 70)[:COLUMNS]
     assert (len(columns), len(rows)) == (COLUMNS, -(-len(ICONS) // COLUMNS)), (columns, rows)
     return [(a + 2, c + 2, b - 2, d - 2) for c, d in rows for a, b in columns]
 

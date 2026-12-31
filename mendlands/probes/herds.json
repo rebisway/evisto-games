@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "herds",
+  "title": "Pen and its animals",
+  "presentation": "..",
+  "probe": "herds.py",
+  "script": "herds.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "empty.png",
+    "rabbits.png",
+    "birds.png",
+    "deer.png",
+    "above.png",
+    "build.png"
+  ],
+  "visual_review": true
+}

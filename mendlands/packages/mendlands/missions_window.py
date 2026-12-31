@@ -52,6 +52,8 @@ class Guide:
             self.news, town.arrivals.news, self.told = ("arrived", town.arrivals.news), (), NEWS
         elif town.animals.news:
             self.news, town.animals.news, self.told = ("animals_came", town.animals.news), None, NEWS
+        elif town.herds.news:
+            self.news, town.herds.news, self.told = town.herds.news, None, NEWS
         elif town.lake.news:
             self.news, town.lake.news, self.told = (town.lake.news, 0), None, NEWS
         elif town.machines.news:

@@ -85,7 +85,13 @@ class Watering:
         plants = [place for place in plants if all(math.dist(place, other) > AROUND for other in self.targets) and self.paths.far(place) < math.inf]
         if not plants:
             return None
-        ways = [(math.dist((source.x, source.z), place), n, place) for n, source in enumerate(self.sources) if source.volume >= BUCKET for place in plants]
+        return self.way(plants)
+
+    def way(self, places):
+        """The same for the nearest of these places, wherever the water is to be poured."""
+        if len(self.targets) >= self.yard.count("bucket"):
+            return None
+        ways = [(math.dist((source.x, source.z), place), n, place) for n, source in enumerate(self.sources) if source.volume >= BUCKET for place in places]
         away, n, place = min(ways, default=(math.inf, 0, None))
         shore = away < FURTHEST and self.shore(self.sources[n])
         return (self.sources[n], shore, place) if shore else None

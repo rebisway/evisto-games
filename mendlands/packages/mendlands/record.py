@@ -7,6 +7,7 @@ from .agents import TOOLS
 from .clock import SPEEDS
 from .debris import LOOKS, Item
 from .garden import Garden
+from .herds import Pen
 from .improvements import Works
 from .market import GOODS, Market
 from .model import World
@@ -49,7 +50,7 @@ def pack(world, camera):
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
             "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome, "knowledge": sorted(town.learned.known),
             "road": town.road.pack(), "soil": town.soil.pack(), "lake": town.lake.pack(), "trade": town.trade.pack(), "animals": town.animals.pack(),
-            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack()}
+            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "herds": town.herds.pack()}
 
 
 def pack_place(place, places):
@@ -61,6 +62,8 @@ def pack_place(place, places):
         return kept + [list(place.orders), dict(place.made)]
     if isinstance(place, Market):
         return kept + [dict(place.sales)]
+    if isinstance(place, Pen):
+        return kept + [place.state()]
     if isinstance(place, Garden):
         return kept + [[[bed.age, bed.wet] for bed in place.beds]]
     return kept + [place.tank.volume] if isinstance(place, Tower) else kept
@@ -109,7 +112,7 @@ def restore(world, saved):
         town.spots = [Spot(kind, x, z) for kind, x, z in saved["spots"]]
         if any(spot.kind not in town.nature.seeds or not terrain.cell(*spot.place) for spot in town.spots):
             raise ValueError("Unknown seed")
-    for name, part in (("road", town.road), ("soil", town.soil), ("lake", town.lake), ("trade", town.trade), ("animals", town.animals), ("help", town.relief), ("priorities", town.priorities), ("papers", town.papers), ("machines", town.machines), ("hoist", town.hoist), ("weather", town.weather)):
+    for name, part in (("road", town.road), ("soil", town.soil), ("lake", town.lake), ("trade", town.trade), ("animals", town.animals), ("help", town.relief), ("priorities", town.priorities), ("papers", town.papers), ("machines", town.machines), ("hoist", town.hoist), ("weather", town.weather), ("herds", town.herds)):
         if name in saved:           # games from before them begin with what is new
             part.restore(saved[name])
     if "lake" not in saved:

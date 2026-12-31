@@ -38,9 +38,11 @@ def finish(town, site):
     place, yard = site.target, town.yard
     for agent in town.agents:
         chore = agent.item
-        if any(getattr(chore, name, None) in (site, place) for name in ("site", "target", "source")):
+        if any(getattr(chore, name, None) in (site, place) for name in ("site", "target", "source", "pen")):
             town.release(agent)
             agent.route, agent.state = None, "stuck"        # chooses again at the next tick
+    if place.kind == "pen":                 # its animals are free again
+        town.herds.tame(place, None)
     works = [other for other in yard.places if isinstance(other, Works) and other.target is place]
     for gone in (site, *works, place):
         yard.remove(gone)

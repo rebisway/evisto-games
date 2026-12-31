@@ -16,6 +16,7 @@ from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
 from .improvements import IMPROVEMENTS, Works, ease
 from .garden import YIELD
+from .herds import Herds
 from .hoist import Hoist
 from .knowledge import Learned
 from .lake import Lake
@@ -71,6 +72,7 @@ class Settlement:
         self.trade = Trade(self)
         self.animals = Animals(self)
         self.meals = Meals(self)
+        self.herds = Herds(self)
         self.weather = Weather(self)
         self.relief = Relief(self)
         self.priorities = Priorities()
@@ -429,6 +431,7 @@ class Settlement:
         self.soil.step(MINUTES_PER_TICK / 1440)
         self.trade.step(minutes)
         self.animals.step(minutes)
+        self.herds.step()
         for agent in self.agents:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
@@ -600,7 +603,7 @@ class Settlement:
             if family == "water":
                 chore = self.yard.to_filter() or self.yard.to_dig(tools) or free and (self.to_refill() or self.to_water(self.plants)) or self.pipes.to_lay() or self.pipes.to_pump(plants=True)
             elif family == "food":
-                chore = self.yard.raise_sites(self.yard.sites_of_gardens, tools) or free and (self.yard.to_tend() or self.to_water(self.yard.beds))
+                chore = self.yard.raise_sites(self.yard.sites_of_gardens, tools) or free and (self.yard.to_tend() or self.to_water(self.yard.beds) or self.herds.to_do())
             elif family == "sites":
                 chore = self.yard.urgent(tools)
             else:

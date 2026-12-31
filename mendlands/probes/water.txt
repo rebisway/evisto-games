@@ -14,9 +14,9 @@ key h
 wait 20
 key o
 wait 40
-move 1004 104
+move 1041 104
 wait 10
-click 1004 104
+click 1041 104
 wait 30
 move 900 780
 wait 30

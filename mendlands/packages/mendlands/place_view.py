@@ -2,8 +2,9 @@
 from array import array
 import math
 
-from . import models_garden, models_lake, models_machine_yard, models_market, models_waste, models_water, models_yard
+from . import models_garden, models_lake, models_machine_yard, models_market, models_pen, models_waste, models_water, models_yard
 from .garden import STAGES as GROWN, Garden
+from .herds import BUNDLE, Pen
 from .places import PLANS, SORTED
 from .improvements import IMPROVEMENTS, Works
 from .removal import Removal
@@ -21,7 +22,7 @@ PILES = {"mixed_waste": (models_waste.sack, .34, .5), "scrap_wood": (models_wast
          "soiled_earth": (models_market.soiled_earth, .45, .55)}
 LONG = "scrap_wood", "scrap_metal", "board"     # laid side by side, by two
 BAY = 12                # pieces of one kind in a bay of a storage area
-MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market, models_lake, models_machine_yard) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
+MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market, models_lake, models_machine_yard, models_pen) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
 BETTER = {kind: getattr(models, "better_" + kind) for models in (models_yard, models_water) for kind in IMPROVEMENTS if hasattr(models, "better_" + kind)}
 
 
@@ -87,6 +88,26 @@ def crops(garden):
                 yield make, middle - 1.88 + .47 * n, models_garden.RIDGE, z, n * 2.4 + row, size
 
 
+def pen_pieces(held):
+    """The manure, in a corner."""
+    for n in range(math.ceil(held.get("organic_waste", 0) / 10)):
+        yield "organic_waste", 3.3 - .5 * (n % 2), .22 * (n // 4), 1.2 - .5 * (n // 2 % 2), 1.3 * n, .8
+
+
+def fodder(pen):
+    """(model, x, height, z, turn, scale) of what the animals of a pen eat and drink."""
+    x, z = models_pen.RACK
+    for n in range(math.ceil(pen.hay / BUNDLE)):
+        yield models_pen.hay, x - .5 + .5 * n, .42, z, 1.1 * n, 1.
+    if pen.water > 0:
+        yield models_pen.trough_water, models_pen.TROUGH[0], models_pen.SURFACE, models_pen.TROUGH[1], 0., 1.
+
+
+def kept_in(place):
+    """What changes the look of a place, but for what it holds."""
+    return [bed.stage for bed in place.beds] if isinstance(place, Garden) else [math.ceil(place.hay / BUNDLE), place.water > 0] if isinstance(place, Pen) else None
+
+
 def site_pieces(held):
     """The materials brought to a site, in front of it."""
     for column, (kind, kg) in enumerate(held.items()):
@@ -104,14 +125,14 @@ class PlaceView:
     def draws(self, things, ui, town):
         """[(element of scene3d, what its copies are)] of all the places but the depot."""
         terrain, places = town.terrain, town.yard.places
-        state = [(place.kind, place.x, place.z, place.done, dict(place.held), [bed.stage for bed in place.beds] if isinstance(place, Garden) else None) for place in places[1:]], town.yard.changes, terrain.version, things.brush
+        state = [(place.kind, place.x, place.z, place.done, dict(place.held), kept_in(place)) for place in places[1:]], town.yard.changes, terrain.version, things.brush
         if self.shown != state:
             self.shown, self.kept = state, []
             casters = []
             for number, place in enumerate(places[1:], 1):
                 going = next((other for other in places if isinstance(other, Removal) and other.target is place), None)
                 self.add(terrain, place, places.index(place.target) if isinstance(place, (Works, Removal)) else number, going)
-                if place.built and place.kind not in ("works", "removal", "garden", "filter_bed", "gantry"):
+                if place.built and place.kind not in ("works", "removal", "garden", "pen", "filter_bed", "gantry"):
                     casters.append((place.kind, place.x, place.z, 1.))
             self.kept += things.shadows(ui, terrain, casters)
         return self.kept
@@ -121,10 +142,10 @@ class PlaceView:
         for name, make, share in looks(place, going):
             self.kept.append((element(name, make, share, place, floor), what))
         groups = {}
-        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces, "market": market_pieces, "garden": garden_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
+        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces, "market": market_pieces, "garden": garden_pieces, "pen": pen_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
         for kind, x, y, z, turn, scale in pieces(place.held):
             groups.setdefault(PILES[kind][0], array("f")).extend((*spot(place, x, floor + y, z + (place.plan.front if isinstance(place, Works) else 0)), scale, *yaw(place.turn + turn)))
-        for make, x, y, z, turn, scale in crops(place) if place.built and isinstance(place, Garden) else ():
+        for make, x, y, z, turn, scale in crops(place) if place.built and isinstance(place, Garden) else fodder(place) if place.built and isinstance(place, Pen) else ():
             groups.setdefault(make, array("f")).extend((*spot(place, x, floor + y, z), scale, *yaw(place.turn + turn)))
         for make, spots in groups.items():
             self.kept.append(({"model": make, "transforms": spots, "color": THING, "params": (1, 0, 0, 0)}, ("place", [number] * (len(spots) // 8))))

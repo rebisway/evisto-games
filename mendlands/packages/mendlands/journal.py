@@ -68,6 +68,7 @@ MOMENTS = (Moment("arrival", lambda world: True, at(*CAMP_VIEW)),
            Moment("clear_lake", lambda world: world.settlement.lake.good >= 3, at(*LAKE_VIEW)),
            Moment("fish", animal("fish"), at(POND[0], POND[1], 26., 40., 24.)),
            Moment("deer", animal("deer"), grove),
+           Moment("herd", lambda world: world.settlement.records["tamed"] > 0, place_of("pen", 18., 24.)),
            Moment("camp_grown", lambda world: len(world.settlement.agents) >= 9, at(*CAMP_VIEW)),
            Moment("emancipated", lambda world: world.missions.done == world.missions.count, at(*LAKE_VIEW)))
 NAMES = {moment.name: moment for moment in MOMENTS}

@@ -86,7 +86,7 @@ class Yard:
             return "taken"
         if any(terrain.slope(terrain.cell(*point)) > STEEP for point in place.corners):
             return "steep_place"
-        if isinstance(place, Garden) and place.uneven(terrain):
+        if hasattr(place, "uneven") and place.uneven(terrain):
             return "steep_place"
         if in_hollow(terrain, place.x, place.z):
             return "hollow"
@@ -251,7 +251,7 @@ class Yard:
                     return haul
                 if not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
                     return Sort(area, area.free("mixed_waste"))
-            if area.built and area.kind in ("sorting", "craft_shop", "garden", "market") and (haul := self.empty(area)):
+            if area.built and area.kind in ("sorting", "craft_shop", "garden", "pen", "market") and (haul := self.empty(area)):
                 return haul
         return None
 

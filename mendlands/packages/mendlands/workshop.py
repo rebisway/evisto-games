@@ -106,4 +106,5 @@ class Workshop(Place):
 
 def new_place(kind, *values):
     """A place of this kind, with the same values as those of its class."""
-    return {"craft_shop": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "market": Market}.get(kind, Place)(kind, *values)
+    from .herds import Pen
+    return {"craft_shop": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "pen": Pen, "market": Market}.get(kind, Place)(kind, *values)

@@ -3,6 +3,7 @@ import textwrap
 
 from .chores import Boil, Build, Cook, Craft, Dig, Drink, Harvest, Haul, Lay, Pump, Sort, Sow, Water
 from .garden import Garden
+from .herds import Collect, Fill, Mow
 from .groundwork import Spread, Work
 from .toolbar import EDGE, PALE, SHORT, TEXT
 from .window import MARGIN, WIDE, Window
@@ -21,7 +22,7 @@ def family(agent):
         return None
     if isinstance(chore, (Work, Spread)):
         return "road"
-    if isinstance(chore, (Cook, Sow, Harvest)) or isinstance(getattr(chore, "site", getattr(chore, "target", None)), Garden):
+    if isinstance(chore, (Cook, Sow, Harvest, Mow, Fill, Collect)) or isinstance(getattr(chore, "site", getattr(chore, "target", None)), Garden):
         return "food"
     if isinstance(chore, (Dig, Water, Boil, Lay, Pump)) or isinstance(chore, Craft) and chore.name == "filter":
         return "water"
