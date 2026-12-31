@@ -405,12 +405,16 @@ class Game:
         ui.end_canvas()
 
     def near_engine(self):
-        """How loud the loader is from the eye, and where it is."""
-        machines = self.world.settlement.machines
-        if not machines.running or self.world.clock.paused:
-            return 0., self.sounds.engine[1]
-        at = machines.x, self.world.terrain.height(machines.x, machines.z), machines.z
-        return .6 * max(0., 1 - math.dist(self.seen_by.eye, at) / 110) ** 2, at
+        """How loud the nearest engine is from the eye, and where it is."""
+        town = self.world.settlement
+        engines = [(.6, 110, engine.x, engine.z) for engine in (town.machines, town.machines.excavator) if engine.running]
+        if (line := town.pipes.motored) and town.pipes.state(line) == "pipe_motor":
+            engines.append((.3, 45, *line.pump[:2]))
+        heard = 0., self.sounds.engine[1]
+        for loud, far, x, z in () if self.world.clock.paused else engines:
+            at = x, self.world.terrain.height(x, z), z
+            heard = max(heard, (loud * max(0., 1 - math.dist(self.seen_by.eye, at) / far) ** 2, at), key=lambda sound: sound[0])
+        return heard
 
     def hoist(self, ui, dt):
         """Go on with the old tank on its cable, as long as its window is open."""

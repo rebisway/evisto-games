@@ -1,4 +1,4 @@
-"""Water brought by pipes: by itself where it goes down, with a hand pump where it has to climb. None is ever made."""
+"""Water brought by pipes: by itself where it goes down, with a hand pump or the motor pump where it has to climb. None is ever made."""
 import math
 
 from .basins import RADIUS, Basin
@@ -9,6 +9,7 @@ from .watering import Barrels
 
 LENGTH = 10.            # metres of a pipe made at the workshop
 FLOW = 3.               # m³ in an hour, going down
+DRIVEN = 1.               # m³ in an hour with the motor pump
 PUMPED = .25            # m³ moved by somebody before looking for something else
 SIPHON = 2.             # metres above the water a pipe may pass over a bank
 SPRAY = 6.              # metres watered around an open end
@@ -59,7 +60,8 @@ class Line:
 
 
 class Pipes:
-    def __init__(self, terrain, paths, watering, yard):
+    def __init__(self, terrain, paths, watering, yard, motor=lambda: False):
+        self.motor = motor          # tells whether the old motor pump runs again
         self.terrain, self.paths, self.watering, self.yard = terrain, paths, watering, yard
         self.lines = []
         self.changes = 0            # grows when what is drawn changes
@@ -74,8 +76,13 @@ class Pipes:
         return self.yard.count("pipe") - sum(line.pieces for line in self.lines)
 
     @property
+    def motored(self):
+        """The line which the motor pump works: the oldest of those which climb, or None."""
+        return next((line for line in self.lines if line.pumped), None) if self.motor() else None
+
+    @property
     def free_pumps(self):
-        return self.yard.count("pump") - sum(line.pumped for line in self.lines)
+        return self.yard.count("pump") + self.motor() - sum(line.pumped for line in self.lines)
 
     @property
     def steps(self):
@@ -207,8 +214,9 @@ class Pipes:
 
     def to_pump(self, plants):
         """The next pump to work, for thirsty `plants` or to fill something, or None."""
+        motored = self.motored
         for line in self.lines:
-            if line.pumped and line.laid and not line.busy and (line.end is None) == plants and self.wanted(line, PUMPED):
+            if line is not motored and line.pumped and line.laid and not line.busy and (line.end is None) == plants and self.wanted(line, PUMPED):
                 if stand := self.beside(*line.pump[:2], ARM):
                     return Pump(self, line, *stand)
         return None
@@ -226,7 +234,7 @@ class Pipes:
 
     def runs(self, line):
         """Whether the water can go through by itself."""
-        return line.laid and not line.pumped and self.surface(line.source) > self.mouth(line)
+        return line.laid and (line is self.motored or not line.pumped and self.surface(line.source) > self.mouth(line))
 
     def move(self, line, volume):
         """Bring at most this volume. True when the level of a basin has changed enough to be seen."""
@@ -245,9 +253,9 @@ class Pipes:
         self.moved |= self.move(line, PUMPED)
 
     def flow(self, hours):
-        """What goes down by itself in this time. The same answer as move(), for the pumps too."""
+        """What goes down by itself or with the motor pump in this time. The same answer as move(), for the pumps too."""
         moved, self.moved = self.moved, False
-        return any([moved, *(self.move(line, FLOW * hours) for line in self.lines if self.runs(line))])
+        return any([moved, *(self.move(line, (DRIVEN if line.pumped else FLOW) * hours) for line in self.lines if self.runs(line))])
 
     @property
     def taps(self):
@@ -259,14 +267,15 @@ class Pipes:
         """Name, in the texts, of what a line does."""
         if not line.laid:
             return "pipe_rises"
-        least = PUMPED if line.pumped and line.end else .01
+        motored = line is self.motored
+        least = PUMPED if line.pumped and line.end and not motored else .01
         if line.end and line.end.room <= least and not line.busy:
             return "pipe_full"
         if line.source.volume <= least and not line.busy or not line.pumped and not self.runs(line):
             return "pipe_dry"
         if line.end is None and not self.thirsty(line):
             return "pipe_rests"
-        return "pipe_runs" if not line.pumped else "pipe_pumped" if line.busy else "pipe_waits"
+        return "pipe_runs" if not line.pumped else "pipe_motor" if motored else "pipe_pumped" if line.busy else "pipe_waits"
 
     # --- saved games
 

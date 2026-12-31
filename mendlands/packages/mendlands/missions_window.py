@@ -4,7 +4,6 @@ import textwrap
 from .camp import HOME, WATER
 from .hoist_window import VIEW
 from .lake import SPRING, WAY
-from .machines import LOADER
 from .missions import MISSIONS, PLAYABLE
 from .pollution import MIDDLE
 from .pond import POND
@@ -141,6 +140,11 @@ class MissionsWindow(Window):
             self.chosen = None if mission is missions.current else mission
 
 
+def show_engine(game, engine, number):
+    game.look_at(engine.x, engine.z)
+    game.chosen = ("machine", number) if engine.works else ("ruin", engine.number)
+
+
 def show(game, name):
     """Bring the player where a goal begins, with what it takes in the hand."""
     town = game.world.settlement
@@ -151,6 +155,8 @@ def show(game, name):
         if waste:
             game.collecting = True
             game.look_at(waste.x, waste.z)
+    elif name == "pump" and (town.machines.kits or not shops):
+        show_engine(game, town.machines.pump, 0)
     elif name in ("boards", "wheelbarrow", "pump") and shops:
         game.look_at(shops[0].x, shops[0].z)
         game.open(shops[0])
@@ -191,9 +197,9 @@ def show(game, name):
         game.placing = "filter_bed" if name == "water_clean" and town.lake.held >= 400 else LAKE
         game.look_at(*(SPRING if name == "spring" else WAY[0] if name == "outlet" else POND))
     elif name in ("machine", "rubble"):
-        machines = town.machines
-        game.look_at(machines.x, machines.z)
-        game.chosen = ("machine", 0) if machines.works else ("ruin", LOADER)
+        digger = town.machines.excavator
+        by_digger = digger.works and not town.machines.works
+        show_engine(game, digger if by_digger else town.machines, int(by_digger))
     elif name == "garage":
         game.placing = "garage"
         game.look_at(*HOME)

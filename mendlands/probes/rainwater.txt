@@ -10,10 +10,10 @@ channels "{out}/values.txt" start
 key o
 wait 40
 shot {out}/bar.png
-move 1179 106
+move 1118 106
 wait 30
 shot {out}/hover.png
-click 1179 106
+click 1118 106
 wait 30
 move 958 556
 wait 40

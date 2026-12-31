@@ -1,8 +1,9 @@
-"""Drawing of the loader once it runs: its body follows the ground, its wheels turn, its scoop works."""
+"""Drawing of the loader and of the excavator once they run: they follow the ground, their arms work."""
 from array import array
 import math
 
-from . import models_machine_yard as models, models_market
+from . import models_excavator as digger, models_machine_yard as models, models_market
+from .excavator import CYCLE
 from .machines import DUMPING, LOADING
 from .shadows import lean
 from .shapes import THING
@@ -11,6 +12,11 @@ from .turns import moved, pitch, product, yaw
 SEEN = 420.                 # metres from the eye
 LOW, CARRIED, TIPPED = .22, -.42, -1.02     # turns of the arms: scoop on the ground, on the way, over the heap
 CLOSED, OPEN = -.62, .95    # turns of the scoop: it keeps its load, it lets it go
+# a cycle of the excavator: part of it, then turns of the upper part, of the boom, of the stick and of the bucket
+DIGGING = ((0., 0., .60, -.25, .7), (.30, 0., .60, .55, .8), (.45, 0., .02, .35, -.9), (.60, .85, 0., .1, -.9), (.70, .85, .05, -.25, 1.1), (.82, .85, .05, -.25, 1.1), (.92, 0., .15, -.25, .7), (1., 0., .60, -.25, .7))
+FOLDED = 0., -.05, .75, -.8 # the same on the way
+RESTING = 0., .58, .35, .4  # and for the night, the bucket on the ground
+LOADED = .22, .72           # parts of the cycle during which there is earth in the bucket
 
 
 def ease(a, b, t):
@@ -21,10 +27,12 @@ def ease(a, b, t):
 class MachineView:
     def draws(self, things, ui, town, eye, sees, part):
         """[(element of scene3d, what its copies are)]"""
-        machines = town.machines
-        if not machines.works:
-            return []
-        return self.loader(things, ui, town, machines, eye, sees, part) + self.mounds(things, ui, town, eye, sees)
+        machines, found = town.machines, []
+        if machines.works:
+            found += self.loader(things, ui, town, machines, eye, sees, part) + self.mounds(things, ui, town, eye, sees)
+        if machines.excavator.works:
+            found += self.excavator(things, ui, town, machines.excavator, eye, sees, part)
+        return found
 
     @staticmethod
     def mounds(things, ui, town, eye, sees):
@@ -65,6 +73,44 @@ class MachineView:
             put("rubble_load", models.rubble_load, end, pitch(arms + scoop + .55))
         return found + [(things.shadow(ui, town.terrain, self.at, "loader"), None)]
 
+    def excavator(self, things, ui, town, engine, eye, sees, part):
+        at, turn = self.stand(town.terrain, *engine.place(part))
+        if math.dist(at, eye) > SEEN or not sees(*at, 9.):
+            return []
+        light, found = things.light(town.terrain, at[0], at[2]), []
+        shake = .006 * math.sin(40 * things.time) if engine.running else 0.
+
+        def put(name, place, turn):
+            found.append(({"mesh": things.mesh(ui, name, getattr(digger, name)), "transforms": array("f", (*place, 1., *turn)), "color": THING, "params": (light, 0, 0, 0)}, ("machine", [1])))
+
+        def on(place, turn, offset):
+            return tuple(a + b for a, b in zip(place, moved(turn, offset)))
+        swing, boom, stick, scoop = self.arm(engine, part)
+        put("digger_tracks", at, turn)
+        place, turn = on(at, turn, (0, digger.SWING + shake, 0)), product(turn, yaw(swing))
+        put("digger_house", place, turn)
+        place, turn = on(place, turn, digger.FOOT), product(turn, pitch(boom))
+        put("digger_boom", place, turn)
+        place, turn = on(place, turn, (0, *digger.ELBOW)), product(turn, pitch(stick - boom))
+        put("digger_stick", place, turn)
+        place, turn = on(place, turn, (0, digger.WRIST, 0)), product(turn, product(yaw(math.pi), pitch(scoop)))
+        put("digger_bucket", place, turn)
+        if engine.phase == "dig" and LOADED[0] < self.cycle(engine, part) < LOADED[1]:
+            put("digger_load", place, turn)
+        return found + [(things.shadow(ui, town.terrain, at, "digger"), None)]
+
+    @staticmethod
+    def cycle(engine, part):
+        return min(1., max(0., 1 - (engine.wait - 2 * part) / CYCLE))
+
+    def arm(self, engine, part):
+        """Turns of the upper part, of the boom, of the stick against the ground, and of the bucket."""
+        if engine.phase != "dig":
+            return FOLDED if engine.running else RESTING
+        t = self.cycle(engine, part)
+        (a, *old), (b, *new) = next(pair for pair in zip(DIGGING, DIGGING[1:]) if t <= pair[1][0])
+        return tuple(ease(v, w, (t - a) / (b - a)) for v, w in zip(old, new))
+
     def lorry(self, things, ui, terrain, x, z, heading, done):
         """The lorry of the arrival, and the dust behind it."""
         at, turn = self.stand(terrain, x, z, heading)
@@ -102,9 +148,12 @@ class MachineView:
             return LOW, 0.
         return CARRIED, CLOSED
 
-    def seat(self, terrain, machines, part):
+    def seat(self, terrain, engine, part):
         """(place of who drives, heading), the feet being under the seat."""
-        x, z, heading = machines.place(part)
+        x, z, heading = engine.place(part)
         at, turn = self.stand(terrain, x, z, heading)
+        if engine.name == "excavator":
+            swing, (side, y, along) = self.arm(engine, part)[0], digger.SEAT
+            return tuple(a + b for a, b in zip(at, moved(product(turn, yaw(swing)), (side, digger.SWING + y, along)))), heading + swing
         y, along = models.SEAT
         return tuple(a + b for a, b in zip(at, moved(turn, (0, y, along)))), heading

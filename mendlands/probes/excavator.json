@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "name": "excavator",
+  "title": "Excavator and old pump",
+  "presentation": "..",
+  "probe": "excavator.py",
+  "script": "excavator.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 20
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "old_pump.png",
+    "ruin.png",
+    "parked.png",
+    "way.png",
+    "drag.png",
+    "lift.png",
+    "dump.png",
+    "basin.png",
+    "motor.png"
+  ],
+  "visual_review": true
+}

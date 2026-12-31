@@ -26,6 +26,7 @@ def shape():
 
 
 SHAPE = shape()
+VOLUME = -4 * sum(delta for delta in SHAPE.values() if delta < 0)       # m³ dug in a basin, for corners 2 m apart
 
 
 class Basin:

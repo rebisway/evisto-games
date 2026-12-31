@@ -13,7 +13,7 @@ AWAY = yaw(math.atan2(-SUN[0], -SUN[2]))        # from the sun, along +z
 # half width and height in metres of what makes each shadow
 SIZES = {"sack": (.42, .40), "cartons": (.50, .36), "planks": (.62, .14), "pallet": (.66, .15), "sheets": (.70, .16), "iron": (.55, .22),
          "person": (.27, 1.55), "sitting": (.36, .85), "hut": (2.6, 2.9), "tent": (1.35, 1.2), "depot": (2.6, 2.2), "fireplace": (.85, .2),
-         "storage": (2.1, .9), "sorting": (2.2, 1.9), "craft_shop": (2.7, 2.2), "shelter": (2., 2.5), "market": (3., 2.4), "garage": (2.9, 3.7), "big_tank": (1.4, 2.2), "loader": (1.45, 2.4), "soiled_earth": (.27, .45), "rabbit": (.12, .22), "deer": (.25, .95), "rain_sheet": (1.5, 1.6), "water_tower": (.95, 3.9), "wheelbarrow": (.36, .55), "pump": (.20, .95), "board": (.6, .12), "glass_crate": (.35, .28), "plastic": (.36, .38), "tyres": (.33, .5), "organic": (.40, .24),
+         "storage": (2.1, .9), "sorting": (2.2, 1.9), "craft_shop": (2.7, 2.2), "shelter": (2., 2.5), "market": (3., 2.4), "garage": (2.9, 3.7), "big_tank": (1.4, 2.2), "loader": (1.45, 2.4), "digger": (1.7, 2.9), "motor_pump": (.42, .85), "soiled_earth": (.27, .45), "rabbit": (.12, .22), "deer": (.25, .95), "rain_sheet": (1.5, 1.6), "water_tower": (.95, 3.9), "wheelbarrow": (.36, .55), "pump": (.20, .95), "board": (.6, .12), "glass_crate": (.35, .28), "plastic": (.36, .38), "tyres": (.33, .5), "organic": (.40, .24),
          "gravel": (.40, .24), "sand": (.40, .24), "charcoal": (.40, .24), "vegetables": (.36, .30), "cask": (.34, .95), "filter_drum": (.36, 1.35), "cauldron": (.42, .75), "residue": (.27, .30), "log": (.55, .35), "rack": (.55, 1.2), "water": (.85, .85)}
 
 

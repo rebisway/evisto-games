@@ -119,11 +119,11 @@ class Things:
         found += [(draw, None) for draw in self.lake.waters(ui, town, eye, sees, self.time)]
         part = min(1., world.clock.pending_ticks)
         found += self.machine.draws(self, ui, town, eye, sees, part) + self.hoist.draws(self, ui, town, sees)
-        driving = next((agent for agent in town.agents if agent.state == "work" and isinstance(agent.item, Drive)), None)
-        people = [(agent, *agent.place(part)) for agent in town.agents if not town.arrivals.indoors(agent) and agent is not driving]
-        if driving:
-            at, heading = self.machine.seat(terrain, town.machines, part)
-            found += draw_person(self, ui, town, driving, at, heading, part, math.dist(at, eye), False)
+        driving = [agent for agent in town.agents if agent.state == "work" and isinstance(agent.item, Drive)]
+        people = [(agent, *agent.place(part)) for agent in town.agents if not town.arrivals.indoors(agent) and agent not in driving]
+        for driver in driving:
+            at, heading = self.machine.seat(terrain, driver.item.engine, part)
+            found += draw_person(self, ui, town, driver, at, heading, part, math.dist(at, eye), False)
         somebody = visit.person(town) if visit and visit.view else None
         if somebody and visit.followed is None:
             people.append((somebody, somebody.x, somebody.z, somebody.heading))

@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
+from mendlands.basins import STONES, VOLUME
 from mendlands.game import Game
 from mendlands.hoist import MASS, RATIOS, RAISED, WAYS
 from mendlands.machines import BUCKET, HEAP, KITS, LOADER, REPAIR, SEARCHED, SHAPED, Drive
@@ -151,8 +152,112 @@ class MachinesTest(unittest.TestCase):
             self.ticks(1)
             for tr in map(translator, TEXTS):
                 describe(tr, self.town, ("machine", 0))
+                describe(tr, self.town, ("machine", 1))
                 for agent in self.town.agents:
                     self.assertTrue(doing(tr, self.town, agent))
+
+    # --- the excavator and the old pump
+
+    def basin(self, near=(120., 100.)):
+        """Order a basin and give it back."""
+        x, z = min(((x, z) for x in range(60, 200, 4) for z in range(60, 130, 4) if not self.town.refuses_basin(float(x), float(z))), key=lambda at: math.dist(at, near))
+        self.assertIsNone(self.town.dig(float(x), float(z)))
+        return self.world.terrain.basins[-1]
+
+    def digs(self):
+        """The excavator runs, not far from the camp."""
+        digger = self.machines.excavator
+        digger.done, digger.x, digger.z = digger.effort, 100., 100.
+        self.town.open_ground()
+        self.town.tools["spade"] = 99           # nobody else digs
+        return digger
+
+    def test_excavator_repaired(self):
+        digger, pump = self.machines.excavator, self.machines.pump
+        self.assertEqual("kits_lacking", digger.order())
+        self.assertIsNone(digger.order(False))
+        self.assertEqual(0, self.machines.kits)
+        self.machines.kits = digger.needs + pump.needs
+        self.assertEqual((None, None, 0), (digger.order(), pump.order(), self.machines.kits))
+        self.ticks(6 * DAY)
+        self.assertTrue(digger.works and pump.works)
+        self.assertEqual((1, 1), (self.town.records["machines"], self.town.records["pump"]))
+        self.assertFalse(self.machines.works)
+        self.assertEqual({digger.number, pump.number}, set(self.town.gone_ruins))
+
+    def test_excavator_digs(self):
+        """It moves what a spade does, and says so."""
+        digger, basin = self.digs(), self.basin()
+        other = self.basin((basin.x + 30, basin.z))
+        before, stones, seen = sum(self.world.terrain.heights), sum(item.kg for item in self.town.items if item.kind == "gravel"), set()
+        for _ in range(3 * DAY):
+            self.ticks(1)
+            seen.add(digger.phase)
+        self.assertEqual({"parked", "way", "dig"}, seen)
+        self.assertEqual((True, True, 0, 0), (basin.dug, other.dug, basin.under_way, other.under_way))
+        self.assertAlmostEqual(2 * VOLUME, digger.moved)
+        self.assertAlmostEqual(before, sum(self.world.terrain.heights), places=2)
+        self.assertEqual("parked", digger.phase)
+        self.assertFalse(any(isinstance(agent.item, Drive) for agent in self.town.agents))
+        self.assertGreaterEqual(2 * STONES, sum(item.kg for item in self.town.items if item.kind == "gravel") - stones)
+
+    def test_excavator_given_up(self):
+        """The order is taken back while it digs."""
+        digger, basin = self.digs(), self.basin()
+        while digger.phase != "dig" or basin.stage < 1:
+            self.ticks(1)
+        self.town.stop_digging(basin.x, basin.z)
+        done = basin.done
+        self.ticks(DAY)
+        self.assertEqual((done, 0, "parked"), (basin.done, basin.under_way, digger.phase))
+
+    def test_excavator_saved(self):
+        digger, basin = self.digs(), self.basin()
+        while digger.phase != "way":
+            self.ticks(1)
+        for _ in range(5):
+            other = self.again()
+            self.assertEqual(json.dumps(pack(self.world, self.camera)), json.dumps(pack(other, self.camera)))
+            self.assertEqual(basin.under_way, other.terrain.basins[0].under_way)
+            self.ticks(17)
+            other.settlement.tools["spade"] = 99
+            self.ticks(17, other)
+            self.assertEqual(json.dumps(pack(self.world, self.camera)), json.dumps(pack(other, self.camera)))
+
+    def test_older_machines(self):
+        """Games from before the excavator could be repaired, somebody driving the loader."""
+        self.runs()
+        self.machines.dump_at(None)
+        while not self.machines.running:
+            self.ticks(1)
+        saved = json.loads(json.dumps(pack(self.world, self.camera)))
+        del saved["machines"]["excavator"], saved["machines"]["old_pump"]
+        for agent in saved["agents"]:
+            if agent["chore"] == ["drive", "loader"]:
+                agent["chore"] = ["drive"]
+        town = self.again(saved).settlement
+        self.assertEqual((True, True, False), (town.machines.works, town.machines.driver, town.machines.excavator.works))
+
+    def test_motor(self):
+        """The old pump fills the barrels without anybody, no more than the basin holds."""
+        basin, pipes, pump = self.basin((70., 90.)), self.town.pipes, self.machines.pump
+        basin.build(basin.effort)
+        basin.pour(3.)
+        pump.done = pump.effort
+        self.assertEqual(1, pipes.free_pumps)
+        barrels = self.town.watering.barrels
+        line = pipes.drawn([(basin.x, basin.z), (barrels.x, barrels.z)], barrels)
+        self.assertTrue(line.pumped)
+        pipes.add(line)
+        line.done = line.pieces
+        self.assertEqual(0, pipes.free_pumps)
+        barrels.volume, held = 0., basin.volume
+        self.assertEqual("pipe_motor", pipes.state(line))
+        self.assertIsNone(pipes.to_pump(plants=False))
+        for _ in range(30):
+            pipes.flow(1 / 30)
+        self.assertAlmostEqual(min(1., held, .6), barrels.volume)
+        self.assertAlmostEqual(held, basin.volume + barrels.volume)
 
     # --- the old tank
 

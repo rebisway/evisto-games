@@ -1,20 +1,17 @@
-"""The old loader: it is repaired where it was left, then somebody drives it to move the rubble of a heap where the player wants it."""
+"""The old loader, which somebody drives to move the rubble of a heap where the player wants it, and what the other machines share with it."""
 import math
 
-from .agents import WALK
 from .chores import Chore
-from .clock import MINUTES_PER_TICK
+from .engines import EVENING, Drive, Engine, OldPump, Repair, number_of
+from .excavator import Excavator
 from .road import near
 from .ruins import RUINS
 
-LOADER = next(n for n, ruin in enumerate(RUINS) if ruin.kind == "loader")
+LOADER = number_of("loader")
 HEAPS = tuple(n for n, ruin in enumerate(RUINS) if ruin.kind == "heap")
 SEARCHED = {n: kits for n, ruin in enumerate(RUINS) if (kits := {"workshop": 2, "office": 0, "truck": 0, "wagon": 0}.get(ruin.kind)) is not None}      # ruins with something left in them: mechanical kits
-KITS = 4                    # mechanical kits the repair takes
-REPAIR, SEARCH = 280, 60    # effort, against the speed of the tools, see agents.TOOLS
-STINT = 35                  # effort done before looking for something else
-AWAY = 4.6                  # metres from the middle of the loader to who repairs it
-FAST = 3                    # times as fast as somebody on foot
+KITS, REPAIR = Engine.needs, Engine.effort      # of the loader
+SEARCH = 60                 # effort, against the speed of the hands, see agents.HANDS
 BUCKET = 2.                 # m³ in a load
 LOADING, DUMPING = 10, 4    # minutes
 HEAP = 45.                  # m³ in a heap when the game begins
@@ -24,7 +21,6 @@ CLEAR = 2.8                 # metres between its foot and the loader
 STEEPEST = .35              # slope of the ground a mound can be on
 DELIVERY = 60               # kg of gravel which a load gives to a store
 PARKING = 2.                # metres before a garage
-EARLY = 9.5                 # hour until which somebody leaves for a place too far to come back from at noon
 
 
 class Search(Chore):
@@ -49,65 +45,18 @@ class Search(Chore):
         self.machines.found(self.number)
 
 
-class Repair(Chore):
-    """A part of the repair of the loader."""
-    tool_for = "build"
+class Machines(Engine):
+    """The loader. Its phases: "parked", "heap", "load", "carry", "dump" and "home"."""
+    name = "loader"
 
-    def __init__(self, machines, x, z, kg=STINT):
-        self.machines, self.x, self.z, self.kg = machines, x, z, kg
-        self.faces = machines.x, machines.z
-
-    def pack(self):
-        return ["repair", self.x, self.z, self.kg]
-
-    def begin(self):
-        self.machines.under_way += self.kg
-
-    def give_up(self):
-        self.machines.under_way -= self.kg
-
-    def finish(self):
-        self.give_up()
-        self.machines.mend(self.kg)
-
-
-class Drive(Chore):
-    """A working day in the cab. It ends when the loader is parked again."""
-
-    def __init__(self, machines):
-        self.machines = machines
-        self.x, self.z = machines.beside(machines.x, machines.z, 2.4) or (machines.x, machines.z)
-
-    @property
-    def kg(self):
-        return 0 if self.machines.phase == "parked" else math.inf
-
-    def pack(self):
-        return ["drive"]
-
-    def begin(self):
-        self.machines.driver = True
-
-    def give_up(self):
-        self.machines.driver, self.machines.phase, self.machines.route = False, "parked", None
-
-    finish = give_up
-
-
-class Machines:
     def __init__(self, town):
-        self.town = town
-        ruin = RUINS[LOADER]
-        self.x, self.z, self.heading = ruin.x, ruin.z, ruin.turn
+        super().__init__(town)
+        self.excavator, self.pump = Excavator(town), OldPump(town)
+        self.engines = self, self.excavator, self.pump
         self.kits = 0               # in the camp
         self.wanted = set()         # ruins to be searched
         self.searched = set()
         self.busy = set()           # those somebody searches
-        self.ordered = False        # the repair
-        self.done, self.under_way = 0, 0        # effort of the repair
-        self.driver = False         # somebody is in the cab or on the way to it
-        self.phase = "parked"       # then "heap", "load", "carry", "dump" and "home"
-        self.route, self.along, self.before, self.wait = None, 0., 0., 0
         self.load = 0.              # m³ in the bucket
         self.target = None          # (x, z) of the mound, or None: the gravel goes to the stores
         self.digging = False        # the player wants the rubble moved
@@ -120,24 +69,13 @@ class Machines:
     # --- orders of the player
 
     @property
-    def works(self):
-        """Whether the loader runs again."""
-        return self.done >= REPAIR
+    def gone(self):
+        """Numbers of the ruins which are none any more."""
+        return [engine.number for engine in self.engines if engine.works]
 
     def search(self, number, wanted=True):
         if number in SEARCHED and number not in self.searched and number not in self.town.gone_ruins:
             (self.wanted.add if wanted else self.wanted.discard)(number)
-
-    def order(self, wanted=True):
-        """Have the loader repaired. Why it cannot be, or None."""
-        if wanted and not self.done and not self.ordered:
-            if self.kits < KITS:
-                return "kits_lacking"
-            self.kits -= KITS
-        self.ordered = wanted or bool(self.done)
-        if not wanted and not self.done:
-            self.kits += KITS
-        return None
 
     def refusal(self, x, z):
         """Why no mound can be made there, or None."""
@@ -174,26 +112,14 @@ class Machines:
             ruin = RUINS[number]
             if self.in_reach(agent, stand := self.beside(ruin.x, ruin.z, 5.)):
                 return Search(self, number, *stand)
-        if self.ordered and self.done + self.under_way < REPAIR and any("build" in tasks for tasks in tools.values()):
-            if self.in_reach(agent, stand := self.beside(self.x, self.z, AWAY, self.under_way // STINT)):
-                return Repair(self, *stand, min(STINT, REPAIR - self.done - self.under_way))
+        for engine in self.engines:
+            if repair := engine.to_repair(agent, tools):
+                return repair
         if self.digging and not self.driver and self.heap is not None and self.in_reach(agent, self.beside(self.x, self.z, 2.4)):
             return Drive(self)
-        return None
-
-    def in_reach(self, agent, place):
-        """Whether it is worth leaving for a place now: what is far asks for a whole day."""
-        paths, hour = self.town.paths, self.town.hour
-        return bool(place) and paths.far(place) < math.inf and (paths.far(place) < 100 or hour < EARLY or math.dist((agent.x, agent.z), place) < 60 and hour < 17)
-
-    def beside(self, x, z, away, turn=0):
-        """Where one stands next to a point."""
-        for step in range(12):
-            for k in range(8):
-                a = (k + 3 * turn) * math.tau / 8
-                point = x + (away + .7 * step) * math.sin(a), z + (away + .7 * step) * math.cos(a)
-                if self.town.paths.far(point) < math.inf:
-                    return point
+        digger = self.excavator
+        if digger.wanted and self.in_reach(agent, self.beside(digger.x, digger.z, 2.4)):
+            return Drive(digger)
         return None
 
     def found(self, number):
@@ -206,12 +132,9 @@ class Machines:
         self.town.hoist.tub |= kind == "wagon"
         self.news = "searched_" + kind, 0
 
-    def mend(self, effort):
-        self.done = min(REPAIR, self.done + effort)
-        if self.works:
-            self.town.records["machines"] += 1
-            self.news = "loader_runs", 0
-            self.town.open_ground()
+    def start(self):
+        self.town.records["machines"] += 1
+        self.news = "loader_runs", 0
 
     # --- the loader
 
@@ -230,50 +153,24 @@ class Machines:
     def garage(self):
         return next((place for place in self.town.yard.places if place.built and place.kind == "garage"), None)
 
-    @property
-    def running(self):
-        return self.phase != "parked"
-
-    def place(self, part=1.):
-        """(x, z, heading) between the last tick and this one."""
-        if self.route:
-            return self.route.at(self.before + (self.along - self.before) * part)
-        return self.x, self.z, self.heading
-
     def step(self):
-        """One tick of whoever drives."""
-        driver = next((agent for agent in self.town.agents if isinstance(agent.item, Drive)), None)
-        if driver is None or driver.state != "work":
-            return
-        if self.phase == "parked":
-            self.leave_for("heap")
-        if self.route:
-            self.before = self.along
-            if self.along < self.route.length:
-                self.along = min(self.route.length, self.along + FAST * WALK)
-                self.x, self.z, self.heading = self.route.at(self.along)
-            else:
-                self.route = None
-                self.arrive()
-        elif self.wait > 0:
-            self.wait -= MINUTES_PER_TICK
-        else:
-            self.go_on()
-        driver.x, driver.z, driver.heading = self.x, self.z, self.heading
+        """One tick of all those who drive."""
+        self.work()
+        self.excavator.work()
+
+    def leave(self):
+        self.leave_for("heap")
 
     def leave_for(self, phase):
         """Drive to the next place of the round. Without a way there, the loader stops where it is."""
         heap = self.heap
-        if phase == "heap" and (heap is None or not self.digging or self.town.hour >= 17):
+        if phase == "heap" and (heap is None or not self.digging or self.town.hour >= EVENING):
             phase = "home"
         if phase == "home" and not self.garage:
             self.park()
             return
         goal = self.mouth(heap) if phase == "heap" else self.dump if phase == "carry" else self.garage.at(0, self.garage.plan.front + PARKING)
-        self.phase, self.route = phase, self.town.paths.route((self.x, self.z), goal)
-        self.along = self.before = 0.
-        if not self.route:
-            self.park()
+        self.drive_to(phase, goal)
 
     @property
     def dump(self):
@@ -320,7 +217,7 @@ class Machines:
         self.leave_for("heap")
 
     def park(self):
-        self.phase, self.route = "parked", None
+        super().park()
         self.show_mound()
 
     def show_mound(self):
@@ -346,18 +243,16 @@ class Machines:
     # --- saved games
 
     def pack(self):
-        return {"kits": self.kits, "wanted": sorted(self.wanted), "searched": sorted(self.searched), "ordered": self.ordered, "done": self.done,
-                "place": [self.x, self.z, self.heading], "phase": self.phase, "route": self.route.points if self.route else None, "along": [self.along, self.before], "wait": self.wait,
+        return {**super().pack(), "kits": self.kits, "wanted": sorted(self.wanted), "searched": sorted(self.searched), "excavator": self.excavator.pack(), "old_pump": self.pump.pack(),
                 "load": self.load, "target": self.target, "digging": self.digging, "heaps": sorted(self.heaps.items()), "moved": self.moved, "mounds": self.mounds, "waiting": self.waiting}
 
     def restore(self, saved):
-        from .navigation import Route
-        self.kits, self.ordered, self.done = saved["kits"], saved["ordered"], saved["done"]
+        super().restore(saved)
+        for engine in (self.excavator, self.pump):
+            if engine.name in saved:        # games from before them have them as ruins
+                engine.restore(saved[engine.name])
+        self.kits, self.load = saved["kits"], saved["load"]
         self.wanted, self.searched = set(saved["wanted"]), set(saved["searched"])
-        self.x, self.z, self.heading = saved["place"]
-        self.phase, self.wait, self.load = saved["phase"], saved["wait"], saved["load"]
-        self.route = Route([tuple(point) for point in saved["route"]]) if saved["route"] else None
-        self.along, self.before = saved["along"]
         self.target = tuple(saved["target"]) if saved["target"] else None
         self.digging, self.moved, self.waiting = saved["digging"], saved["moved"], saved["waiting"]
         self.heaps = dict(saved["heaps"])
@@ -370,4 +265,11 @@ class Machines:
 
 def unpack(saved, town):
     name, *values = saved
-    return {"search": Search, "repair": Repair, "drive": Drive}[name](town.machines, *values)
+    machines = town.machines
+    if name == "search":
+        return Search(machines, *values)
+    named = {engine.name: engine for engine in machines.engines}
+    if name == "drive":
+        return Drive(named[values[0] if values else "loader"])      # there was only the loader at first
+    x, z, kg, *engine = values
+    return Repair(named[engine[0] if engine else "loader"], x, z, kg)

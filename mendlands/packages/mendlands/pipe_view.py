@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_water, models_yard
+from . import models_excavator, models_water, models_yard
 from .basins import Basin
 from .place_view import TINT
 from .rainwater import LIP
@@ -74,6 +74,10 @@ class PipeView:
             if line.pump and line.done:
                 x, z, turn = line.pump
                 at = x, terrain.height(x, z), z
+                if line is pipes.motored:
+                    shake = .008 * math.sin(38. * things.time) if pipes.state(line) == "pipe_motor" else 0.
+                    found += (things.shadow(ui, terrain, at, "motor_pump"), None), element(models_excavator.motor_pump, (at[0], at[1] + shake, at[2], 1., *yaw(turn)))
+                    continue
                 found.append((things.shadow(ui, terrain, at, "pump"), None))
                 found.append(element(models_yard.pump, (*at, 1., *yaw(turn))))
                 lean = .32 * math.sin(3. * things.time) if any(agent.state == "work" and getattr(agent.item, "line", None) is line and line.busy for agent in town.agents) else -.25

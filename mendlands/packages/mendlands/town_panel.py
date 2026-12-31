@@ -12,7 +12,7 @@ from .improvements import IMPROVEMENTS, Works
 from .lake import SPRING
 from .pond import depth, near_pond
 from .knowledge import KNOWLEDGE
-from .machines import KITS, LOADER, REPAIR, SEARCHED, Drive, Repair, Search
+from .machines import SEARCHED, Drive, Repair, Search
 from .market import Market
 from .meals import HUNGRY
 from .missions import PLAYABLE
@@ -42,7 +42,7 @@ def doing(tr, town, agent):
     if agent.state == "work" and isinstance(agent.item, Spot):
         return tr("planting")
     if isinstance(agent.item, Drive):
-        return tr("driving" if agent.state == "work" else "to_drive")
+        return tr("driving" if agent.state == "work" else "to_drive" if agent.item.engine.name == "loader" else "to_dig_with")
     if agent.state == "work" and isinstance(agent.item, (Search, Repair)):
         return tr("searching" if isinstance(agent.item, Search) else "repairing")
     if isinstance(agent.item, Drink):
@@ -96,7 +96,7 @@ def draw_town(game, bar, tr):
         draw_order(bar, tr, town, game.chosen[1])
         draw_machine_orders(bar, tr, town, game.chosen[1])
     if game.chosen and game.chosen[0] == "machine":
-        draw_loader(game, bar, tr, town.machines)
+        (draw_excavator if game.chosen[1] else draw_loader)(game, bar, tr, town.machines)
     if game.chosen and game.chosen[0] == "place" and not town.yard.places[game.chosen[1]].built:
         if bar.add("give_up", tr("give_up"), "X"):
             town.give_up(town.yard.places[game.chosen[1]])
@@ -196,17 +196,22 @@ def draw_order(bar, tr, town, ruin):
         town.take_apart(ruin, not ordered)
 
 
+def repairable(town, ruin):
+    """The machine which a ruin still is, or None."""
+    return next((engine for engine in town.machines.engines if engine.number == ruin), None)
+
+
 def draw_machine_orders(bar, tr, town, ruin):
-    """The buttons which have an old building searched, or the loader repaired."""
+    """The buttons which have an old building searched, or a machine repaired."""
     machines = town.machines
     if ruin in SEARCHED and ruin not in machines.searched:
         wanted = ruin in machines.wanted
         if bar.add("search", tr("no_search" if wanted else "search"), "U", on=wanted):
             machines.search(ruin, not wanted)
-    elif ruin == LOADER and not machines.works:
-        ready = machines.ordered or machines.done or machines.kits >= KITS
-        if bar.add("improve", tr("repair_on" if machines.ordered else "repair", KITS, machines.kits), "U", on=machines.ordered, dim=not ready):
-            machines.order(not machines.ordered)
+    elif (engine := repairable(town, ruin)) and not engine.works:
+        ready = engine.ordered or engine.done or machines.kits >= engine.needs
+        if bar.add("improve", tr("repair_on" if engine.ordered else "repair", engine.needs, machines.kits), "U", on=engine.ordered, dim=not ready):
+            engine.order(not engine.ordered)
 
 
 def draw_loader(game, bar, tr, machines):
@@ -218,6 +223,16 @@ def draw_loader(game, bar, tr, machines):
         machines.dump_at(None)
     if machines.digging and bar.add("give_up", tr("stop_loader"), "X"):
         machines.digging = False
+
+
+def draw_excavator(game, bar, tr, machines):
+    """Whether the excavator digs, and the basins to order for it."""
+    digger = machines.excavator
+    if bar.add("give_up" if digger.digging else "spade", tr("stop_excavator" if digger.digging else "start_excavator"), "U", on=digger.digging):
+        digger.digging = not digger.digging
+    if bar.add("basin", tr("basin"), "V"):
+        game.clear()
+        game.placing = BASIN
 
 
 def growing(tr, town, x, z):
@@ -258,7 +273,10 @@ def describe(tr, town, chosen):
     if kind in ("missions", "knowledge", "priorities", "journal"):
         return tr(kind + "_help")
     if kind == "machine":
-        machines = town.machines
+        machines, digger = town.machines, town.machines.excavator
+        if number:
+            left = sum(not basin.dug for basin in town.terrain.basins)
+            return tr("excavator_state", tr("excavator_" + digger.phase), digger.moved, left) if left or digger.running else tr("excavator_idle", digger.moved)
         return tr("loader_state", tr("loader_" + machines.phase), machines.moved, sum(machines.heaps.values()))
     if kind == "tank":
         return tr("tank_help")
@@ -268,8 +286,8 @@ def describe(tr, town, chosen):
         return tr("agent", agent.name, doing(tr, town, agent), tool, agent.carried, agent.limit) + (tr("is_parched") if agent.thirst >= PARCHED else tr("is_hungry") if agent.hunger >= HUNGRY else "")
     if kind == "ruin":
         name = tr(RUINS[number].kind)
-        if number == LOADER:
-            return tr("loader_repaired", 100 * town.machines.done / REPAIR) if town.machines.ordered else tr("loader_waits", KITS, town.machines.kits)
+        if engine := repairable(town, number):
+            return tr("engine_repaired", tr(engine.name), 100 * engine.done / engine.effort) if engine.ordered else tr(engine.name + "_waits", engine.needs, town.machines.kits)
         if number in SEARCHED and number not in town.machines.searched and not town.whole[number]:
             return tr("kept", name, tr("may_hold"))
         if number in town.machines.heaps:

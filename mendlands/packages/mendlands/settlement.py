@@ -19,7 +19,7 @@ from .garden import YIELD
 from .hoist import Hoist
 from .knowledge import Learned
 from .lake import Lake
-from .machines import LOADER, Machines
+from .machines import Machines
 from .market import Trade
 from .meals import HUNGRY, Meals
 from .nature import DAWN, Nature
@@ -63,7 +63,7 @@ class Settlement:
         self.papers, self.machines, self.hoist = Papers(), Machines(self), Hoist(self)
         self.yard = Yard(terrain, self.paths, START_STOCK)
         self.watering = Watering(terrain, self.paths, self.nature, self.yard)
-        self.pipes = Pipes(terrain, self.paths, self.watering, self.yard)
+        self.pipes = Pipes(terrain, self.paths, self.watering, self.yard, lambda: self.machines.pump.works)
         self.drinking = Drinking(self.watering, self.yard, self.pipes.beside)
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES[:len(BEDS)])]
@@ -325,7 +325,7 @@ class Settlement:
     @property
     def gone_ruins(self):
         """Numbers of those which do not stand there any more: taken apart, or driven away."""
-        return [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg or n == LOADER and self.machines.works]
+        return [n for n, (kg, whole) in enumerate(zip(self.holding, self.whole)) if whole and not kg or n in self.machines.gone]
 
     def open_ground(self):
         """Let people walk where ruins were, and not where the water has risen nor through what is built."""

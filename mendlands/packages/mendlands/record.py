@@ -121,7 +121,7 @@ def restore(world, saved):
         raise ValueError("Unknown place")
     if any(isinstance(place, Market) and not place.sales.keys() <= GOODS.keys() for place in places[1:]):
         raise ValueError("Unknown goods")
-    if town.count_ruins() or saved.get("water") is not None or places[1:] or terrain.basins or town.machines.works:
+    if town.count_ruins() or saved.get("water") is not None or places[1:] or terrain.basins or town.machines.gone:
         town.open_ground()
     town.pipes.restore(saved.get("pipes", ()))
     if "drinking" in saved:
