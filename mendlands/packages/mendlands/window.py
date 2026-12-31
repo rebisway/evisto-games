@@ -10,8 +10,9 @@ class Window(Panel):
     title = key = ""        # names of the title in the texts, and key which closes it
 
     def draw(self, ui, tr, game, place, ratio):
-        """The window of a place, its height being `ratio` times its width. False when the player closes it."""
-        self.begin(ui, WIDE, WIDE * ratio, "#1B2226")
+        """The window of a place, its height being about `ratio` times its width. False when the player closes it."""
+        # a drawing a little too high would have a scroll bar come and go at each frame
+        self.begin(ui, WIDE, WIDE * ratio, "#1B2226", fill=True)
         self.text(tr(self.title), 10, 26, TEXT, 1.3)
         closed = self.button("give_up", f"{tr('close_window')} ({self.key})", WIDE - 50, 6, 42)
         self.fill(tr, game, place)

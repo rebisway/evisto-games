@@ -1,0 +1,13 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 2200
+shot {out}/wood.png
+key n
+wait 900
+channels "{out}/values.txt" end
+shot {out}/camp.png

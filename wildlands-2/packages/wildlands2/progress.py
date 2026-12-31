@@ -49,7 +49,7 @@ def expedition(story, plot):
 
 
 def progress(ui, scenario, plots, maps):
-    """Line of text and part done, from 0 to 1 or None without a bar."""
+    """A few words on what is done, and its part, from 0 to 1 or None without a bar."""
     if scenario == TUTORIAL:
         done = bool(ui.data.get(TUTORIAL_SAVE))
         return translate("Completed" if done else "Learn the controls"), 1. if done else None
@@ -64,8 +64,8 @@ def progress(ui, scenario, plots, maps):
         saved, count = (ui.data.get(SAVE_KEY) or {}).get("campaign"), len(VALLEY)
         state = valley(saved, maps) if saved else None
     if state is None:
-        return tr("{0} missions", count), 0.
-    index, part, title = state
+        return "", 0.
+    index, part, _ = state
     if index >= count:
         return translate("Completed"), 1.
-    return f"{index}/{count}  |  {translate(title)}", (index+part)/count
+    return f"{index}/{count}", (index+part)/count

@@ -107,15 +107,16 @@ class Controls:
             ui.toast("Click in the picture to look around with the mouse", .4)
 
     def capture(self, ui, session, enabled):
-        """Call inside a canvas opened with mouse=True. Return (left, right) new clicks."""
+        """Call inside a canvas opened with mouse=True. Return (left, right) new clicks.
+        While the commands are shown, a captured mouse is kept for later and does nothing."""
         state = ui.capture_mouse(enabled)
         had, self.captured = self.captured, state is not None
         if self.captured and not had:
             if not self.used:
                 ui.toast("The mouse turns the view. Esc sets it free.", 4)
             self.used = True
-        if state is None:
-            self.buttons = [False, False]
+        if state is None or session.show_help:
+            self.buttons = [False, False] if state is None else list(state[2:])
             return False, False
         dx, dy, left, right = state
         self.look(session, dx*MOUSE_SPEED, dy*MOUSE_SPEED)

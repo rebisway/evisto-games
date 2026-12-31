@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "name": "vision",
+  "title": "Pictures of the first scene",
+  "presentation": "..",
+  "probe": "vision.py",
+  "script": "vision.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [],
+  "artifacts": [
+    "values.txt",
+    "wood.png",
+    "camp.png"
+  ],
+  "visual_review": true
+}

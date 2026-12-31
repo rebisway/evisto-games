@@ -1,4 +1,4 @@
-"""Probe: the scene of the arrival, that of a mission, then the last one with its photographs. Key N ends one and begins the next."""
+"""Probe: the scene of the arrival, that of a mission, then the last one with its photographs. Key N ends one and begins the next, J goes to the next shot."""
 from mendlands.film import Film, arrival, finale, mission
 from mendlands.game import Game, register
 from mendlands.lake import BANKS, OUTLET, SOURCE
@@ -31,6 +31,8 @@ def draw(ui):
             game.film = Film(mission(town, "lake"))
         else:
             game.film = Film(finale(town, game.photos.taken, game.world.journal.entries))
+    if ui.key("j") and game.film:
+        game.film.skip()
     game.draw(ui)
     ui.shared["film_shot"] = game.film.number if game.film else -1
-    ui.capture_keys(keys=["n"])
+    ui.capture_keys(keys=["n", "j"])

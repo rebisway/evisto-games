@@ -507,8 +507,6 @@ class Expedition:
             self.help.ask(self)
         elif ui.key("h"):
             self.show_help = not self.show_help
-        elif self.show_help and ui.key("escape"):
-            self.show_help = False
         elif ui.key("p"):
             self.overlook = not self.overlook
         else:

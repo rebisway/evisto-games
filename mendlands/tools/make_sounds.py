@@ -317,12 +317,28 @@ def evening():
     return music(chords, melody, .66, 2)
 
 
+def story():
+    """Slow strings and a few low notes, for the first scene. It goes round: the end of the last chord is under the first one."""
+    beat, chords = 1.05, ("A2 E3 C4", "F2 C3 A3", "D3 A3 F4", "E3 B3 G4", "A2 E3 C4", "C3 G3 E4", "F2 C3 A3", "E3 G#3 B3")
+    long, tail = 8 * beat * len(chords), 3.
+    found = silence(long + tail)
+    for n, names in enumerate(chords):
+        pitches = [note_pitch(name) for name in names.split()]
+        add(found, pad(pitches, 8 * beat + tail), 8 * beat * n, .16)
+        add(found, pluck(pitches[0] * 2, 4., .25), 8 * beat * n + .4, .20)
+    for at, name in ((4, "E4"), (6, "C4"), (12, "A3"), (18, "F4"), (21, "E4"), (28, "B3"), (34, "A4"), (38, "G4"), (42, "E4"), (45, "D4"), (50, "C4"), (54, "A3"), (60, "B3")):
+        add(found, pluck(note_pitch(name), 3.6, .3), beat * at, .26)
+    found = echo(found, .42, .30)
+    count = int(RATE * long)
+    return [v + (found[count + n] if count + n < len(found) else 0.) for n, v in enumerate(found[:count])]
+
+
 SOUNDS = {"wind": wind, "rain": rain, "water": water, "fire": fire, "insects": insects, "crickets": crickets, "engine": engine,
           **{f"bird_{n}": lambda n=n: bird(n) for n in range(1, 5)}, **{f"frog_{n}": lambda n=n: frog(n) for n in (1, 2)}, "owl": owl, "splash": splash, "thunder": thunder,
           **{f"shovel_{n}": lambda n=n: shovel(n) for n in (1, 2)}, **{f"hammer_{n}": lambda n=n: hammer(n) for n in (1, 2)}, "saw": saw,
           **{f"clink_{n}": lambda n=n: clink(n) for n in (1, 2)}, "pump": pump, "rope": rope,
           "moment": lambda: sign(("D5", "A5"), .16), "mission": lambda: sign(("D4", "A4", "D5", "F#5", "A5"), .15), "alert": lambda: sign(("A4", "E4"), .22),
-          "morning": morning, "evening": evening}
+          "morning": morning, "evening": evening, "story": story}
 LOUD = {"wind": .55, "rain": .5, "water": .5, "fire": .5, "insects": .4, "crickets": .4}      # highest sample, .8 for the others
 
 

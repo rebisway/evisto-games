@@ -1,5 +1,6 @@
-"""The scenes of the game: the truck which brings the founders, a look at what each mission has changed, and the last one, which sets
-the first photographs against the same places today. A click ends any of them."""
+"""The scenes of the game: the story of the land and the truck which brings the founders, a look at what each mission has changed, and the last one, which sets
+the first photographs against the same places today. A click ends any of them,
+or goes to the next shot of the first one, which Escape ends."""
 from dataclasses import dataclass
 import math
 
@@ -27,6 +28,8 @@ class Shot:
     photo: str = None       # name of the moment whose photograph stands beside
     truck: tuple = None     # part of its way at the beginning and at the end of the shot
     mud: float = None       # how muddy the lake is at the beginning of the shot
+    card: bool = False      # the caption alone, on black
+    picture: str = None     # a painted picture in place of the land, see tools/make_vision.py
 
 
 def near(view, turn=14., closer=.8, slope=0.):
@@ -36,11 +39,24 @@ def near(view, turn=14., closer=.8, slope=0.):
 
 
 def arrival():
+    """What became of the land, what is left of it, then the three who come. It ends where the game begins."""
     road = WAY[0][0] - 8, WAY[0][1]
-    return [Shot(8, (215, 250, 330, 20, 24), (190, 220, 250, 34, 20), "film_quarry", 6.3),
-            Shot(8, (*road, 24, 120, 10), (road[0] + 4, road[1], 17, 82, 9), "film_truck", 7., truck=(0., 1.)),
-            Shot(7, (road[0] + 6, road[1] - 1, 12, 250, 8), (road[0] + 8, road[1] - 2, 9, 275, 9), "film_founders", 7.4, truck=(1., 1.)),
-            Shot(8, (*FIRE, 22, 70, 12), (66., 98., 190, 35, 36), "film_camp", 8.)]
+    return [Shot(6, (215, 250, 330, 20, 24), (215, 250, 330, 20, 24), "story_earth", card=True),
+            Shot(10, (230, 260, 360, 10, 26), (200, 225, 260, 32, 19), "story_centuries", 18.6),
+            Shot(9, (124, 52, 15, 60, 7), (130, 52, 20, 96, 11), "story_forests", 17.2),
+            Shot(13, (194, 316, 95, 150, 9), (194, 306, 70, 196, 13), "story_ground", 18.2),
+            Shot(10, (400, 206, 62, 300, 14), (396, 200, 46, 342, 10), "story_plants", 17.6),
+            Shot(10, (92, 122, 17, 40, 13), (94, 119, 11, 350, 9), "story_waste", 17.),
+            Shot(5, (POND[0], POND[1], 60, 20, 12), (POND[0], POND[1], 60, 20, 12), "story_alive", card=True),
+            Shot(12, (SPRING[0], SPRING[1], 9, 170, 9), (SPRING[0], SPRING[1] + 5, 24, 206, 15), "story_seeds", 6.6),
+            Shot(9, (*road, 24, 120, 10), (road[0] + 4, road[1], 17, 82, 9), "story_arrival", 7., truck=(0., 1.)),
+            Shot(10, (road[0] + 6, road[1] - 1, 12, 250, 8), (road[0] + 8, road[1] - 2, 9, 275, 9), "story_tools", 7.4, truck=(1., 1.)),
+            Shot(11, (*FIRE, 20, 70, 11), (*FIRE, 34, 30, 17), "story_work", 8.),
+            Shot(8, POND + (60, 20, 12), POND + (60, 20, 12), "story_nature", picture="wood"),
+            Shot(8, POND + (60, 20, 12), POND + (60, 20, 12), "story_people", picture="camp"),
+            Shot(10, (202, 207, 60, 215, 12), (202, 212, 44, 175, 9), "story_temptation", 18.7),
+            Shot(6, (*FIRE, 26, 120, 9), (*FIRE, 18, 100, 9), "story_choices", 20.5),
+            Shot(9, (*FIRE, 30, 60, 14), (66., 98., 300, 35, 38), "story_begins", 8.)]
 
 
 def mission_views(town, name):
@@ -75,6 +91,7 @@ class Film:
         self.shots, self.name = shots, name
         self.number, self.time = 0, 0.
         self.camera = None
+        self.steps = any(shot.card for shot in shots)       # a click goes to the next shot
         self.armed = False          # the button which was held when it began has been let go
         self.founders = [Agent(n, "", 0., 0., state="visit") for n in range(3)]
         for founder in self.founders:
@@ -98,11 +115,17 @@ class Film:
         """How well the caption is seen, from 0 to 1."""
         return min(1., self.time / .8, max(0., (self.shot.seconds - self.time) / .5))
 
+    def skip(self):
+        """Go to the next shot."""
+        self.number, self.time, self.camera = self.number + 1, 0., None
+
     def step(self, terrain, dt):
         """Go on, then put the camera in its place."""
+        if self.over:               # the last shot was skipped
+            return
         self.time += min(dt, .1)
         if self.time >= self.shot.seconds:
-            self.number, self.time, self.camera = self.number + 1, 0., None
+            self.skip()
             if self.over:
                 return
         shot, part = self.shot, self.part
@@ -117,6 +140,8 @@ class Film:
         camera.floor = terrain.ground(a, b) + 1.4
 
     # --- the truck of the arrival
+
+    stop = STOP
 
     @property
     def truck(self):

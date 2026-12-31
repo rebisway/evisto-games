@@ -16,7 +16,7 @@ FOLDER = "assets/sounds/"
 CHOICES = "full", "low", "off"
 GAIN = {"full": 1., "low": .4, "off": 0.}
 SAVE_KEY = "mendlands_sound_choice"     # in ui.data, kept with the presentation
-LOOPS = "wind", "rain", "water", "fire", "insects", "crickets", "engine"
+LOOPS = "wind", "rain", "water", "fire", "insects", "crickets", "engine", "story"
 EASE = 1.6                  # part of the way to its new loudness a loop goes in a second
 HEARD = 70.                 # metres from the eye of the works which are heard
 NEAR = 60.                  # metres from the eye where the small animals are heard the loudest, and twice as far where they are not any more
@@ -84,6 +84,7 @@ class Sounds:
         self.played = None          # (day, hour) of the last music
         self.quiet = 0.             # time before which there is no other one
         self.engine = 0., None      # loudness and place of the loader
+        self.story = False          # the music of the first scene is heard
         self.whereabouts = lambda name, n: None     # place of an animal, see animals_view.py
 
     def choose(self, choice):
@@ -160,7 +161,7 @@ class Sounds:
         rain = float(town.rain)
         return {"wind": min(1., .22 + .30 * min(1., high / 150) - .10 * alive + .18 * rain + .6 * storm), "rain": .55 * rain,
                 "water": .6 * stream, "fire": .55 * strength(math.dist(eye, hearth), 32.) * town.fire,
-                "insects": .5 * insects * (1 - dark) * (1 - rain), "crickets": .5 * insects * dark * (1 - rain), "engine": engine}
+                "insects": .5 * insects * (1 - dark) * (1 - rain), "crickets": .5 * insects * dark * (1 - rain), "engine": engine, "story": .5 * self.story}
 
     def voices(self, town, camera, hour):
         """[(sound, loudness, place or None)] of what is heard once, at this frame."""

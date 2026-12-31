@@ -78,6 +78,13 @@ BANNER = "assets/images/banner.png"        # views of the six worlds, 2600 x 350
 MENU_ENTRIES = (("Tutorial", TUTORIAL), ("The Builders' Legacy", AWAKENING), (OrmaPlot.title, "orma"),
                 (RealmsPlot.title, "realms"), (DrownedPlot.title, "drowned"), (MechanicalPlot.title, "mechanical"),
                 (LighthousePlot.title, "lighthouse"), ("Free mode", FREE))
+# What each world is about, in one line of 70 letters at most.
+ABOUT = {AWAKENING: "Wake a silent valley and learn why its people left.",
+         "orma": "Stranded on a dead planet, make its air fit to breathe.",
+         "realms": "Gather nine essences to mend the Heart of a broken world.",
+         "drowned": "Sail between the islands and look for the lands under the sea.",
+         "mechanical": "Bring rusted mills, engines and railways back to life.",
+         "lighthouse": "Relight the beacons and bring back a long forgotten Sun."}
 
 
 def saved_scenarios():
@@ -123,8 +130,12 @@ def draw_menu(ui):
         over = scenario and pointer is not None and abs(pointer[0]-x)<300 and abs(pointer[1]-y)<36
         ui.polygon(((x-300,y-36),(x+300,y-36),(x+300,y+36),(x-300,y+36)),
                    fill="#2b4952" if over else "#1c303c",color="#eed39a" if over else "#345460")
-        ui.label(title,(x,y+13),"#f3edda" if scenario else "#6f8a88",1.5)
+        number = index if scenario in ABOUT else 0          # the tutorial comes before the worlds, the free mode after
+        ui.label(tr("{0}. {1}",number,title) if number else title,(x,y+13),"#f3edda" if scenario else "#6f8a88",1.5)
         line,part = progress(ui,scenario,PLOTS,SCENARIO_INFO) if scenario else ("Coming soon",None)
+        if number:
+            ui.label(line,(x+284,y+13),"#eed39a",1.,"left")
+            line = ABOUT[scenario]
         ui.label(line,(x,y-13),"#9bbab6" if scenario else "#6f8a88",1.)
         if part is not None:
             for end,color in ((1.,"#122427"),(part,"#9fd08a" if part>=1 else "#eed39a")):
@@ -132,7 +143,7 @@ def draw_menu(ui):
                     ui.polygon(((x-280,y-31.5),(x-280+560*end,y-31.5),(x-280+560*end,y-26.5),(x-280,y-26.5)),fill=color)
         if not scenario:
             continue
-        if over and clicked or ui.key(str(index+1)) or index==0 and ui.key("enter"):
+        if over and clicked or ui.key(str(index)) or index==0 and ui.key("enter"):
             chosen = scenario
     entries = [("Load a game  |  L","l"),("Settings  |  P","p")]
     if hasattr(ui,"quit"):                 # not in Evisto 2.8.0
@@ -661,8 +672,6 @@ def draw_localized(ui, session):
             session.help.ask(session)
         elif ui.key("h"):
             session.show_help = not session.show_help
-        elif session.show_help and ui.key("escape"):
-            session.show_help = False
     if session.workshop.mode:
         session.workshop.draw(ui,session)
         return session

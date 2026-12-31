@@ -33,7 +33,7 @@ class FilmTest(unittest.TestCase):
         return time
 
     def test_arrival(self):
-        self.assertLess(self.play(arrival()), 35)
+        self.assertTrue(100 < self.play(arrival()) < 170)
         film, places = Film(arrival()), []
         while not film.over:
             film.step(self.game.world.terrain, .1)
@@ -42,6 +42,24 @@ class FilmTest(unittest.TestCase):
         self.assertAlmostEqual(STOP, places[-1][3])
         self.assertTrue(all(a[3] <= b[3] for a, b in zip(places, places[1:])))
         self.assertLess(places[-1][0], 4)           # before the stones
+
+    def test_time_to_read(self):
+        """Each caption stays long enough for a quiet reader, in both languages."""
+        for shot in arrival():
+            for texts in TEXTS.values():
+                self.assertGreater(shot.seconds, 1.3 + len(texts[shot.text]) / 17, shot.text)
+
+    def test_skipped(self):
+        """A click goes through the shots of the first scene, and past the last one; it ends the others at once."""
+        film = Film(arrival())
+        self.assertTrue(film.steps)
+        self.assertFalse(Film(mission(self.town, "road")).steps)
+        for n in range(len(film.shots)):
+            film.step(self.game.world.terrain, .1)
+            self.assertEqual(n, film.number)
+            film.skip()
+        film.step(self.game.world.terrain, .1)
+        self.assertTrue(film.over)
 
     def test_missions(self):
         for grown in (False, True):

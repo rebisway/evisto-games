@@ -133,8 +133,7 @@ class Game:
         ui.capture_keys(keys=list(KEYS))
         dt = ui.dt()
         self.rate.frame(time.perf_counter())
-        if self.film:
-            self.draw_film(ui, translator(ui.lang), dt)
+        if self.film and self.draw_film(ui, translator(ui.lang), dt):
             return
         self.keep_chosen()
         self.draw_header(ui, translator(ui.lang))
@@ -290,23 +289,64 @@ class Game:
         self.film = Film(finale(self.world.settlement, self.photos.taken, journal.entries) if everything else mission(self.world.settlement, name), name)
 
     def draw_film(self, ui, tr, dt):
-        """A frame of the scene which is shown. The game waits."""
+        """A frame of the scene which is shown. The game waits. False once it is over: the game is to be drawn."""
         film, terrain, town = self.film, self.world.terrain, self.world.settlement
         film.step(terrain, dt)
-        bar, skipped = self.bar, any(map(ui.key, ("space", "escape")))
+        if film.over:
+            self.film, self.sounds.story = None, False
+            return False
+        shot, camera = film.shot, film.camera
+        self.sounds.story = film.steps
+        ended, hit = any(map(ui.key, ("space", "escape"))), None
+        if shot.card or shot.picture:
+            self.renderer.update_ground(ui, terrain, self.quality.level, camera.eye)     # the land gets ready meanwhile
+            self.draw_plate(ui, film, tr)
+        else:
+            hit = self.draw_shot(ui, film, tr, dt)
+        bar = self.bar
         Panel.lights = ()
         bar.begin(ui)
-        shown = "" if film.over else tr(film.shot.text)
-        if shown:
-            shade = f"{round(255 * film.fade):02X}"
-            bar.text(shown, WIDE / 2, HIGH / 2 - 8, "#F0F0EC" + shade, 1.35, "center")
-        bar.text(tr("film_skip"), WIDE, HIGH - 14, PALE, .75, "left")
-        skipped |= bar.clicked
+        bar.box(0, 0, WIDE, HIGH, "#000000")
+        if not shot.card:
+            bar.caption_lines(tr(shot.text), f"#F0F0EC{round(255 * film.fade):02X}")
+        bar.text(tr("film_next" if film.steps else "film_skip"), WIDE, HIGH - 10, PALE, .72, "left")
+        clicked = bar.clicked
         bar.end()
-        if film.over:
-            self.film = None
-            return
-        shot, camera = film.shot, film.camera
+        pressed = bool(hit and hit[1][0])
+        clicked |= pressed and not self.left_down
+        self.left_down = pressed
+        if not film.armed:          # the click which has begun the scene does not end it
+            film.armed, clicked, ended = not (pressed or bar.down), False, False
+        self.sounds.engine = self.lorry_engine(film)
+        self.sounds.frame(ui, town, camera, self.hour if shot.hour is None else shot.hour, dt, True)
+        if clicked and film.steps:
+            film.skip()
+        elif clicked or ended:
+            self.film, self.sounds.story = None, False
+        return True
+
+    def lorry_engine(self, film):
+        """How loud the truck of the arrival is, and where."""
+        if not film.truck or film.truck[3] >= film.stop:
+            return 0., self.sounds.engine[1]
+        x, z, *_ = film.truck
+        return .5, (x, self.world.terrain.ground(x, z) + 1, z)
+
+    def draw_plate(self, ui, film, tr):
+        """A shot without the land: its words on black, or a painted picture which slowly comes closer."""
+        shot, high = film.shot, WIDE * SCENE_SHAPE
+        ui.begin_canvas((0, WIDE), (0, high), height=SCENE_SHAPE, background="#000000")
+        shade = f"{round(255 * film.fade):02X}"
+        if shot.picture:
+            wide = WIDE * (1.02 + .08 * film.part)
+            ui.sprite(f"assets/vision_{shot.picture}.jpg", (WIDE / 2, high / 2), width=wide, height=wide * SCENE_SHAPE, opacity=film.fade)
+        else:
+            ui.label(tr(shot.text), (WIDE / 2, high / 2), "#F0E6D0" + shade, 2.1, "center")
+        ui.end_canvas()
+
+    def draw_shot(self, ui, film, tr, dt):
+        """A shot of the land. Gives what the renderer does."""
+        shot, camera, terrain, town = film.shot, film.camera, self.world.terrain, self.world.settlement
         mud = town.lake.mud
         if shot.mud is not None:        # the water becomes clear while one looks at it
             town.lake.mud = shot.mud + (mud - shot.mud) * film.part
@@ -321,14 +361,7 @@ class Game:
         hit = self.renderer.draw(ui, terrain, camera, self.quality.level, None, None, SCENE_HEIGHT, things, 0, self.nature.mirror, light(hour, self.weather.update(0., dt)), self.quality.resolution.value)
         if photo:
             ui.end_columns()
-        pressed = bool(hit and hit[1][0])
-        skipped |= pressed and not self.left_down
-        self.left_down = pressed
-        if not film.armed:          # the click which has begun the scene does not end it
-            film.armed, skipped = not (pressed or bar.down), False
-        self.sounds.frame(ui, town, camera, hour, dt, True)
-        if skipped:
-            self.film = None
+        return hit
 
     def draw_photo(self, ui, photo, label):
         """A photograph as high as the scene beside it."""

@@ -336,8 +336,8 @@ class Sandbox:
         ui.label(message(ui) or hint, (14,17), "#f3d9a1", .85, "right")
         ui.label("Esc: free the mouse" if self.controls.captured else "Mouse: click in the picture", (640,17), "#f3d9a1", .85, "right")
         over = pointer is not None and pointer[0] > (1025 if self.mode == FREE else 1525)
-        left, right = self.controls.capture(ui, self, active and not self.show_help
-                                            and (self.controls.captured or not over))
+        left, right = self.controls.capture(ui, self, active
+                                            and (self.controls.captured or not self.show_help and not over))
         ui.end_canvas()
         changed = bool(left and self.use())
         if right and self.place():
@@ -356,8 +356,6 @@ class Sandbox:
         if active:
             if ui.key("h"):
                 self.show_help = not self.show_help
-            elif self.show_help and ui.key("escape"):
-                self.show_help = False
         if active and not self.show_help:
             yaw = self.yaw
             self.update(ui, dt)

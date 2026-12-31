@@ -30,7 +30,7 @@ def draw_help(ui, height, commands=COMMANDS):
         y = 670-index%half*57
         ui.label(key,(x,y),"#fff0cb",1.0,"right")
         ui.label(action,(x+300,y),"#c4d2b8",1.0,"right")
-    ui.label("H or Esc to close",(800,40),"#9bbab6",.9)
+    ui.label("H to close",(800,40),"#9bbab6",.9)
     ui.end_canvas()
     settings.buttons(ui)
 
@@ -104,8 +104,8 @@ def draw_strip(ui,session,title,status,hint,active):
     ui.label(message(ui) or hover or hotbar.notice or hint,(14,17),"#f3d9a1",.85,"right")
     ui.label("Esc: free the mouse" if controls.captured else "Mouse: click in the picture", (830,17), "#f3d9a1", .85, "right")
     over_icons = pointer is not None and pointer[0]>ICONS_LEFT
-    left,right = controls.capture(ui,session,active and not session.show_help
-                                  and (controls.captured or not over_icons))
+    left,right = controls.capture(ui,session,active
+                                  and (controls.captured or not session.show_help and not over_icons))
     ui.end_canvas()
     if left and session.interact():
         changed = True

@@ -30,9 +30,10 @@ class Panel:
     def __init__(self):
         self.down = False
 
-    def begin(self, ui, wide, high, background=None):
+    def begin(self, ui, wide, high, background=None, fill=False):
+        """`fill`: the drawing takes the room there is, its shape being about this one."""
         self.ui, self.wide, self.high = ui, wide, high
-        ui.begin_canvas((0, wide), (0, high), height=high / wide, background=background, mouse=True)
+        ui.begin_canvas((0, wide), (0, high), height=None if fill else high / wide, background=background, mouse=True)
         pointer = ui.mouse()
         self.pointer = (pointer[0], high - pointer[1]) if pointer else None
         pressed = bool(pointer and pointer[2])
@@ -133,6 +134,18 @@ class Toolbar(Panel):
         """A line under the buttons, smaller when it is long."""
         room = MESSAGE if y == LINE else WIDE - 10
         self.text(text, 0, y, color, min(.86, room / (9.6 * len(text) + 1)))
+
+    def caption_lines(self, text, color):
+        """The words of a scene, on as many lines as they need."""
+        size, lines = 1.45, [""]
+        most = (WIDE - 340) / (LETTER * .92 * size)
+        most = min(most, len(text) / math.ceil(len(text) / most) + 9)       # lines of about the same length
+        for word in text.split():
+            if len(lines[-1]) + len(word) >= most:
+                lines.append("")
+            lines[-1] = f"{lines[-1]} {word}".strip()
+        for n, line in enumerate(lines):
+            self.text(line, WIDE / 2, HIGH / 2 - 4 + 32 * (n - (len(lines) - 1) / 2), color, size, "center")
 
     def figures(self, *lines):
         for n, (text, color) in enumerate(lines):

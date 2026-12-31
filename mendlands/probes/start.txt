@@ -14,7 +14,7 @@ click 960 856
 wait 200
 channels "{out}/values.txt" film
 shot {out}/film.png
-click 960 500
+key escape
 wait 60
 channels "{out}/values.txt" game
 shot {out}/game.png
