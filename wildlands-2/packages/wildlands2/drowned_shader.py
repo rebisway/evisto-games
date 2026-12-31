@@ -254,6 +254,8 @@ vec4 shade(vec3 q, vec3 normal, vec2 uv) {
     vec3 color=solid.rgb;
     float away=distance(p,eye);
     d=(p-eye)/max(away,.001);
+    // The lights which show the way pierce the water.
+    if(item==9 && param[1].a<.99) away=min(away,6.+.02*away);
     float under=level-p.y, sunk=level-eye.y;
     float dry=dryShare(room,eye,p);
     bool sheltered=room>0 && all(greaterThan(p,LOWER[max(room,1)-1]-.05)) && all(lessThan(p,UPPER[max(room,1)-1]+.05));

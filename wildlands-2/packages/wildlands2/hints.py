@@ -1,5 +1,6 @@
 """Help on request, in three steps: a clue, the place to go, then the solution."""
 
+from . import settings
 from .awakening import Awakening
 
 DEFAULT = "Stand at the golden beam and press E / Y."
@@ -149,6 +150,7 @@ class Help:
     def __init__(self):
         self.level = 0
         self.key = None
+        self.placed = False      # whether the help shows the place
 
     def current(self, session):
         """Text and target to show, or None. A new objective hides the help."""
@@ -156,16 +158,28 @@ class Help:
         key = goal and goal[:2]
         if key != self.key:
             self.key, self.level = key, 0
+        self.placed = False
         if not self.level or not goal:
             return None
         clue, solution = HINTS[goal[0]][goal[1]]
-        text = (clue, "Go to the golden beam.", solution or DEFAULT)[self.level-1]
-        return text, goal[2] if self.level > 1 else None
+        world = session.world
+        return self.page(session, world.steps[world.step]["objective"] if isinstance(world, Awakening) else world.status(),
+                         clue, solution, lambda: goal[2])
+
+    def page(self, session, objective, clue, solution, place):
+        """Text and target of the present level. The objective comes first when the bottom line does not give it."""
+        pages = [(clue, False), ("Go to the golden beam.", True), (solution or DEFAULT, True)]
+        if settings.guidance(session) != settings.GUIDED:
+            pages.insert(0, (objective, False))
+        text, shown = pages[min(self.level, len(pages))-1]
+        self.placed = shown
+        return text, place() if shown else None
 
     def ask(self, session):
         """Next level, then hide."""
+        told = settings.guidance(session)
         self.current(session)
-        self.level = (self.level+1) % 4 if self.key else 0
+        self.level = (self.level+1) % (4 if told == settings.GUIDED else 5) if self.key and told != settings.EXPLORATION else 0
 
 
 def beam(ui, session, cell):

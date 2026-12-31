@@ -4,6 +4,7 @@ import math
 import time
 from textwrap import wrap
 
+from . import settings
 from .campaign import GROUND, SAVE_KEY, SIZE
 from .drowned import CANVAS, CORAL, DECK, GLOW, LAMP, PAVE, ROOFTOP, RUST, TOWER, WEED, YELLOW
 from .drowned import MEADOW as PASTURE
@@ -23,6 +24,7 @@ from .world import ACTIVE, COPPER, GRASS, IRON, LIT, PLANK, STATION, STONE, WATE
 TILE = 16                    # blocks on the side of a tile, explored as a whole
 SECRETS = {"wildlands2_orma_world": ORMA, "wildlands2_realms_world": REALMS, "wildlands2_drowned_world": DROWNED,
            "wildlands2_mechanical_world": MECHANICAL, "wildlands2_lighthouse_world": LIGHTHOUSE}
+RING = "#7fd8c4"            # open rings of the builders
 MARKS = 8                    # markers of the player
 SPANS = (100, 200, 400, 800) # blocks across the map
 COLUMNS, ROWS = 200, 136
@@ -157,6 +159,8 @@ def places(session):
 
 def goal(session):
     """Place of the present objective, or None when it has to be found."""
+    if settings.guidance(session) != settings.GUIDED and not session.help.placed:
+        return None
     if session.save_key == SAVE_KEY:
         found = objective(session)
         if not found:
@@ -371,6 +375,20 @@ class Atlas:
                 ui.polygon([(point[0]+a*30, point[1]+b*15) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
                            fill="#122427", color=color)
                 ui.label(name, point, color, 1.)
+        from . import passages       # which needs the models, and they need the map
+
+        for x, z, opened, behind in passages.spots(session):
+            # A dark ring shows once its place is explored.
+            point = spot(x, z)
+            if shown(point, 14) and (opened or (int(x)//TILE, int(z)//TILE) in journey.seen):
+                ui.circle(point, 10, "#122427", 7)
+                ui.circle(point, 10, RING if opened else "#8a9aa0", 4)
+                if opened and shown(point, 130):
+                    name = translate(passages.WORLDS[behind][1])
+                    half, y = 12+5.4*len(name), point[1]-32
+                    ui.polygon(((point[0]-half, y-14), (point[0]+half, y-14), (point[0]+half, y+14), (point[0]-half, y+14)),
+                               fill="#122427", color=RING)
+                    ui.label(name, (point[0], y), RING, 1.)
         rover = getattr(session.world, "rover", None)
         if rover:
             point = spot(rover[0], rover[2])
@@ -434,6 +452,8 @@ class Atlas:
         for y, color, name in ((112, "#ffd257", "Objective"), (82, "#62c4f0", "Marker"), (52, "#c79bf0", "Secret")):
             ui.circle((1078, y), 7, fill=color)
             ui.label(name, (1100, y), "#9bbab6", 1., "right")
+        ui.circle((1308, 112), 7, RING, 3)
+        ui.label("Ring of the builders", (1330, 112), "#9bbab6", 1., "right")
 
 
 def box(ui, x, y, w, h, lit, fill="#1c303c"):

@@ -104,7 +104,13 @@ def use(session):
 
 def arrive(session, onward):
     """Set the player in front of the ring which answers the one just crossed, when it is awake."""
-    if session.save_key in RINGS and session.world.over:
+    if session.save_key == SAVE_KEY:
+        district = session.campaign.districts[SANCTUARY]
+        if district.quest.stage == 10:
+            x, y, z = district.position(district.quest.layout["portal"])
+            session.position, session.world = [x+.5, float(y), z-2.5], district.quest
+            session.yaw, session.controls.pitch = math.pi, -.02
+    elif session.save_key in RINGS and session.world.over:
         x, y, z = RINGS[session.save_key][not onward]
         yaw = toward(session, not onward)
         session.position = [x+.5+2.4*math.sin(yaw), float(y), z+.5+2.4*math.cos(yaw)]
@@ -115,6 +121,18 @@ def portal(session):
     """Whether the player of the valley stands at the open portal."""
     x, _, z = session.campaign.districts[SANCTUARY].position(session.world.layout["portal"])
     return math.hypot(session.position[0]-x-.5, session.position[2]-z-.5) < REACH
+
+
+def spots(session):
+    """Rings for the map, as (x, z, whether it is open, index of the world behind it)."""
+    if session.save_key == SAVE_KEY:
+        district = session.campaign.districts[SANCTUARY]
+        if district.quest.stage < 10:
+            return []
+        x, _, z = district.position(district.quest.layout["portal"])
+        return [(x+.5, z+.5, True, 1)]
+    return [(x+.5, z+.5, session.world.over, leads(session, onward))
+            for onward, (x, _, z) in enumerate(RINGS.get(session.save_key, ()))]
 
 
 # Drawing.

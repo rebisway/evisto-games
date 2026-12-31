@@ -55,6 +55,8 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
         float density=pow(max(0.,1.-r*(.92+.16*wave)),2.1)*1.9*(.92+.08*sin(t*2.3));
         opacity=min(1.,density);
         vec3 light=mix(vec3(1.,.60,.18),vec3(1.,.85,.48),smoothstep(.75,.3,r));
+        // The draw may give its own colour.
+        if(min(param[1].r,min(param[1].g,param[1].b))<.99) light=param[1].rgb*mix(.75,1.,smoothstep(.75,.3,r));
         return vec4(mix(light,vec3(1.,.98,.88),smoothstep(.36,.05,r)),1.);
     }
     if(item==20 || item==21) {
@@ -141,6 +143,8 @@ vec4 shade(vec3 p, vec3 normal, vec2 uv) {
     if(item==16) color=mix(vec3(.12,.22,.35),vec3(.31,.44,.55),detail);
     if(item==17) color=mix(vec3(.36,.20,.11),vec3(.81,.59,.37),detail);
     if(item==18) color=mix(vec3(.27,.29,.34),vec3(.54,.56,.52),detail);
+    // Clothes take the colour of the draw, unless it is white.
+    if((item==16 || item==18) && min(param[1].r,min(param[1].g,param[1].b))<.99) color=param[1].rgb*(item==16?.3+.42*detail:.18+.3*detail);
     if(param[3].w>79. && item>=16 && item<=18) {
         float beam=.45+.45*sin(p.y*59.-param[0].w*8.);
         if(beam<.18) discard;

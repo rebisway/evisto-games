@@ -7,11 +7,12 @@ from .atlas import Journey
 from .building import LABELS, Build
 from .controls import Controls
 from .dust import Dust
-from . import footing, passages
+from . import footing, passages, settings
+from .signs import Board
 from .fabrics import Fabrics
 from .hoists import Hoists
 from .flags import Flags
-from .hints import DEFAULT, Help
+from .hints import Help
 from .hotbar import SLOT_KEYS, Hotbar
 from .hud import COMMANDS, draw_help, draw_strip
 from .i18n import translate, tr
@@ -168,11 +169,12 @@ class Guide(Help):
         key = (story.index, story.step)
         if key != self.key:
             self.key, self.level = key, 0
+        self.placed = False
         if not self.level or story.over:
             return None
         task = story.current
-        text = (task.clue, "Go to the golden beam.", task.solution or DEFAULT)[self.level-1]
-        return text, session.route(task.target(story, session.position), session.position) if self.level > 1 else None
+        return self.page(session, task.goal, task.clue, task.solution,
+                         lambda: session.route(task.target(story, session.position), session.position))
 
 
 class Stores(Workshop):
@@ -245,6 +247,7 @@ class Expedition:
         self.fabrics, self.hoists, self.stage = Fabrics(), Hoists(), Stage()
         self.workshop, self.hotbar = Stores(), plot.belt(saved.get("quick_slot"))
         self.help = Guide()
+        self.board = Board()
         self.show_help = self.overlook = self.journal = self.previous_y = False
         self.scene = None        # (mission, seconds) of a closing scene
         self.ending = math.inf   # length of the finale, which the scene of the ring follows
@@ -399,6 +402,9 @@ class Expedition:
             story.extension.draw(story, brush, self.position, False)
         self.plot.extras(brush, self)
         passages.draw(self, brush)
+        if self.scene is None:
+            self.board.update(self)
+            draws.extend(self.board.draws(ui, self, lambda place: params))
         draws.extend(self.motion.draws(ui, self))
         self.hoists.close(ui)
         return draws
@@ -649,6 +655,8 @@ class Expedition:
         story = self.world
         if story.over:
             return translate(story.current.goal)
+        if settings.guidance(self) != settings.GUIDED:
+            return f"{story.step+1}/{len(story.mission.tasks)}"
         return tr('{0}/{1}  {2}', story.step+1, len(story.mission.tasks), story.current.goal)
 
     def hint(self):
@@ -659,9 +667,13 @@ class Expedition:
         if isinstance(task, Build):
             parts.append(translate("G  Place  |  F  Take back"))
             if not story.over:
-                parts.append(translate("N  Plan"))
+                if settings.guidance(self) != settings.EXPLORATION:
+                    parts.append(translate("N  Plan"))
             else:
                 parts.append(translate("R  Replay the finale"))
+        elif settings.guidance(self) != settings.GUIDED:
+            if story.drone:
+                parts.append(translate("Space up / C down"))
         elif task.guided:
             place = story.drone or self.position
             target = self.route(task.target(story, place), place)
@@ -711,7 +723,7 @@ class Expedition:
             if (ui.button(f"{number}{translate(task.labels.get(piece, LABELS[piece]))}{mark}") or index < 6 and ui.key(str(index+1))) and playing:
                 task.piece = piece
         ui.text("  |  ".join(f"{translate(label)} {value}/{wanted}" for label, value, wanted in task.report()))
-        if playing and ui.key("n") and task.follow_plan(self.world, self.position):
+        if playing and settings.guidance(self) != settings.EXPLORATION and ui.key("n") and task.follow_plan(self.world, self.position):
             self.progressed()
             self.store(ui)
 

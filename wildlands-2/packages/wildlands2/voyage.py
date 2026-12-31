@@ -392,7 +392,7 @@ class Voyage(Expedition):
         if self.overlook:
             return text
         if self.swimming or story.driving and craft(story) == "sub":
-            text += "  |  "+tr("Space up / C down")
+            text = "  |  ".join(part for part in (text, tr("Space up / C down")) if part)
         return text
 
 
