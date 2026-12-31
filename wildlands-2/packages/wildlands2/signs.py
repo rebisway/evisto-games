@@ -5,6 +5,8 @@ signs of the action. The content comes from the objective, so that each new miss
 """
 
 from collections import Counter
+from functools import lru_cache
+from itertools import groupby
 import math
 import re
 
@@ -26,62 +28,74 @@ CLEAR = 5.                   # least distance to the player when a board appears
 EYE = 1.6                    # height of the eyes of the player
 AFAR = 40.                   # beyond it, the view of the player does not matter yet
 
-# Drawings: colour, then rows from the top.
+GRAIN = 20                   # squares on a side of a drawing
+PENS = dict(zip("wnspogkecfvm", range(BASE, BASE+12)))
+# Drawings, in layers: ink (- cuts out), then c disc (centre, radius), r rectangle (two corners), p polygon,
+# or l line (width, points). The y axis goes down.
 ICONS = {
-    "hand": (CREAM, ".#.#.#.", ".#.#.#.", ".#####.", "######.", "######.", ".#####.", "..###.."),
-    "hammer": (PINE, "#####..", "######.", "#####..", "..#....", "..#....", "..#....", "..#...."),
-    "arrow": (GOLD, "...#...", "...##..", "######.", "#######", "######.", "...##..", "...#..."),
-    "gear": (COPPER, ".#.#.#.", "#######", ".##.##.", "###.###", ".##.##.", "#######", ".#.#.#."),
-    "drop": (CYAN, "...#...", "...#...", "..###..", ".#####.", ".#####.", ".#####.", "..###.."),
-    "bolt": (GOLD, "...###.", "..###..", ".####..", "..####.", "...##..", "..##...", ".#....."),
-    "sun": (GOLD, "#..#..#", ".#...#.", "..###..", "#.###.#", "..###..", ".#...#.", "#..#..#"),
-    "lamp": (GOLD, "..###..", ".#####.", ".#####.", ".#####.", "..###..", ".......", "..###.."),
-    "leaf": (GREEN, "....###", "..#####", ".#####.", ".#####.", ".####..", "##.....", "#......"),
-    "tree": (GREEN, "..###..", ".#####.", "#######", ".#####.", "...#...", "...#...", "..###.."),
-    "flower": (VIOLET, "..#.#..", ".#####.", "..#.#..", "...#...", ".#.#.#.", "..###..", "...#..."),
-    "fire": (ORANGE, "...#...", "..##...", ".###.#.", ".#####.", "#######", "#######", ".#####."),
-    "wind": (PALE, "..##...", "....#..", "#####..", ".......", "######.", "......#", "....##."),
-    "crystal": (CYAN, "...#...", "..###..", ".#####.", "#######", ".#####.", "..###..", "...#..."),
-    "ore": (COPPER, ".......", "..##...", ".####.#", "#######", "#######", ".#####.", "......."),
-    "eye": (PALE, ".......", ".#####.", "#..#..#", "#.###.#", "#..#..#", ".#####.", "......."),
-    "search": (PALE, ".###...", "#...#..", "#...#..", "#...#..", ".###...", "....##.", ".....##"),
-    "path": (CREAM, ".....##", ".....##", "...#...", "..#....", "..#....", "##.....", "##....."),
-    "note": (VIOLET, "..#####", "..#...#", "..#...#", "..#...#", "###.###", "###.###", "......."),
-    "scales": (GOLD, "...#...", "#######", "#..#..#", "#..#..#", "##.#.##", "...#...", ".#####."),
-    "dial": (PALE, "..###..", ".#...#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."),
-    "clock": (CREAM, ".#####.", ".#...#.", "..#.#..", "...#...", "..###..", ".#####.", ".#####."),
-    "switch": (GREEN, ".#####.", ".#...#.", ".#.#.#.", ".#.#.#.", ".#####.", "..###..", "..###.."),
-    "pipe": (SLATE, "##.....", "#####..", "######.", "...###.", "...###.", "...####", ".....##"),
-    "crate": (PINE, "#######", "##...##", "#.#.#.#", "#..#..#", "#.#.#.#", "##...##", "#######"),
-    "up": (GOLD, "...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."),
-    "down": (GOLD, "..###..", "..###..", "..###..", "#######", ".#####.", "..###..", "...#..."),
-    "fish": (CYAN, ".......", "..###.#", ".#.####", "######.", ".######", "..###.#", "......."),
-    "wave": (CYAN, ".......", ".#...#.", "#.#.#.#", "...#...", ".#...#.", "#.#.#.#", "...#..."),
-    "boat": (PINE, "...#...", "...##..", "...###.", "...#...", "#######", ".#####.", "......."),
-    "house": (COPPER, "...#...", "..###..", ".#####.", "#######", ".##.##.", ".##.##.", ".##.##."),
-    "tower": (PALE, "..###..", "..#.#..", "..###..", "...#...", "..###..", "..###..", ".#####."),
-    "door": (PINE, ".#####.", ".#####.", ".#####.", ".####..", ".#####.", ".#####.", ".#####."),
-    "bed": (CYAN, "#......", "#......", "###....", "#######", "#######", "#.....#", "#.....#"),
-    "roof": (SLATE, "...#...", "..###..", ".##.##.", "##...##", ".......", ".......", "......."),
-    "wall": (SLATE, "###.###", "###.###", ".......", "#.###.#", "#.###.#", ".......", "###.###"),
-    "person": (CREAM, "..###..", "..###..", "...#...", ".#####.", "..###..", "..#.#..", "..#.#.."),
-    "page": (CREAM, ".#####.", ".#...#.", ".#####.", ".#...#.", ".#####.", ".#...#.", ".#####."),
-    "star": (GOLD, "...#...", "...#...", ".#####.", "..###..", ".##.##.", ".#...#.", "......."),
-    "moon": (PALE, "..###..", ".##....", "##.....", "##.....", "##.....", ".##....", "..###.."),
-    "heart": (ORANGE, ".##.##.", "#######", "#######", ".#####.", "..###..", "...#...", "......."),
-    "pair": (GREEN, "###....", "#.#....", "###....", "...#...", "....###", "....#.#", "....###"),
-    "puzzle": (CREAM, "..#....", ".###...", "######.", "#######", "######.", "######.", "......."),
-    "hook": (SLATE, "...#...", "...#...", "...#...", "...##..", ".#..##.", ".#...#.", "..###.."),
-    "animal": (PINE, "#.#....", "###....", "####...", "..#####", "..####.", "..#..#.", "..#..#."),
-    "train": (SLATE, ".#.....", ".#.###.", "###.#..", "#######", "#######", "#######", ".##.##."),
-    "bridge": (PINE, ".......", ".......", "#######", "#######", "##...##", "#.....#", "#.....#"),
-    "link": (GOLD, ".##....", "#..#...", "#..##..", ".##..#.", "..##..#", "...#..#", "....##."),
-    "robot": (SLATE, "...#...", ".#####.", ".#.#.#.", ".#####.", "..###..", "#######", "..#.#.."),
-    "drill": (SLATE, "#######", ".#####.", "..###..", "..###..", "...#...", "...#...", "...#..."),
-    "check": (GREEN, "......#", ".....##", "#...##.", "##.##..", ".###...", "..#....", "......."),
-    "rocket": (PALE, "...#...", "..###..", "..#.#..", "..###..", ".#####.", ".#.#.#.", "...#..."),
-    "bee": (GOLD, "..#.#..", ".##.##.", "..###..", ".#####.", "..###..", ".#####.", "...#..."),
-    "shadow": (VIOLET, "..###..", ".#####.", ".#.#.#.", ".#####.", ".#####.", ".#####.", ".#.#.#."),
+    "hand": "m r 5 4 7 12;m r 8 2 10 12;m r 11 2 13 12;m r 14 4 16 12;m r 5 10 16 16;m r 7 16 14 19;m l 2.6 3 10 6 14",
+    "hammer": "w l 2.6 5 18 12 8;s p 6 3 14 2 19 7 16 10 12 7 7 7",
+    "arrow": "g r 1 8 11 12;g p 10 3 19 10 10 17",
+    "gear": "o l 3 10 1 10 19;o l 3 1 10 19 10;o l 3 3.6 3.6 16.4 16.4;o l 3 3.6 16.4 16.4 3.6;o c 10 10 7;- c 10 10 3",
+    "drop": "c c 10 13 6;c p 10 1 15.4 10.5 4.6 10.5;p l 1.4 7 13 8 15.5",
+    "bolt": "g p 12 1 4 11 9 11 7 19 16 8 11 8 14 1",
+    "sun": "g l 1.8 10 0 10 20;g l 1.8 0 10 20 10;g l 1.8 3 3 17 17;g l 1.8 3 17 17 3;- c 10 10 6.6;g c 10 10 5",
+    "lamp": "g c 10 8 6;g r 7 12 13 14;s r 7 14 13 15;s r 7 16 13 17;s r 8 18 12 19;m l 1.2 8 7 9 9.5 10 7 11 9.5 12 7",
+    "leaf": "e p 18 2 8 3 3 8 3 14 6 17 12 17 17 12;w l 1.6 1 19 13 7",
+    "tree": "w r 8.5 13 11.5 19;e p 10 0 16 7 4 7;e p 10 4 17 11 3 11;e p 10 8 18 15 2 15",
+    "flower": "e l 1.6 10 10 10 19;e p 10 17 16 13 15 17;v c 10 3.5 2.8;v c 5.8 6.5 2.8;v c 14.2 6.5 2.8;v c 7.4 11 2.8;v c 12.6 11 2.8;g c 10 7.4 2.4",
+    "fire": "f c 10 13 6;f p 11 0 16 11 4.5 11;f p 4 5 8 12 4 13;g c 10 15 3.4;g p 10 7 13 14 7 14",
+    "wind": "p l 2 1 7 12 7 14 5 13 2.5 10.5 2.5;p l 2 1 11 17 11 19 8.5 17.5 6;p l 2 1 15 11 15 13 17 11 19 9 18.4",
+    "crystal": "c p 10 0 16 6 13 19 7 19 4 6;p p 10 0 12 7 10 18 8 7",
+    "ore": "s p 3 9 8 3 15 5 18 12 15 17 5 17 2 14;f c 7 9 1.8;f c 13 9 2;f c 9 14 1.8",
+    "eye": "p p 0 10 5 5 10 3.6 15 5 20 10 15 15 10 16.4 5 15;c c 10 10 4.6;k c 10 10 2.2",
+    "search": "w l 3.4 12 12 18 18;p c 8 8 7;c c 8 8 4.8;p l 1.4 5.4 7.6 7.6 5.4",
+    "path": "n l 3.6 2 18 9 16 6 11 13 8 11 3;f p 11 1 19 3.5 11 6;p r 10 0 12 9",
+    "note": "v l 1.8 7 15 7 3 16 2 16 13;v l 3 7 4 16 3;v c 5 15.5 3;v c 14 13.6 3",
+    "scales": "g r 9 2 11 17;g l 1.8 2 5 18 5;g r 5 17 15 19;o p 0 12 8 12 6 15 2 15;o p 12 12 20 12 18 15 14 15;p l .9 4 5 1 12;p l .9 4 5 7 12;p l .9 16 5 13 12;p l .9 16 5 19 12",
+    "dial": "g l 1.8 2 15 4 13;g l 1.8 1 8 4 9;g l 1.8 5 2 7 5;g l 1.8 15 2 13 5;g l 1.8 19 8 16 9;g l 1.8 18 15 16 13;s c 10 11 6.4;p c 10 11 4.8;f l 2.2 10 11 13.4 6.4",
+    "clock": "n c 10 10 9.5;m c 10 10 7.6;k l 1.8 10 4 10 10 14 12",
+    "switch": "s r 5 1 15 19;k r 7 3 13 17;e r 7.6 3.6 12.4 10;p r 9 5 11 8",
+    "pipe": "s l 5 0 5 10 5 10 15 20 15;c l 1.8 0 5 10 5 10 15 20 15;p r 2 1 4 9;p r 16 11 18 19",
+    "crate": "n r 1 1 19 19;w r 3 3 17 17;n l 2.4 3 3 17 17;n l 2.4 3 17 17 3",
+    "up": "g p 10 1 18 10 2 10;g r 7 9 13 19",
+    "down": "g p 10 19 18 10 2 10;g r 7 1 13 11",
+    "fish": "c p 1 10 6 5.4 11 5.4 15 10 11 14.6 6 14.6;c p 13 10 19 4 18 10 19 16;k c 5.4 9 1.2;p l 1 9 7 10 10 9 13",
+    "wave": "c l 2.2 0 7 3 4 7 7 10 4 13 7 17 4 20 7;c l 2.2 0 13 3 10 7 13 10 10 13 13 17 10 20 13;c l 2.2 0 19 3 16 7 19 10 16 13 19 17 16 20 19",
+    "boat": "n p 0 13 20 13 16 19 4 19;w r 9 1 11 13;m p 12 2 18 11 12 11;m p 8 4 8 11 3 11",
+    "house": "m r 4 9 16 19;o p 10 1 19 10 1 10;w r 8 13 12 19;c r 13 12 15 14",
+    "tower": "p p 7 5 13 5 15 19 5 19;s r 5 4 15 6;g r 8 1 12 4;k r 9 8 11 10;k r 8.6 14 11.4 19",
+    "door": "p r 3 0 17 20;w r 5 2 15 20;n r 6 4 14 10;n r 6 12 14 18;g c 13 11 1.2",
+    "opened": "p r 3 0 17 20;k r 5 2 15 20;e p 5 2 9 5 9 20 5 20",
+    "bed": "n r 0 5 2 18;n r 18 9 20 18;c r 2 11 18 15;m r 2 8 8 11;c r 8 9 18 11",
+    "roof": "o l 3.4 0 13 10 4 20 13;s r 4 13 6 18;s r 14 13 16 18",
+    "wall": "s r 0 2 20 18;k r 0 7 20 8;k r 0 12 20 13;k r 9 2 10 7;k r 4 8 5 12;k r 14 8 15 12;k r 9 13 10 18",
+    "person": "m c 10 4 3.6;c p 6 8 14 8 16 14 4 14;n r 6 13 9.4 20;n r 10.6 13 14 20",
+    "page": "m r 3 1 17 19;k r 5 4 15 5;k r 5 8 15 9;k r 5 12 13 13;f c 13 16 1.4",
+    "star": "g p 10 0 12.6 7 20 7.4 14 12 16.4 19.4 10 15 3.6 19.4 6 12 0 7.4 7.4 7",
+    "moon": "p c 9 10 9;- c 13.4 8 7.4",
+    "heart": "f c 5.6 6.6 5;f c 14.4 6.6 5;f p 1.4 9.4 18.6 9.4 10 19;g c 5.6 5.6 1.6",
+    "pair": "e r 0 5 7 15;g r 13 5 20 15;p l 2 7.6 10 12.4 10;p p 7 10 10 7 10 13;p p 13 10 10 7 10 13",
+    "puzzle": "m r 1 6 14 19;m c 7.5 5 3;f r 14 6 20 19;m c 15 12.5 2.8",
+    "hook": "s r 8.6 0 11.4 8;s l 2.8 10 8 14 11 13 16 9 18 5 15;g r 6 5 14 8",
+    "animal": "n r 5 8 16 14;n r 1 4 6 9;n p 1 5 2 0 4 4;n p 4 5 6 0 7 5;n r 5 14 7 19;n r 14 14 16 19;n l 1.6 15 9 19 6;k c 3 6 .9",
+    "train": "s r 7 7 20 14;o r 13 1 20 8;c r 15 3 18 6;s r 8 2 10 7;k c 4 16 2.8;k c 10.5 16 2.8;k c 16.5 16 2.8;s r 1 9 7 14;p c 4 16 1.4;p c 10.5 16 1.4;p c 16.5 16 1.4",
+    "bridge": "n r 0 7 20 10;s c 10 19 9;- c 10 19 6.4;s r 0 10 3 19;s r 17 10 20 19;w r 0 4 20 5;w r 2 4 3 7;w r 9 4 11 7;w r 17 4 18 7",
+    "link": "g c 6 10 5.4;- c 6 10 3;o c 14 10 5.4;- c 14 10 3;g l 2.2 9 5.6 11.2 8",
+    "robot": "s r 4 6 16 14;c r 6 8 9 11;c r 11 8 14 11;s r 9 2 11 6;f c 10 2 1.8;p r 5 15 15 20;s r 1 15 4 19;s r 16 15 19 19",
+    "drill": "g r 5 0 15 5;s p 4 5 16 5 10 20;k l 1.2 5 8 14 10;k l 1.2 7 12 12.4 13.6",
+    "check": "e l 3.6 2 11 8 17 18 4",
+    "rocket": "p p 10 0 14 6 14 14 6 14 6 6;c c 10 7 2;o p 6 10 2 16 6 15;o p 14 10 18 16 14 15;f p 7 15 13 15 10 20",
+    "bee": "p c 6 5.4 4;p c 14 5.4 4;g c 10 12 6;k r 4 9.6 16 11.2;k r 4 13 16 14.6;g r 9 3 11 6",
+    "shadow": "v c 10 8 7.4;v r 2.6 8 17.4 17;v p 2.6 16 8 16 5 20;v p 7 16 13 16 10 20;v p 12 16 17.4 16 15 20;g c 7.4 8 1.6;g c 12.8 8 1.6",
+    "on": "s r 2 15 18 19;e l 3 10 15 15 4;e c 15.4 3.6 3",
+    "off": "s r 2 15 18 19;f l 3 10 15 5 4;f c 4.6 3.6 3",
+    "lit": "g l 1.6 0 8 20 8;g l 1.6 2 0 18 16;g l 1.6 18 0 2 16;- c 10 8 7.4;g c 10 8 5.4;s r 7.4 14 12.6 15.4;s r 7.4 16.4 12.6 17.8",
+    "dark": "s c 10 8 5.4;k c 10 8 4;s r 7.4 14 12.6 15.4;s r 7.4 16.4 12.6 17.8",
+    "step": "m p 4 2 10 2 10 8 17 10 17 13 4 13;g r 1 16 19 19",
+    "leg": "s r 6 0 11 7;g c 8.5 8 3;s r 6 9 11 16;s p 5 15 11 15 18 18 18 20 5 20",
+    "socle": "c c 10 4 3.6;s r 3 9 17 12;p r 5 12 15 17;s r 3 17 17 20",
+    "crucible": "f r 4 4 16 8;s p 2 6 18 6 15 16 5 16;s r 5 17 15 19;f p 5 6 15 6 12 9 8 9",
 }
 DIGITS = ("####.##.##.####", ".#.##..#..#.###", "###..#####..###", "###..####..####", "#.##.####..#..#",
           "####..###..####", "####..####.####", "###..#..#..#..#", "####.#####.####", "####.####..####")
@@ -124,7 +138,7 @@ CONTENTS = {"bed": "bed", "battery": "bolt", "recycler": "wind", "service": "swi
 INKS = {"wall": PALE, "pillar": PALE, "glass": CYAN, "door": GOLD, "tray": GREEN, "soil": GREEN, "slab": SLATE, "track": SLATE, "deck": PINE,
         "basin": CYAN, "dam": PALE, "firebrick": COPPER, "bed": ORANGE, "battery": GOLD, "recycler": CYAN, "service": VIOLET, "beacon": GOLD,
         "hive": GOLD, "fern": GREEN, "palm": GREEN, "bulb": VIOLET, "reed": GREEN, "flower": VIOLET, "lamp": GOLD, "plank": PINE, "post": PALE}
-# Boards of the other worlds whose objective says too little through its kind and its words.
+# Boards of the other worlds whose objective says too little through its kind and its words. None starts a second line.
 STORY = {
     "B01.10": ("hand", "lamp", "clock"), "B02.5": ("hand", "crate", 3), "B02.8": ("wind", "arrow", "bolt"), "B02.10": ("hand", "bolt"),
     "B03.2": ("search", "drop", 4), "B03.8": ("hand", "drop", "check"), "B03.10": ("hand", "drop", "house"), "B04.8": ("hand", "leaf", "clock"),
@@ -137,19 +151,19 @@ STORY = {
     "C03.1": ("path", "fire"), "C03.9": ("hand", "door"), "C03.10": ("link", "fire", "star"), "C04.4": ("search", "wind", 3),
     "C04.10": ("hand", "wind", "star"), "C05.10": ("hand", "sun", "star"), "C06.10": ("hand", "shadow", "star"), "C07.2": ("hand", "fire"),
     "C07.10": ("hand", "ore", "star"), "C08.9": ("hand", "drop", "leaf"), "C08.10": ("hand", "leaf", "star"), "C09.3": ("dial", "sun"),
-    "C09.6": ("eye", "clock"), "C09.10": ("hand", "clock", "star"), "C10.1": ("path", "star", 9), "C10.5": ("pipe", "arrow", "heart"),
-    "C10.6": ("star", "pair", "hammer"), "C10.7": ("dial", "scales", 9), "C10.9": ("hand", "scales", "clock"),
+    "C09.6": ("eye", "clock"), "C09.10": ("hand", "clock", "star"), "C10.1": ("path", "star", 9),
+    "C10.6": ("star", "pair", "hammer"), "C10.9": ("hand", "scales", "clock"),
     "D01.10": ("hammer", "house", "up", "wave"), "D02.4": ("hammer", "crate"), "D03.4": ("wave", "search", "boat"), "D04.1": ("search", "tower", 3),
     "D04.5": ("hammer", "wall", 3), "D06.10": ("wave", "search", "down"), "D07.6": ("eye", "note", "hand"), "D08.4": ("drop", "arrow", "person"),
-    "D08.10": ("hand", "link", "down"), "D09.7": ("link", "page"), "D10.1": ("search", "wave", 3), "D10.6": ("hammer", "path", 2),
+    "D08.10": ("hand", "link", "down"), "D10.1": ("search", "wave", 3), "D10.6": ("hammer", "path", 2),
     "D10.7": ("search", "house", "wave"), "D10.10": ("hand", "wave", "down"),
     "E01.9": ("link", "gear", "up"), "E01.10": ("hand", "gear", "door", "up"), "E02.3": ("gear", "pair"), "E02.4": ("gear", "arrow", "gear", 2),
     "E02.7": ("dial", "drop", 6, "gear", 12), "E02.8": ("gear", "pipe", "tree"), "E02.9": ("hand", "tree", 5), "E03.4": ("pair", "dial", "fire"),
     "E03.5": ("fire", "dial", "check"), "E03.9": ("pipe", "train"), "E04.5": ("bolt", "arrow", "house"), "E04.8": ("hand", "lamp", "house", 4),
-    "E05.1": ("hand", "eye", 2), "E05.4": ("switch", "pair", "lamp"), "E05.10": ("switch", "gear", "check"), "E06.6": ("link", "robot"),
+       "E06.6": ("link", "robot"),
     "E06.8": ("search", "crate", "arrow"), "E07.4": ("switch", "train", "lamp"), "E07.7": ("hand", "gear", "up"), "E07.8": ("hammer", "tower", "link", "tower"),
     "E08.1": ("hammer", "robot", 4), "E08.4": ("pair", "eye"), "E08.5": ("page", "arrow", "robot"), "E08.10": ("bolt", "arrow", "robot", 2),
-    "E09.3": ("hammer", "hook"), "E09.5": ("gear", "robot"), "E09.9": ("dial", "robot"), "E10.2": ("hand", "bolt", 3), "E10.4": ("link", "heart"),
+    "E09.3": ("hammer", "hook"), "E09.5": ("gear", "robot"), "E09.9": ("dial", "robot"), "E10.2": ("hand", "bolt", 3),
     "E10.6": ("link", "robot", "down"), "E10.7": ("hammer", "dial"), "E10.9": ("search", "path"), "E10.10": ("hand", "robot", "up"),
     "F01.5": ("hand", "fire", "house", 4), "F01.8": ("hand", "lamp", 3), "F02.8": ("person", "arrow", "hand"), "F03.2": ("pair", "lamp"),
     "F03.4": ("hammer", "tree", 4), "F03.8": ("hand", "crystal", 3), "F04.2": ("hammer", "up", "tower", 3), "F04.3": ("hand", "lamp", "tower", 3),
@@ -169,6 +183,22 @@ STORY = {
     "F05.5": (("glowing seed", 2), "arrow", "drop"), "F05.10": (("glowing seed", 1), "arrow", "tree"), "F07.2": (("quartz piece", 12), "fire", "dial", "crystal"),
     "F07.5": (("fine pane", 6), "pair", "crystal"), "F07.7": (("safety filter", 1), "arrow", "sun"), "F09.2": (("clock module", 3), "pair", "clock"),
     "F10.7": ("hand", "sun", "bolt", 100), "F10.9": ("dial", "clock", "sun"), "F10.10": ("hand", "sun", "up"),
+    "B01.6": ("hammer", "wall", 3), "B03.3": ("page", "drop", 4, "arrow", "search"), "B04.2": ("search", "leaf", 3, "arrow", "check"),
+    "B06.2": ("search", "ore", "arrow", "drill"), "B06.7": ("dial", "gear", None, "crate", "down", "arrow", "bolt"),
+    "B06.9": ("dial", "gear", "arrow", "ore", 10), "B07.9": ("dial", None, "drop", "scales", "fire"),
+    "C05.4": ("sun", "arrow", "crystal", "arrow", "sun", 3), "C05.5": ("sun", 3, "arrow", "crystal", "arrow", "sun"), "C06.8": ("dial", "person", 3),
+    "C10.5": ("socle", 9, "pipe", "arrow", "crucible"), "C10.7": ("dial", "socle", 9, "scales"),
+    "D09.7": ("search", "page", None, "wave", "arrow", "down"), "E03.7": ("dial", "gear", 2), "E04.4": ("search", "gear", "arrow", "bolt", 10),
+    "E04.10": ("bolt", "scales", "house", 3), "E05.1": ("hand", "eye", 2, "arrow", "lamp"),
+    "E05.2": ("on", "on", "arrow", "lit", None, "on", "off", "arrow", "dark"),
+    "E05.3": ("on", "off", "arrow", "lit", None, "off", "off", "arrow", "dark"), "E05.4": ("on", "arrow", "dark", None, "off", "arrow", "lit"),
+    "E05.5": ("step", "arrow", "lit", None, "path", "arrow", "lit"), "E05.6": ("step", 3, "arrow", "lit"),
+    "E05.8": ("on", "off", "off", "arrow", "lit", None, "on", "off", "on", "arrow", "dark"),
+    "E05.9": ("person", "arrow", "opened", None, "person", "crate", "arrow", "door"),
+    "E05.10": ("on", "on", "on", "arrow", "opened", None, "off", "off", "on", "arrow", "door"), "E06.7": ("dial", "arrow", "robot", "path", 4),
+    "E06.9": ("dial", None, "gear", "scales", "gear", "scales", "gear"), "E07.2": ("pipe", "train", "arrow", "house", 2),
+    "E10.4": (1, "arrow", 2, "arrow", 3, None, "lamp", "leg", "heart"), "B09.9": ("search", "path", "arrow", "rocket"), "F05.2": ("search", "path", 3), "F09.4": ("dial", "gear", 3),
+    "F10.3": ("hammer", "crystal", 3), "F10.5": ("dial", "crystal", 3, "arrow", "sun"),
 }
 # Boards of the valley, by district and objective: icons, objects as (name, number), or numbers.
 VALLEY = {
@@ -219,6 +249,11 @@ def drawn(name):
 def content(task, story):
     """What the board of an objective shows."""
     known = STORY.get(f"{story.mission.name}.{story.step+1}") if hasattr(story, "mission") else None
+    if type(task).__name__ == "Order" and (not known or known[0] == "link"):
+        # One sign after the other, above what they make.
+        steps = [part for index in range(len(task.order)) for part in ("arrow", index+1)][1:]
+        things = [part for part in known[1:] if not isinstance(part, int)] if known else named(task.goal, ("link",))[:2]
+        return (*steps, *([None, *things] if things else ()))
     if known:
         return known
     action = ACTIONS.get(type(task).__name__)
@@ -253,13 +288,50 @@ def block(vertices, center, extent, material):
     cuboid(vertices, (-center[0], *center[1:]), extent, material)
 
 
+def covers(shape, values, x, y):
+    """Whether a shape of a drawing covers a point."""
+    if shape == "c":
+        return math.hypot(x-values[0], y-values[1]) <= values[2]
+    if shape == "r":
+        return values[0] <= x <= values[2] and values[1] <= y <= values[3]
+    points = list(zip(values[shape == "l"::2], values[1+(shape == "l")::2]))
+    if shape == "l":
+        for (a, b), (c, d) in zip(points, points[1:]):
+            along = max(0., min(1., ((x-a)*(c-a)+(y-b)*(d-b))/((c-a)**2+(d-b)**2)))
+            if math.hypot(x-a-along*(c-a), y-b-along*(d-b)) <= values[0]/2:
+                return True
+        return False
+    inside = False
+    for (a, b), (c, d) in zip(points, points[1:]+points[:1]):
+        if (b > y) != (d > y) and x < a+(y-b)*(c-a)/(d-b):
+            inside = not inside
+    return inside
+
+
+@lru_cache(None)
+def strokes(name):
+    """Rows of a drawing: (row, first column, number of columns, material)."""
+    layers = []
+    for layer in ICONS[name].split(";"):
+        ink, shape, *values = layer.split()
+        layers.append((PENS.get(ink), shape, [float(value) for value in values]))
+    layers.reverse()
+    result = []
+    for row in range(GRAIN):
+        inks = [next((ink for ink, shape, values in layers if covers(shape, values, column+.5, row+.5)), None) for column in range(GRAIN)]
+        column = 0
+        for ink, run in groupby(inks):
+            size = len(list(run))
+            if ink is not None:
+                result.append((row, column, size, ink))
+            column += size
+    return result
+
+
 def draw_icon(vertices, name, x, y, size, depth=.09):
-    ink, *rows = ICONS[name]
-    step = size/7
-    for row, line in enumerate(rows):
-        for match in re.finditer("#+", line):
-            wide = len(match[0])
-            block(vertices, (x+(match.start()+wide/2-3.5)*step, y+(3-row)*step, depth), (wide*step, step, .07), ink)
+    step = size/GRAIN
+    for row, column, wide, ink in strokes(name):
+        block(vertices, (x+(column+wide/2-GRAIN/2)*step, y+(GRAIN/2-row-.5)*step, depth), (wide*step, step, .05), ink)
 
 
 def draw_number(vertices, value, x, y, size):
@@ -287,15 +359,22 @@ def width(part):
     return .5 if part == "arrow" else .74
 
 
-def draw_parts(vertices, parts, x, y, room):
+def draw_parts(vertices, parts, x, y, room, scale=None):
     """The parts centred in the room, on two lines when they are many."""
+    if None in parts:
+        cut = parts.index(None)
+        lines = parts[:cut], parts[cut+1:]
+        scale = min(1.05, *(room/sum(map(width, line)) for line in lines))
+        for line, high in zip(lines, (.4, -.4)):
+            draw_parts(vertices, line, x, y+high, room, scale)
+        return
     total = sum(map(width, parts))
-    if total > room*1.25:
+    if scale is None and total > room*1.25:
         cut = min(range(1, len(parts)), key=lambda index: abs(sum(map(width, parts[:index]))-total/2))
         draw_parts(vertices, parts[:cut], x, y+.4, room)
         draw_parts(vertices, parts[cut:], x, y-.4, room)
         return
-    scale = min(1.05, room/total)
+    scale = scale or min(1.05, room/total)
     at = x-total*scale/2
     for part in parts:
         wide = width(part)*scale
@@ -307,7 +386,7 @@ def draw_parts(vertices, parts, x, y, room):
             if part[1] > 1:
                 draw_number(vertices, part[1], at+.76*scale, y-.1*scale, .3*scale)
         else:
-            draw_icon(vertices, part, at+wide/2, y, (.42 if part == "arrow" else .62)*scale)
+            draw_icon(vertices, part, at+wide/2, y, (.42 if part == "arrow" else .66)*scale)
         at += wide
 
 
