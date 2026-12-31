@@ -95,12 +95,12 @@ class Toolbar(Panel):
 
     def begin(self, ui):
         super().begin(ui, WIDE, HIGH)
-        self.x, self.apart, self.step, self.side = 0., STEP, STEP, SIDE
+        self.x, self.apart = 0., STEP
 
     def add(self, name, label, key=None, **look):
         """The next button. True when it is clicked, or when its key is pressed."""
-        clicked = self.button(name, f"{label} ({key})" if key else label, self.x, 1, self.side, **look)
-        self.x += self.step
+        clicked = self.button(name, f"{label} ({key})" if key else label, self.x, 1, SIDE, **look)
+        self.x += STEP
         return bool(clicked or key and len(key) == 1 and self.ui.key(key.lower()))
 
     def make_room(self, count, after):

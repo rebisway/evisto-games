@@ -16,9 +16,13 @@ key h
 wait 20
 key o
 wait 40
-move 1117 106
+move 729 104
 wait 10
-click 1117 106
+click 729 104
+wait 20
+move 930 104
+wait 10
+click 930 104
 wait 30
 move 615 624
 wait 20

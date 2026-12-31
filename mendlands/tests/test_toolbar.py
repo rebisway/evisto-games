@@ -9,8 +9,8 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 from mendlands.model import World
 from mendlands.places import TO_BUILD
 from mendlands.texts import TEXTS
-from mendlands.toolbar import COLUMNS, ICONS, ROWS, SHEET
-from mendlands.town_panel import BASIN
+from mendlands.toolbar import COLUMNS, FREE, ICONS, ROWS, SHEET, STEP
+from mendlands.town_panel import BASIN, FAMILIES
 from mendlands.visit import VIEWS
 from mendlands.workshop import RECIPES
 
@@ -23,6 +23,17 @@ class ToolbarTest(unittest.TestCase):
         self.assertLessEqual(chosen | needed | {f"person{agent.id}" for agent in town.agents} | {"view_" + (view or "above") for view in VIEWS}, set(ICONS))
         for texts in TEXTS.values():
             self.assertLessEqual(chosen | needed, texts.keys())
+
+    def test_families(self):
+        """Every place is in one family, and none is too long for the bar."""
+        kinds = [kind for _, kinds in FAMILIES.values() for kind in kinds]
+        self.assertEqual(len(kinds), len(set(kinds)))
+        self.assertLessEqual({*TO_BUILD, BASIN}, set(kinds))
+        self.assertLessEqual({*FAMILIES, *kinds}, set(ICONS))
+        # the first buttons, the families, the places, what turns them, and the gaps
+        self.assertLess(STEP * (7 + len(FAMILIES) + max(len(kinds) for _, kinds in FAMILIES.values()) + 1) + 4 * 16, FREE - 130)
+        for texts in TEXTS.values():
+            self.assertLessEqual({name for name, _ in FAMILIES.values()}, texts.keys())
 
     def test_picture(self):
         self.assertLessEqual(len(ICONS), COLUMNS * ROWS)

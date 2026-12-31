@@ -20,7 +20,7 @@ from .machines import SEARCHED, Drive, Repair, Search
 from .market import Market
 from .meals import HUNGRY
 from .missions import PLAYABLE
-from .places import PLANS, TO_BUILD
+from .places import PLANS
 from .planting import Spot
 from .pollution import CLEAN, SPOTS, WORST, inside
 from .rainwater import CAUGHT, RainSheet, Tower
@@ -34,7 +34,9 @@ BASIN = "basin"             # what is in the hand when a hollow is to be dug
 PIPE = "pipe"               # the same when a pipe is to be laid
 MOUND = "mound"             # the same for the place where the loader takes the rubble
 ROAD, SOIL, LAKE = GROUNDS = "road", "soil", "lake"      # the same to ask for the work on the road, on the soiled terrace or around the lake
-WATER_WORKS = "rain_sheet", "water_tower", "filter_bed"        # shown after the pipes
+# what is built, by families: the picture and the name of each, then its places in the order of the bar
+FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "garage", "solar")), "meals": ("family_life", ("shelter", "garden", "pen")),
+            "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", GROUNDS)}
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
@@ -164,18 +166,26 @@ def amounts(tr, kilograms):
 
 
 def draw_build(game, bar, tr):
-    """Building: a button for each place, with what it asks for."""
+    """Building: a button for each family, then one for each of its places, with what it asks for."""
     if bar.add("build", tr("stop_building" if game.placing else "build"), "O", on=bool(game.placing)):
-        kind = None if game.placing else TO_BUILD[0]
+        kind = None if game.placing else FAMILIES["hammer"][1][0]
         game.clear()
         game.placing = kind
     if game.placing:
         bar.gap()
-        bar.step, bar.side = 51., 49.       # smaller, for all of them to stay before the figures
-        for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS, *GROUNDS):
+        family = next((picture for picture, (_, kinds) in FAMILIES.items() if game.placing in kinds), None)
+        for picture, (name, kinds) in FAMILIES.items():
+            if bar.add(picture, tr(name), on=picture == family) and picture != family:
+                family, game.placing, game.points, game.refused = picture, kinds[0], [], None
+        bar.gap()
+        kinds = FAMILIES[family][1] if family else ()
+        if kinds and bar.ui.key("b"):
+            game.placing, game.points, game.refused = kinds[(kinds.index(game.placing) + 1) % len(kinds)], [], None
+        for kind in kinds:
             cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
             if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
                 game.placing, game.points, game.refused = kind, [], None
+        bar.gap()
         if game.placing in GROUNDS:
             ground = getattr(game.world.settlement, game.placing)
             if bar.add("give_up" if ground.ordered else "rake", tr("stop_ground" if ground.ordered else "start_" + game.placing), "X", on=ground.ordered):
