@@ -59,6 +59,25 @@ class AnimalsTest(unittest.TestCase):
         self.days(30)
         self.assertEqual([], self.animals.present)
 
+    def test_foxes(self):
+        """They come after the rabbits, limit them, and go away without them."""
+        flourish(self.town)
+        self.animals.count["rabbits"] = 4.
+        self.assertEqual(0, self.animals.room("foxes") * (self.animals.count["rabbits"] < 4))
+        self.animals.count["rabbits"] = 14.
+        alone = self.animals.room("rabbits")
+        self.assertEqual(2, self.animals.room("foxes"))
+        self.animals.count["foxes"] = 2.
+        self.assertLess(self.animals.room("rabbits"), alone)
+        lowest = 99
+        for _ in range(60):
+            self.days(1)
+            lowest = min(lowest, self.animals.number("rabbits"))
+        self.assertGreaterEqual(lowest, 5)          # they never empty the meadow
+        self.assertTrue(self.animals.number("foxes"))
+        self.animals.count["rabbits"] = 0.
+        self.assertEqual(0, self.animals.room("foxes"))
+
     def test_mission(self):
         flourish(self.town)
         self.game.world.missions.step()
@@ -84,16 +103,16 @@ class AnimalsTest(unittest.TestCase):
                     seen.add(what[1][0])
                     self.assertTrue(all(map(math.isfinite, draw["transforms"])))
                     self.assertEqual(len(what[1]) * 8, len(draw["transforms"]))
-            for name in ("rabbits", "deer", "birds", "frogs"):
+            for name in ("rabbits", "deer", "birds", "frogs", "foxes"):
                 for n in range(self.animals.number(name)):
                     at = getattr(view, name)(n)
                     if at and (name, n) in before:
                         self.assertLess(math.dist(at, before[name, n]), 2.5, (name, n, frame))
                     before[name, n] = at
-        self.assertEqual({*self.animals.present}, seen | ({*self.animals.present} - {"insects", "frogs", "deer", "rabbits", "birds"}))
+        self.assertEqual({*self.animals.present}, seen | ({*self.animals.present} - {"insects", "frogs", "deer", "rabbits", "birds", "foxes"}))
 
     def test_models(self):
-        for name in ("rabbit", "deer", "deer_leg", "deer_head", "bird", "bird_legs", "folded_wings", "bird_left", "butterfly", "yellow_left", "frog"):
+        for name in ("rabbit", "deer", "deer_leg", "deer_head", "fox", "fox_leg", "fox_head", "bird", "bird_legs", "folded_wings", "bird_left", "butterfly", "yellow_left", "frog"):
             self.assertTrue(getattr(models_animals, name)().vertices)
             simpler(getattr(models_animals, name), .05)
 

@@ -11,7 +11,7 @@ CARRY = 20                              # kg on the back of a walker
 BARROW = 60                             # kg in a wheelbarrow
 # kg collected or taken apart in an hour, or effort of planting.py, and what for
 TOOLS = {"tongs": (18, ("mixed_waste", "scrap_metal")), "rake": (35, ("mixed_waste", "scrap_metal")),
-         "hammer": (25, ("scrap_wood", "ruin", "build")), "saw": (35, ("scrap_wood", "ruin", "build")),
+         "hammer": (25, ("scrap_wood", "ruin", "build")), "saw": (35, ("scrap_wood", "ruin", "build", "fell")),
          "spade": (20, ("plant", "dig", *LOOSE))}
 HANDS = 80                              # kg sorted in an hour, without a tool
 

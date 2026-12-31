@@ -40,7 +40,7 @@ from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, HIGH, PALE, LINE, LOWER, SHORT, TEXT, WIDE, Panel, Toolbar
-from .town_panel import BASIN, GROUNDS, LAKE, MOUND, PIPE, ROAD, SOIL, amounts, describe, draw_town, growing
+from .town_panel import BASIN, FORESTRY, GROUNDS, LAKE, MOUND, PIPE, ROAD, SOIL, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
@@ -54,6 +54,7 @@ PHOTO_WIDE, PHOTO_HIGH = .38, 200       # of a photograph, against the widget an
 SCENE_SHAPE = .4854         # the same, against the width of the widget
 CAMP = (66., 98.)            # first point looked at
 BRUSH = 5.                  # metres around the pointer, to mark the waste
+WOODCUT = 2.5               # the same to mark the plants to fell or whose seeds are collected
 HOLE = 1.2                  # the same to show where a seed goes, and to take it back
 URGENT = "parched", "hungry"      # alerts which cannot wait
 TURNED, TILTED = 4., 2.4    # radians for a move of the mouse as wide as the scene
@@ -152,7 +153,7 @@ class Game:
         camera = self.seen_by
         self.quality.watch(dt, ui.gpu_time())
         hovered = self.hovered
-        brush = (BRUSH if self.collecting else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else MOUND_WIDE if self.placing == MOUND else 0) if self.aim else 0
+        brush = (BRUSH if self.collecting else WOODCUT if self.planting in FORESTRY else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else MOUND_WIDE if self.placing == MOUND else 0) if self.aim else 0
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
         self.things.planned = self.plan()
@@ -621,6 +622,9 @@ class Game:
             if left and self.aim:
                 self.world.settlement.brush(before if self.left_down and before else self.aim, self.aim, BRUSH,
                                             wanted=not ui.key_down("ctrl"))
+        elif self.planting in FORESTRY:
+            if left and self.aim:
+                self.world.settlement.forest.mark(self.planting, before if self.left_down and before else self.aim, self.aim, WOODCUT, not ui.key_down("ctrl"))
         elif self.planting:
             if left and self.aim and not self.left_down:
                 town = self.world.settlement
@@ -702,6 +706,8 @@ class Game:
             self.chosen = None
         if self.collecting:
             message.say(tr("brush"))
+        elif self.planting in FORESTRY:
+            message.say(tr(self.planting + "_help", town.forest.total(self.planting)))
         elif self.planting:
             message.say(tr(self.refused or "plant_help"), bool(self.refused))
         elif self.placing == BASIN:

@@ -8,7 +8,9 @@ from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pu
 from .drinking import PARCHED
 from .energy import Supply
 from .engines import Care, TIRED
+from .forest import Fell, Gather, timber
 from .garden import DAYS, Garden
+from .grass import EATS, HIGH, TILE
 from .herds import KINDS as RAISED, RACK, TRUST, TROUGH, Collect, Fill, Mow, Pen
 from .groundwork import Spread, Work
 from .improvements import IMPROVEMENTS, Works
@@ -19,7 +21,7 @@ from .machines import SEARCHED, Drive, Repair, Search
 from .market import Market
 from .meals import HUNGRY
 from .missions import PLAYABLE
-from .places import PLANS, TO_BUILD
+from .places import PLANS
 from .planting import Spot
 from .pollution import CLEAN, SPOTS, WORST, inside
 from .rainwater import CAUGHT, RainSheet, Tower
@@ -33,7 +35,10 @@ BASIN = "basin"             # what is in the hand when a hollow is to be dug
 PIPE = "pipe"               # the same when a pipe is to be laid
 MOUND = "mound"             # the same for the place where the loader takes the rubble
 ROAD, SOIL, LAKE = GROUNDS = "road", "soil", "lake"      # the same to ask for the work on the road, on the soiled terrace or around the lake
-WATER_WORKS = "rain_sheet", "water_tower", "filter_bed"        # shown after the pipes
+# what is built, by families: the picture and the name of each, then its places in the order of the bar
+FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "garage", "solar")), "meals": ("family_life", ("shelter", "garden", "pen")),
+            "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", GROUNDS)}
+FORESTRY = "fell", "gather"  # the same as a seed in the hand, to mark the plants which are felled or give their seeds
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
@@ -68,6 +73,8 @@ def doing(tr, town, agent):
         return tr("supplying")
     if agent.state == "work" and isinstance(agent.item, Care):
         return tr("caring")
+    if isinstance(agent.item, Fell):
+        return tr("felling" if agent.state == "work" and not isinstance(agent.item, Gather) else "gathering" if isinstance(agent.item, Gather) else "to_fell")
     if isinstance(agent.item, Mow):
         return tr("bringing_hay" if agent.item.full else "to_mow")
     if isinstance(agent.item, Fill):
@@ -163,18 +170,26 @@ def amounts(tr, kilograms):
 
 
 def draw_build(game, bar, tr):
-    """Building: a button for each place, with what it asks for."""
+    """Building: a button for each family, then one for each of its places, with what it asks for."""
     if bar.add("build", tr("stop_building" if game.placing else "build"), "O", on=bool(game.placing)):
-        kind = None if game.placing else TO_BUILD[0]
+        kind = None if game.placing else FAMILIES["hammer"][1][0]
         game.clear()
         game.placing = kind
     if game.placing:
         bar.gap()
-        bar.step, bar.side = 51., 49.       # smaller, for all of them to stay before the figures
-        for kind in (*(kind for kind in TO_BUILD if kind not in WATER_WORKS), BASIN, PIPE, *WATER_WORKS, *GROUNDS):
+        family = next((picture for picture, (_, kinds) in FAMILIES.items() if game.placing in kinds), None)
+        for picture, (name, kinds) in FAMILIES.items():
+            if bar.add(picture, tr(name), on=picture == family) and picture != family:
+                family, game.placing, game.points, game.refused = picture, kinds[0], [], None
+        bar.gap()
+        kinds = FAMILIES[family][1] if family else ()
+        if kinds and bar.ui.key("b"):
+            game.placing, game.points, game.refused = kinds[(kinds.index(game.placing) + 1) % len(kinds)], [], None
+        for kind in kinds:
             cost = f" ({amounts(tr, PLANS[kind].cost)})" if kind in PLANS else ""
             if bar.add(kind, tr(kind) + cost, on=kind == game.placing):
                 game.placing, game.points, game.refused = kind, [], None
+        bar.gap()
         if game.placing in GROUNDS:
             ground = getattr(game.world.settlement, game.placing)
             if bar.add("give_up" if ground.ordered else "rake", tr("stop_ground" if ground.ordered else "start_" + game.placing), "X", on=ground.ordered):
@@ -196,6 +211,12 @@ def draw_seeds(game, bar, tr):
         for kind in kinds:
             if bar.add(kind, tr(kind), on=kind == game.planting, badge=str(seeds[kind]), dim=not seeds[kind]):
                 game.planting = kind
+        bar.gap()
+        for work, picture in zip(FORESTRY, ("saw", "gather")):
+            ordered = len(game.world.settlement.forest.marks[work])
+            if bar.add(picture, tr(work), on=work == game.planting, badge=str(ordered or "")):
+                game.planting = work
+        kinds += FORESTRY
         if bar.ui.key("b"):
             game.planting = kinds[(kinds.index(game.planting) + 1) % len(kinds)]
         bar.gap()
@@ -282,10 +303,12 @@ def growing(tr, town, x, z):
         return tr("spring_there" if town.lake.runs else "spring_blocked")
     near = min((plant for plant in town.plants if plant.kind != "rock"), key=lambda plant: math.dist((plant.x, plant.z), (x, z)), default=None)
     if near is None or math.dist((near.x, near.z), (x, z)) > 2.5:
-        return ""
+        left = town.grass.low.get((int(x // TILE), int(z // TILE)), 0.)
+        return tr("grass_low", left) if left > HIGH else ""
     stage = "ripe" if near.ripe else "young" if near.grown > .3 else "seedling"
     water = "" if near.wet < 0 or near.ripe else tr("thirsty" if town.watering.thirsty(near) else "watered")
-    return tr("growing", tr(near.kind), tr(stage), 100 * near.grown) + water
+    use = tr("gives_wood", timber(near)) + (tr("gives_seeds") if town.forest.good("gather", near) else "") if near.grown > .3 else ""
+    return tr("growing", tr(near.kind), tr(stage), 100 * near.grown) + water + use
 
 
 def describe_engine(tr, town, machines, digger, number):
@@ -303,7 +326,8 @@ def describe(tr, town, chosen):
     """What is chosen, in a line."""
     kind, number = chosen
     if kind == "animal":
-        return tr("animals_there", tr(number), town.animals.number(number), tr("lives_" + number))
+        grazes = tr("grass_there", 100 * town.grass.share) if number in EATS else ""
+        return tr("animals_there", tr(number), town.animals.number(number), tr("lives_" + number)) + grazes
     if kind == "commands":
         return tr("commands_help")
     if kind in ("missions", "knowledge", "priorities", "journal"):

@@ -205,6 +205,25 @@ def workshop():
     return shape
 
 
+STUMP = .34             # radius of its top
+
+
+def stump():
+    """What is left of a felled tree: its roots, its bark and its rings."""
+    shape = Shape()
+    shape.loft((0, 0, 0), ((-.25, 1.75 * STUMP, 1.6 * STUMP), (0, 1.5 * STUMP, 1.4 * STUMP), (.10, 1.14 * STUMP, 1.12 * STUMP), (.34, STUMP, STUMP)), "bark", sides=22, tone=1.05, rough=.05, pleats=.05, seed=6)
+    shape.turned((0, .335, 0), ((.97 * STUMP, 0), (.95 * STUMP, .012), (.01, .014)), "wood", (0, .05, .03), 22, tone=1.2)
+    for n in range(4):
+        r = STUMP * (.2 + .2 * n)
+        points = [(r * math.sin(k * math.tau / 18), .354, r * math.cos(k * math.tau / 18)) for k in range(19)]
+        for a, b in zip(points, points[1:]):
+            shape.bar(a, b, .004, "dark_wood", 4, 1.1)
+    for n in range(5):
+        a = n * math.tau / 5 + .4 * (n % 2)
+        shape.bar((.9 * STUMP * math.sin(a), .10, .9 * STUMP * math.cos(a)), (2.5 * STUMP * math.sin(a), -.09, 2.5 * STUMP * math.cos(a)), .11, "bark", 8, 1., end=.04)
+    return shape
+
+
 def heap():
     """Cone of gravel."""
     shape = Shape()

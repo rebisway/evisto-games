@@ -23,7 +23,8 @@ PAINTS = {
     "soil": (.25, .18, .12, PLAIN), "leaf": (.30, .47, .16, PLAIN), "cabbage": (.47, .60, .36, PLAIN), "carrot": (.86, .42, .11, PLAIN),
     "fur": (.52, .43, .33, PLAIN), "white_fur": (.86, .84, .78, PLAIN), "pink": (.70, .50, .44, PLAIN), "deer": (.56, .37, .22, PLAIN),
     "feather": (.34, .27, .21, PLAIN), "breast": (.74, .62, .46, PLAIN), "butter": (.90, .80, .34, PLAIN), "frog": (.36, .50, .20, PLAIN),
-    "oil": (.12, .10, .08, PLAIN), "mud": (.44, .37, .28, PLAIN), "red_cloth": (.66, .25, .19, CLOTH)}
+    "oil": (.12, .10, .08, PLAIN), "mud": (.44, .37, .28, PLAIN), "red_cloth": (.66, .25, .19, CLOTH),
+    "fox": (.55, .30, .16, PLAIN)}
 NUMBERS = {name: n for n, name in enumerate(PAINTS)}
 TONES = 16                  # tones of a paint, from 0.6 to 1.35 times its colour
 ROUND = 16                  # added to the tone of a surface without edges

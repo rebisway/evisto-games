@@ -16,8 +16,10 @@ from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
 from .improvements import IMPROVEMENTS, Works, ease
 from .energy import Energy
+from .forest import Forest
 from .garden import YIELD
 from .herds import Herds
+from .grass import Grass
 from .hoist import Hoist
 from .knowledge import Learned
 from .lake import Lake
@@ -74,7 +76,7 @@ class Settlement:
         self.trade = Trade(self)
         self.animals = Animals(self)
         self.meals = Meals(self)
-        self.herds = Herds(self)
+        self.grass, self.herds, self.forest = Grass(self), Herds(self), Forest(self)
         self.weather = Weather(self)
         self.relief = Relief(self)
         self.priorities = Priorities()
@@ -433,7 +435,9 @@ class Settlement:
         self.soil.step(MINUTES_PER_TICK / 1440)
         self.trade.step(minutes)
         self.animals.step(minutes)
+        self.grass.step(minutes)
         self.herds.step()
+        self.forest.step()
         for agent in self.agents:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
@@ -600,10 +604,12 @@ class Settlement:
         tools = self.tools_for(agent)
         for family in self.priorities.order_for(agent.id):
             if family == "waste":
-                if found := self.best(agent):
+                chore = self.forest.to_do(agent, tools)
+                if not chore and (found := self.best(agent)):
                     return found
-                continue
-            if family == "water":
+                if not chore:
+                    continue
+            elif family == "water":
                 chore = self.yard.to_filter() or self.yard.to_dig(tools) or free and (self.to_refill() or self.to_water(self.plants)) or self.pipes.to_lay() or self.pipes.to_pump(plants=True)
             elif family == "food":
                 chore = self.yard.raise_sites(self.yard.sites_of_gardens, tools) or free and (self.yard.to_tend() or self.to_water(self.yard.beds) or self.herds.to_do())

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "families",
+  "title": "Families of the building bar",
+  "presentation": "..",
+  "probe": "families.py",
+  "script": "families.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "works.png",
+    "life.png",
+    "water.png",
+    "grounds.png",
+    "closed.png"
+  ],
+  "visual_review": true
+}
