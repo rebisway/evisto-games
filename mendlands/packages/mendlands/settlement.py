@@ -12,6 +12,7 @@ from .arrivals import Arrivals
 from .camp import BEDS, CASK, FILTER, HOME, SEATS, closed_cells, solids
 from .chores import Chore, Craft, Dig, Drink, Harvest, Haul, Refill, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
+from .contracts import Contracts
 from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
 from .improvements import IMPROVEMENTS, Works, ease
@@ -73,7 +74,7 @@ class Settlement:
         self.tools = dict.fromkeys(TOOLS)       # who has each of them
         self.agents = [Agent(n, name, *SEATS[n]) for n, name in enumerate(NAMES[:len(BEDS)])]
         self.road, self.soil, self.lake = self.grounds = Road(lambda: self.items), Soil(), Lake(terrain, self.nature, self.yard)
-        self.trade = Trade(self)
+        self.trade, self.contracts = Trade(self), Contracts(self)
         self.animals = Animals(self)
         self.meals = Meals(self)
         self.grass, self.herds, self.forest = Grass(self), Herds(self), Forest(self)
@@ -249,7 +250,9 @@ class Settlement:
 
     def take_up(self, x, z):
         """Take back the pipe which passes there, with its pump."""
-        line = self.pipes.near(x, z)
+        self.unlay(self.pipes.near(x, z))
+
+    def unlay(self, line):
         if line:
             for agent in self.agents:
                 if getattr(agent.item, "line", None) is line:
@@ -433,6 +436,7 @@ class Settlement:
         self.meals.step(minutes)
         self.relief.step(minutes)
         self.soil.step(MINUTES_PER_TICK / 1440)
+        self.contracts.step()
         self.trade.step(minutes)
         self.animals.step(minutes)
         self.grass.step(minutes)

@@ -1,0 +1,22 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 500
+shot {out}/contracts.png
+key b
+wait 200
+shot {out}/market.png
+key b
+wait 200
+shot {out}/open.png
+key b
+wait 200
+shot {out}/half.png
+key b
+wait 200
+shot {out}/closed.png
+channels "{out}/values.txt" end

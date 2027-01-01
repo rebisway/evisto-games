@@ -5,12 +5,13 @@ from .basins import RADIUS, Basin
 from .chores import Lay, Pump
 from .pond import depth, near_pond
 from .rainwater import Tank
-from .watering import Barrels
+from .watering import BARRELS, Barrels
 
 LENGTH = 10.            # metres of a pipe made at the workshop
 FLOW = 3.               # m³ in an hour, going down
 DRIVEN = 1.               # m³ in an hour with the motor pump
 PUMPED = .25            # m³ moved by somebody before looking for something else
+VALVES = {"open": 0., "half": .5, "closed": 1.}      # of the valve of a pipe: part of its water which is kept
 SIPHON = 2.             # metres above the water a pipe may pass over a bank
 SPRAY = 6.              # metres watered around an open end
 SPRINKLED = .02         # m³ it takes
@@ -23,12 +24,13 @@ TALL = 1.1              # metres of the barrels
 class Line:
     """A pipe from a water to another one, or to the plants around its end when `end` is None."""
 
-    def __init__(self, source, end, points, pumped, done=0, pump=None):
+    def __init__(self, source, end, points, pumped, done=0, pump=None, valve="open"):
         self.source, self.end, self.pumped = source, end, pumped
         self.points = [tuple(point) for point in points]
         self.done, self.under_way = done, 0     # pieces laid, and being laid
         self.busy = False                       # somebody pumps
         self.pump = pump                        # x, z and turn of the pump
+        self.valve = valve                      # one of VALVES
         self.marks = [0.]
         for a, b in zip(self.points, self.points[1:]):
             self.marks.append(self.marks[-1] + math.dist(a, b))
@@ -40,6 +42,15 @@ class Line:
     @property
     def pieces(self):
         return max(1, math.ceil(self.long / LENGTH - 1e-6))
+
+    @property
+    def spare(self):
+        """m³ the valve lets out of the source. The pond never runs dry: only a closed valve keeps it."""
+        if self.valve == "closed":
+            return 0.
+        source = self.source
+        most = BARRELS if isinstance(source, Barrels) else source.holds if isinstance(source, Tank) else source.most if isinstance(source, Basin) else 0.
+        return max(0., source.volume - VALVES[self.valve] * most)
 
     @property
     def laid(self):
@@ -229,8 +240,8 @@ class Pipes:
     def wanted(self, line, least=0.):
         """Whether there is water to bring, and use for it."""
         if line.end is None:
-            return line.source.volume >= SPRINKLED and self.thirsty(line)
-        return line.source.volume > least and line.end.room > least
+            return line.spare >= SPRINKLED and self.thirsty(line)
+        return line.spare > least and line.end.room > least
 
     def runs(self, line):
         """Whether the water can go through by itself."""
@@ -244,7 +255,7 @@ class Pipes:
             self.watering.soak(line.points[-1], SPRAY)
             self.brought += SPRINKLED
             return bool(line.source.pour(-SPRINKLED))
-        volume = min(volume, line.source.volume, line.end.room)
+        volume = min(volume, line.spare, line.end.room)
         self.brought += volume
         return any([line.source.pour(-volume), line.end.pour(volume)])
 
@@ -261,18 +272,22 @@ class Pipes:
     def taps(self):
         """The open ends which water their plants without a bucket."""
         return [line.points[-1] for line in self.lines
-                if line.end is None and line.source.volume >= SPRINKLED and (self.runs(line) or line.laid and line.pumped)]
+                if line.end is None and line.spare >= SPRINKLED and (self.runs(line) or line.laid and line.pumped)]
 
     def state(self, line):
         """Name, in the texts, of what a line does."""
         if not line.laid:
             return "pipe_rises"
+        if line.valve == "closed":
+            return "pipe_closed"
         motored = line is self.motored
         least = PUMPED if line.pumped and line.end and not motored else .01
         if line.end and line.end.room <= least and not line.busy:
             return "pipe_full"
         if motored and not self.powered():
             return "pipe_no_power"
+        if line.spare <= least < line.source.volume and not line.busy:
+            return "pipe_keeps"
         if line.source.volume <= least and not line.busy or not line.pumped and not self.runs(line):
             return "pipe_dry"
         if line.end is None and not self.thirsty(line):
@@ -288,7 +303,7 @@ class Pipes:
             if vessel in tanks:
                 return ["tank", tanks.index(vessel)]
             return None if vessel is None else basins.index(vessel) if vessel in basins else "barrels" if vessel is self.watering.barrels else "pond"
-        return [[name(line.source), name(line.end), line.points, line.pumped, line.done, line.pump] for line in self.lines]
+        return [[name(line.source), name(line.end), line.points, line.pumped, line.done, line.pump, line.valve] for line in self.lines]
 
     def restore(self, saved):
         def vessel(name):
@@ -297,3 +312,5 @@ class Pipes:
             return name if name is None else {"barrels": self.watering.barrels, "pond": self.watering.pond}.get(name) or self.terrain.basins[name]
         for source, end, *more in saved:
             self.add(Line(vessel(source), vessel(end), *more))
+            if self.lines[-1].valve not in VALVES:
+                raise ValueError("Unknown valve")

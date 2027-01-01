@@ -62,6 +62,8 @@ class Guide:
             self.news, town.machines.news, self.told = town.machines.news, None, NEWS
         elif town.hoist.news:
             self.news, town.hoist.news, self.told = town.hoist.news, None, NEWS
+        elif town.contracts.news:
+            self.news, town.contracts.news, self.told = town.contracts.news, None, NEWS
         elif town.trade.news is not None:
             self.news, town.trade.news, self.told = ("traded", (str(town.trade.news),)), None, NEWS
         elif town.learned.news:

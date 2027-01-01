@@ -7,6 +7,7 @@ from .animals import KINDS
 from .basins import RADIUS
 from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, MINUTES_PER_TICK, SPEEDS
+from .contracts_window import ContractsWindow
 from .commands_window import Commands, CommandsWindow
 from .film import Film, arrival, finale, mission
 from .flight import DoubleClick
@@ -45,9 +46,9 @@ from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
 KEYS = ("left", "right", "up", "down", "w", "a", "s", "d", "z", "q", "e", "r", "t", "g", "f",
-        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "j", "k", "u", "y", "l", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4", "5", "6", "7", "f1")
+        "c", "x", "v", "b", "p", "n", "o", "h", "i", "m", "j", "k", "u", "y", "l", "ctrl", "shift", "pageup", "pagedown", "escape", "space", "1", "2", "3", "4", "5", "6", "7", "8", "f1")
 DAY_KEY = "mendlands_day_choice"         # in ui.data, kept with the presentation; not the name of a channel
-PAGES = "missions", "knowledge", "priorities", "journal", "papers", "tank", "commands"       # windows which belong to no place
+PAGES = "missions", "knowledge", "priorities", "journal", "papers", "tank", "contracts", "commands"       # windows which belong to no place
 SCENE_HEIGHT = 594
 PHOTO = 800.                # units of the width of a photograph beside the scene
 PHOTO_WIDE, PHOTO_HIGH = .38, 200       # of a photograph, against the widget and in the units of a height
@@ -59,6 +60,7 @@ HOLE = 1.2                  # the same to show where a seed goes, and to take it
 URGENT = "parched", "hungry"      # alerts which cannot wait
 TURNED, TILTED = 4., 2.4    # radians for a move of the mouse as wide as the scene
 STILL = .006                # part of this width under which the mouse has not moved
+PIPED = 1.                  # metres around a pipe where a click means it
 EASY = .012                 # part of the distance of the eye within which a small thing is found by the pointer
 CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hover_z",
             "cell_x", "cell_z", "altitude", "uploads", "eye_y", "distance", "quality", "fps",
@@ -108,7 +110,7 @@ class Game:
         self.saving = Saving()
         self.bar, store = Toolbar(), StoreWindow()
         self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow(), "missions": MissionsWindow(), "shelter": ShelterWindow(),
-                        "knowledge": KnowledgeWindow(), "market": MarketWindow(), "priorities": PrioritiesWindow(), "journal": JournalWindow(), "papers": PapersWindow(), "hoist": HoistWindow(), "commands": CommandsWindow()}      # by kind of place
+                        "knowledge": KnowledgeWindow(), "market": MarketWindow(), "priorities": PrioritiesWindow(), "journal": JournalWindow(), "papers": PapersWindow(), "contracts": ContractsWindow(), "hoist": HoistWindow(), "commands": CommandsWindow()}      # by kind of place
         self.guide = Guide()
         self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
@@ -286,7 +288,7 @@ class Game:
     def page(self, kind):
         """What the window of a name of PAGES shows."""
         town = self.world.settlement
-        return {"missions": self.world.missions, "knowledge": town.learned, "priorities": town.priorities, "journal": self.world.journal, "papers": town.papers, "tank": town.hoist, "commands": Commands}[kind]
+        return {"missions": self.world.missions, "knowledge": town.learned, "priorities": town.priorities, "journal": self.world.journal, "papers": town.papers, "tank": town.hoist, "contracts": town.contracts, "commands": Commands}[kind]
 
     def open(self, place):
         """Choose a place, or nothing."""
@@ -660,7 +662,7 @@ class Game:
                 if not self.refused:
                     self.placing, self.chosen = None, ("place", len(town.yard.places) - 1)
         elif left and not self.left_down:
-            self.chosen, self.rising = seen or self.nearest(), None
+            self.chosen, self.rising = seen or self.nearest() or self.pipe_there(), None
             if self.chosen and self.chosen[0] == "place" and self.world.settlement.yard.places[self.chosen[1]].kind == "gantry":
                 self.chosen = "tank", 0
             if self.aim and near_pond(*self.aim):
@@ -696,11 +698,19 @@ class Game:
                            if item.loose), default=(math.inf, 0)) if self.aim else (math.inf, 0)
         return ("item", found) if away < reach else None
 
+    def pipe_there(self):
+        """The pipe under the pointer, or None."""
+        pipes = self.world.settlement.pipes
+        line = self.aim and pipes.near(*self.aim, PIPED)
+        return ("pipe", pipes.lines.index(line)) if line else None
+
     def explain(self, message, tr):
         """Tell what is in the hand, chosen or under the pointer, then what goes wrong."""
         terrain, town = self.world.terrain, self.world.settlement
         cell = self.selected or self.hovered
         if self.chosen and self.chosen[0] == "item" and town.items[self.chosen[1]].gone:
+            self.chosen = None
+        if self.chosen and self.chosen[0] == "pipe" and self.chosen[1] >= len(town.pipes.lines):
             self.chosen = None
         if self.chosen and self.chosen[0] == "ruin" and town.whole[self.chosen[1]] and not town.holding[self.chosen[1]]:
             self.chosen = None
@@ -776,7 +786,7 @@ class Game:
                   len(town.yard.sites), sum(place.built for place in town.yard.places[1:]), town.yard.capacity, town.yard.barrows,
                   sum(len(shop.orders) for shop in town.yard.workshops), sum(place.held.get("board", 0) for place in town.yard.places),
                   len(town.terrain.basins), sum(basin.volume for basin in town.terrain.basins), town.yard.count("bucket"), int(town.rain),
-                  ("", "store", "craft_shop", "missions", "inhabitants", "knowledge", "market", "priorities", "journal", "papers", "old_tank", "commands").index(self.windows[self.opened.kind].title if self.opened else ""),
+                  ("", "store", "craft_shop", "missions", "inhabitants", "knowledge", "market", "priorities", "journal", "papers", "old_tank", "commands", "contracts").index(self.windows[self.opened.kind].title if self.opened else ""),
                   sum(line.done for line in town.pipes.lines), 1000 * town.watering.barrels.volume,
                   1000 * town.drinking.cask, 1000 * town.drinking.media,
                   1000 * sum(tank.volume for tank in town.yard.tanks), len(town.yard.sheets),

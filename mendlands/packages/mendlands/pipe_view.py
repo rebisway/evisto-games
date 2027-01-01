@@ -4,18 +4,26 @@ import math
 
 from . import models_excavator, models_water, models_yard
 from .basins import Basin
+from .pipes import VALVES
 from .place_view import TINT
 from .rainwater import LIP
 from .shapes import THING
 from .turns import pitch, product, yaw
 
 HIGH = .06                  # metres of the middle of a pipe above the ground
+VALVE = {"open": models_yard.valve_open, "half": models_yard.valve_half, "closed": models_yard.valve_closed}
 INSIDE = 2.7                # metres from the middle of a hollow to the end of a gutter
 
 
 def along(terrain, line):
     """The 8 numbers of each metre of a line."""
     return metres((x, terrain.height(x, z) + HIGH, z) for x, z in line.steps())
+
+
+def valve_at(line):
+    """Metres from the source to the valve: after the pump when there is one, for both to be seen."""
+    ways = [.2 * n for n in range(7, int(5 * line.long))]
+    return next((away for away in ways if not line.pump or away > 1.4 and math.dist(line.at(away), line.pump[:2]) > .9 and math.dist(line.at(away - .4), line.pump[:2]) < math.dist(line.at(away), line.pump[:2])), .4 * line.long)
 
 
 def fall(town, sheet):
@@ -64,6 +72,15 @@ class PipeView:
                 laid += metres[:done]
                 planned += metres[done:]
             gutters = [metre for sheet in sheets for metre in fall(town, sheet)]
+            wheels = {name: [] for name in VALVES}
+            for line in pipes.lines:
+                if line.done:
+                    metres = valve_at(line)
+                    (x, z), (u, w) = line.at(metres), line.at(metres + .1)
+                    wheels[line.valve] += (x, terrain.height(x, z) + HIGH, z, 1., *yaw(math.atan2(u - x, w - z)))
+            for name, wheel in wheels.items():
+                if wheel:
+                    self.kept.append(element(VALVE[name], wheel))
             for make, places, tint in ((models_yard.pipe, laid, 0), (models_yard.pipe, planned, TINT), (models_water.gutter, gutters, 0)):
                 if places:
                     self.kept.append(element(make, [v for place in places for v in place], tint))

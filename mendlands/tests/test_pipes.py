@@ -53,6 +53,31 @@ class PipesTest(unittest.TestCase):
         self.assertAlmostEqual(0, self.barrels.volume)
         self.assertEqual("pipe_dry", self.pipes.state(line))
 
+    def test_valve(self):
+        """Closed, nothing passes; between both, half of the source stays there."""
+        basin = self.basin(0.)
+        basin.pour(basin.most)
+        self.barrels.volume = 0.
+        line = self.laid([(basin.x, basin.z), (50, 79)], self.barrels)
+        line.valve = "closed"
+        self.assertEqual("pipe_closed", self.pipes.state(line))
+        self.assertIsNone(self.pipes.to_pump(plants=False))
+        self.pipes.pump(line)
+        self.assertEqual(0, self.barrels.volume)
+        line.valve = "half"
+        while self.pipes.wanted(line):
+            self.pipes.pump(line)
+            self.barrels.volume = 0.
+        self.assertAlmostEqual(basin.most / 2, basin.volume)
+        self.assertEqual("pipe_keeps", self.pipes.state(line))
+        line.valve = "open"
+        self.assertTrue(self.pipes.wanted(line))
+        saved = json.loads(json.dumps(pack(self.world, self.camera)))
+        line.valve = "half"
+        self.assertEqual("half", self.again().settlement.pipes.lines[0].valve)
+        saved["pipes"][0].pop()         # from before the valves
+        self.assertEqual("open", unpack(saved, self.camera).settlement.pipes.lines[0].valve)
+
     def test_pumped(self):
         """A hollow does not run up into the barrels, somebody has to pump."""
         basin = self.basin(3.)

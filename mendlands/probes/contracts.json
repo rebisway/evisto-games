@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "contracts",
+  "title": "Contracts and valves",
+  "presentation": "..",
+  "probe": "contracts.py",
+  "script": "contracts.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "contracts.png",
+    "market.png",
+    "open.png",
+    "half.png",
+    "closed.png"
+  ],
+  "visual_review": true
+}

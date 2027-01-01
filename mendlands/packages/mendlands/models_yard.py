@@ -286,6 +286,29 @@ def pump_handle():
     return shape.bar((0, -.01, -.10), (0, -.20, -.02), .014, "steel", 8, 1.2)
 
 
+def valve(turn):
+    """A brass valve on a pipe along +z, its lever turned from the way of the water."""
+    shape = Shape().turned((0, 0, -.13), ((.075, 0), (.075, .26)), "yellow_paint", (0, math.pi / 2, 0), 18, tone=1.15)
+    for z in (-.13, .13):
+        shape.turned((0, 0, z), ((.098, -.025), (.098, .025)), "yellow_paint", (0, math.pi / 2, 0), 6, tone=1.05)
+    shape.bar((0, .04, 0), (0, .15, 0), .030, "steel", 12)
+    s, c = math.sin(turn), math.cos(turn)
+    shape.box((.11 * s, .165, .11 * c), (.055, .022, .34), "can", (turn, 0, 0), 1.2)
+    return shape.turned((0, .165, 0), ((.036, -.01), (.036, .02), (.01, .026)), "steel", sides=12)
+
+
+def valve_open():
+    return valve(0.)
+
+
+def valve_half():
+    return valve(math.pi / 4)
+
+
+def valve_closed():
+    return valve(math.pi / 2)
+
+
 def sand():
     return heap("carton", "carton", 11, .04)
 

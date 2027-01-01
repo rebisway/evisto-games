@@ -21,6 +21,7 @@ from .machines import SEARCHED, Drive, Repair, Search
 from .market import Market
 from .meals import HUNGRY
 from .missions import PLAYABLE
+from .pipes import VALVES
 from .places import PLANS
 from .planting import Spot
 from .pollution import CLEAN, SPOTS, WORST, inside
@@ -115,6 +116,8 @@ def draw_town(game, bar, tr):
     if game.chosen and game.chosen[0] == "ruin":
         draw_order(bar, tr, town, game.chosen[1])
         draw_machine_orders(bar, tr, town, game.chosen[1])
+    if game.chosen and game.chosen[0] == "pipe" and game.chosen[1] < len(town.pipes.lines):
+        draw_pipe(game, bar, tr, town, town.pipes.lines[game.chosen[1]])
     if game.chosen and game.chosen[0] == "machine":
         if game.chosen[1] < 2:
             (draw_excavator if game.chosen[1] else draw_loader)(game, bar, tr, town.machines)
@@ -143,6 +146,8 @@ def draw_town(game, bar, tr):
         game.open_page("knowledge")
     if (town.papers.found or town.machines.wanted) and bar.add("papers", tr("papers"), "7", on=game.opened is town.papers, badge=str(town.papers.unread or "")):
         game.open_page("papers")
+    if town.trade.market and bar.ui.key("8"):           # else from the market
+        game.open_page("contracts")
     journal = game.world.journal
     if bar.add("journal", tr("journal"), "5", on=game.opened is journal, badge=str(len(journal.entries))) and journal.entries:
         game.open_page("journal")
@@ -253,6 +258,17 @@ def draw_machine_orders(bar, tr, town, ruin):
             engine.order(not engine.ordered)
 
 
+def draw_pipe(game, bar, tr, town, line):
+    """The valve of a pipe, which goes from a position to the next, and the way to take the pipe back."""
+    names = list(VALVES)
+    if bar.add("valve", tr("valve_" + line.valve), "U", on=line.valve != "open"):
+        line.valve = names[(names.index(line.valve) + 1) % len(names)]
+        town.pipes.changes += 1
+    if bar.add("give_up", tr("take_pipe"), "X"):
+        town.unlay(line)
+        game.chosen = None
+
+
 def draw_care(bar, tr, machines, engine):
     """The maintenance of an engine, once it is of use."""
     if engine.cared or engine.state < TIRED:
@@ -281,10 +297,14 @@ def draw_excavator(game, bar, tr, machines):
         game.placing = BASIN
 
 
+def describe_pipe(tr, town, line):
+    return tr("pipe_there", line.long, tr(town.pipes.state(line), 100 * line.done / line.pieces))
+
+
 def growing(tr, town, x, z):
     """The pipe, the water or the plant of a place, in a few words, or nothing."""
     if line := town.pipes.near(x, z):
-        return tr("pipe_there", line.long, tr(town.pipes.state(line), 100 * line.done / line.pieces))
+        return " · " + describe_pipe(tr, town, line)
     if on_road(x, z):
         number = min(range(len(PIECES)), key=lambda n: math.dist(PIECES[n][:2], (x, z)))
         return tr("road_firmed" if number in town.road.firm else "road_soft" if number in town.road.cleared and number in SOFT else "road_free" if number in town.road.cleared
@@ -328,9 +348,12 @@ def describe(tr, town, chosen):
     if kind == "animal":
         grazes = tr("grass_there", 100 * town.grass.share) if number in EATS else ""
         return tr("animals_there", tr(number), town.animals.number(number), tr("lives_" + number)) + grazes
+    if kind == "pipe":
+        text = describe_pipe(tr, town, town.pipes.lines[number])
+        return text[0].upper() + text[1:] + tr("valve_is", tr("valve_at_" + town.pipes.lines[number].valve))
     if kind == "commands":
         return tr("commands_help")
-    if kind in ("missions", "knowledge", "priorities", "journal"):
+    if kind in ("contracts", "missions", "knowledge", "priorities", "journal"):
         return tr(kind + "_help")
     if kind == "machine":
         machines, digger = town.machines, town.machines.excavator
