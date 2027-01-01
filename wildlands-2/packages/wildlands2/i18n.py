@@ -6,6 +6,7 @@ from pathlib import Path
 import math
 
 from . import glazing, view
+from .saves import portray
 from .settings import HIGH, RESOLUTION, SHADOWS, graded
 from .stored import Stored
 from .wind import MOVES
@@ -92,7 +93,9 @@ class LocalizedUI:
         if ball:
             kwargs["light"],kwargs["shadow"] = sun,ball
         draws = view.seen(draws,kwargs["eye"],kwargs["target"],kwargs["fov"],kwargs["height"],sun,ball)
-        return view.KEEPER.draw(self.raw,draws,**{**kwargs,"shader":graded(kwargs["shader"],self.quality),"resolution":RESOLUTION[self.quality]})
+        kwargs["shader"] = graded(kwargs["shader"],self.quality)
+        portray(self.raw,draws,kwargs)
+        return view.KEEPER.draw(self.raw,draws,**{**kwargs,"resolution":RESOLUTION[self.quality]})
 
     def mesh_upload(self,vertices,*args,**kwargs):
         solid,clear = glazing.parted(vertices)

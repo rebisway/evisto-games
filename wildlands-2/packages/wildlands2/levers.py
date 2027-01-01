@@ -2,7 +2,8 @@
 
 import math
 
-from .kits import WIDE, pictogram, plate
+from .kits import WIDE, Bar, pictogram, plate
+from .signs import ICONS
 
 FIELD = 67                   # vertical angle of the view, in degrees
 HALF = 34                    # half a control, in units of the canvas
@@ -14,7 +15,10 @@ SIGNS = {"Turn left": ("round left", "left"), "Turn right": ("round right", "rig
          "Earlier": ("left", "left"), "Later": ("right", "right"), "White light": ("sun", "left"), "Shadow light": ("moon", "right"),
          "Add water": ("drop plus", "left"), "Drain water": ("drop minus", "right"),
          "Swap the first two": ("swap left", "left"), "Swap the last two": ("swap right", "right"),
-         "Copper": ("copper", "left"), "Iron": ("iron", "right"), "Empty it": ("cross", "below")}
+         "Copper": ("copper", "left"), "Iron": ("iron", "right"), "Empty it": ("cross", "below"),
+         "Water": ("drop", "row"), "Sky": ("star", "row"), "Mine": ("crystal", "row"), "City": ("house", "row"), "Departure": ("rocket", "row"),
+         "Clear tray": ("cross", "row"), "Low note": ("pitch 0", "row"), "Middle note": ("pitch 1", "row"), "High note": ("pitch 2", "row"),
+         "Observe": ("eye", "row"), "Welcome": ("person", "row"), "Open the portal": ("opened", "row"), "Trade": ("page", "row")}
 
 
 class Aim:
@@ -87,7 +91,7 @@ def sign(ui, name, x, y, color):
     elif name == "cross":
         for way in (-1, 1):
             ui.segment((x-11, y-11*way), (x+11, y+11*way), color, 5)
-    elif name.startswith("drop"):
+    elif name.startswith("drop "):
         pictogram(ui, "drop", x-8, y, 34)
         ui.segment((x+9, y), (x+23, y), color, 5)
         if name.endswith("plus"):
@@ -102,7 +106,11 @@ def sign(ui, name, x, y, color):
         tip(middle+10, y+11, 0., 7)
     elif name in METALS:
         ui.polygon(((x-19, y-10), (x+19, y-10), (x+12, y+9), (x-12, y+9)), fill=METALS[name], color="#f3edda")
-    elif name in ("sun", "moon", "note"):
+    elif name.startswith("pitch"):           # a ball on the lowest, middle or highest line
+        for index in range(3):
+            ui.segment((x-20, y+(index-1)*13), (x+20, y+(index-1)*13), "#4b6a76", 2)
+        ui.circle((x, y+(int(name[-1])-1)*13), 9, fill=color)
+    elif name in ICONS:
         pictogram(ui, name, x, y, 44)
     else:
         ui.label(name, (x, y), color, 1.5)
@@ -112,7 +120,7 @@ def places(labels, center):
     """Middle of each control, around a point of the canvas."""
     x, y, reach = center
     known = [SIGNS.get(label, (None, None))[1] for label in labels]
-    if None in known or len(set(known)) < len(known):           # a row, for letters and notes
+    if None in known or "row" in known or len(set(known)) < len(known):           # a row, for letters and notes
         return [(x+(index-(len(labels)-1)/2)*(2*HALF+12), y-reach*.55) for index in range(len(labels))]
     spots = {"left": (x-reach, y), "right": (x+reach, y), "above": (x, y+reach*.8), "below": (x, y-reach*.8)}
     return [spots[side] for side in known]
@@ -142,6 +150,6 @@ def draw(ui, place, eye, focus, height, title, labels, active, lit=(), clicked=F
         if active and (ui.key(str(index+1)) or clicked and aimed):
             used = index
     if title:
-        ui.label(title, (center[0], max(20, center[1]-center[2]*.8-HALF-20)), "#f3edda", 1.)
+        Bar.name(ui, title, center[0], max(20, center[1]-center[2]*.8-HALF-20))
     ui.end_canvas()
     return used

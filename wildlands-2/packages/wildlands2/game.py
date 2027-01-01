@@ -5,7 +5,7 @@ from pathlib import Path
 from .stored import compact
 from .i18n import LOCALE, LocalizedUI, short_code, translate, tr
 from .atlas import Journey
-from .archives import CAPSULES, RECORDS, Archives
+from .archives import Archives
 from .awakening import Awakening, PARCHMENT_CELL
 from .campaign import ARCHIVES, AWAKENING, DEPTHS, FORGE, GRID, ISLANDS, OBSERVATORY, SANCTUARY, SAVE_KEY, TEMPLE, VILLAGE, Campaign
 from .closures import closure_length, completed_closure, draw_closure
@@ -14,13 +14,13 @@ from .depths import Depths
 from .finale import DURATION, FinaleMeshes, draw_finale
 from .expedition import Expedition
 from .forge import AncientForge
-from . import footing, glyphs, kits, levers, passages, reunion, saves, settings
+from . import footing, glyphs, kits, levers, panels, passages, reunion, saves, settings
 from .hints import Help, beam
 from .hotbar import SLOT_KEYS, TOOL_SHADER, Hotbar
 from .hud import draw_help, draw_strip
 from .islands import RING_TARGETS, SkyIslands
 from .parchment import carried, draw_parchment
-from .observatory import BIRD, FAINT, MIRRORS, Observatory
+from .observatory import MIRRORS, Observatory
 from .orma_plot import OrmaPlot
 from .realms_plot import RealmsPlot
 from .drowned_plot import DrownedPlot
@@ -28,7 +28,7 @@ from .lighthouse_plot import LighthousePlot
 from .mechanical_plot import MechanicalPlot
 from .progress import progress
 from .power_grid import FREQUENCIES, PowerGrid
-from .reconstruction import DIALOGUE, PROJECTS
+from .reconstruction import PROJECTS
 from .render import SHADER, TerrainMesh
 from .sanctuary import ANGLES, Sanctuary
 from .shelter import PLANK_RESERVE, SIDE
@@ -121,7 +121,7 @@ def draw_menu(ui):
     clicked = saves.SCREEN.click(pointer)
     ui.label("Wildlands 2",(800,805),"#f3d9a1",2.8)
     if VERSION:
-        ui.label("v"+VERSION,(1500,24),"#6f8a88",1.)
+        ui.label("Version "+VERSION,(1000,797),"#eed39a",1.3,"right")
     ui.sprite(BANNER,(800,660),width=1500)
     ui.label(tr("Six worlds, one Heart  |  Worlds awake: {0}/6",len(passages.awake(ui,PLOTS,SCENARIO_INFO))),(800,539),"#9bbab6",1.1)
     chosen = None
@@ -469,133 +469,6 @@ def machine(session):
     return None
 
 
-def draw_observatory_panel(ui, session, panel, active):
-    world = session.world
-    position = session.local_position()
-    changed = False
-    if panel=="telescope":
-        ui.begin_canvas((0,8),(0,5),height=.20,equal=True,background="#080f21")
-        ui.circle((4,2.5),2.18,"#56718e",1)
-        for x,y in FAINT:
-            ui.circle((2.5+x,4-y),.032,fill="#576982")
-        for x,y in BIRD:
-            ui.circle((2.5+x,4-y),.15,fill="#2b4667")
-            ui.circle((2.5+x,4-y),.07,fill="#f8eaca")
-        ui.end_canvas()
-    elif panel=="chart":
-        ui.text("Plot only the bright stars. Row 1 is the top. Press E to check.")
-        for row in range(4):
-            for column in range(4):
-                if column:
-                    ui.same_line()
-                cell = (column,row)
-                symbol = "*" if cell in world.stars else "."
-                if ui.button(f"{symbol} {column+1},{row+1}") and active:
-                    changed = world.toggle_star(position,cell) or changed
-    elif panel=="map":
-        ui.begin_canvas((0,10),(0,5),height=.18,equal=True,background="#0c2533")
-        points = ((2,1.3),(4,2.1),(5,3.6),(7.5,2.8))
-        for a,b in zip(points,points[1:]):
-            ui.segment(a,b,"#4dd7ed",2)
-        for point in points:
-            ui.circle(point,.13,fill="#a9f4f3")
-        ui.label("Mine",(7.5,3.5),"#fcdfb2",1.1)
-        ui.end_canvas()
-    if changed:
-        ui.data[session.save_key] = session.snapshot()
-
-
-def draw_archive_panel(ui, session, panel, active):
-    world = session.world
-    position = session.local_position()
-    changed = False
-    if panel=="projection":
-        ui.text(tr("Tray: {0}", " / ".join(translate(CAPSULES[index]) for index in world.order) or "empty"))
-        for index,name in enumerate(CAPSULES):
-            if index:
-                ui.same_line()
-            if (ui.button(tr('{0} {1}', index+1, name)) or ui.key(str(index+1))) and active:
-                changed = world.queue_capsule(position,index) or changed
-        if ui.button("Clear tray") and active:
-            changed = world.clear_order(position) or changed
-        ui.text("Press E to project the tray.")
-    elif panel=="playback":
-        for index in world.order:
-            ui.text(RECORDS[index])
-    elif panel=="calibration":
-        for index,name in enumerate(("Low note","Middle note","High note")):
-            if index:
-                ui.same_line()
-            if (ui.button(tr('{0} {1}', index+1, name)) or ui.key(str(index+1))) and active:
-                changed = world.set_control(position,index) or changed
-        ui.text("Press E to listen to the signal.")
-    else:
-        for index,mode in enumerate(("Observe","Welcome")):
-            if index:
-                ui.same_line()
-            selected = " ["+translate("selected")+"]" if world.mode==index else ""
-            if (ui.button(f"{index+1} {translate(mode)}{selected}") or ui.key(str(index+1))) and active:
-                changed = world.set_control(position,index) or changed
-        ui.text("Press E to confirm the return mode.")
-    if changed:
-        ui.data[session.save_key] = session.snapshot()
-
-
-def draw_sanctuary_panel(ui, session, panel, active):
-    world = session.world
-    position = session.local_position()
-    key,index = panel
-    changed = False
-    if key=="foundation":
-        ui.text("Choose a row for the 9 x 9 foundation. Press E to place rows and then supports.")
-        for row in range(9):
-            if row:
-                ui.same_line()
-            label = tr('{0} {1}', row+1, 'Built' if row in world.rows_built else 'Place')
-            if ui.button(label) and active:
-                changed = world.build_row(position,row) or changed
-    else:
-        ui.text("Confirm the return only when the five feeds and the landing zone are ready.")
-        if (ui.button("Confirm: Open the portal") or ui.key("enter")) and active:
-            changed = world.interact(position,"open")
-    if changed:
-        ui.data[session.save_key] = session.snapshot()
-
-
-def draw_reconstruction(ui,session,panel,active):
-    post = session.world.reconstruction
-    position = session.local_position()
-    ui.text(tr('Reconstruction | Salvage {0} | Quarters {1}/3', post.salvage, sum(post.complete(i) for i in range(len(PROJECTS)))))
-    if post.message:
-        ui.text(post.message)
-    if panel is None:
-        session.talking = None
-        return
-    kind,index = panel
-    name,quarter,plan,cost,_,_,depth = PROJECTS[index]
-    if kind=="builder":
-        ui.text(tr('{0} | Press E to talk', name))
-        if session.talking!=index:
-            return
-        if post.complete(index):
-            ui.text(tr('{0}: The {1} is open again. Thank you.', name, quarter.lower()))
-        elif index in post.plans:
-            ui.text(tr('{0}: Bring salvage to the {1} foundation. Each row costs one.', name, quarter.lower()))
-        else:
-            ui.text(tr('{0}: {1}', name, DIALOGUE[index]))
-            if (ui.button(tr('Trade {0} salvage for {1}', cost, plan)) or ui.key("t")) and active and post.trade(position,index):
-                ui.data[session.save_key] = session.snapshot()
-    else:
-        session.talking = None
-        ui.text(tr('{0} | {1}/{2} rows | E places the next row', quarter, len(post.rows[index]), depth))
-        for row in range(depth):
-            if row:
-                ui.same_line()
-            label = tr('{0} {1}', row+1, 'Built' if row in post.rows[index] else 'Place')
-            if ui.button(label) and active and post.build(position,index,row):
-                ui.data[session.save_key] = session.snapshot()
-
-
 def draw_game(ui, session):
     locale = LOCALE.set(short_code(ui.lang))
     try:
@@ -603,6 +476,8 @@ def draw_game(ui, session):
         settings.apply(session,options["quality"])
         if session is not None:
             session.guidance = options["guidance"]
+            if options["automatic"]:
+                settings.GAUGE.watch(ui,session,options)
         compact(ui.data)
         screen = LocalizedUI(ui,options["quality"])
         if ui.active() and ui.key("u"):
@@ -768,7 +643,6 @@ def draw_localized(ui, session):
         world.tick(dt)
     sanctuary_panel = world.panel(session.local_position()) if sanctuary else None
     post = world.reconstruction if sanctuary and world.stage==10 else None
-    post_panel = post.panel(session.local_position()) if post else None
     worksite = village or forge or temple or observatory or depths or grid or islands or archives or sanctuary
     building = session.building()
     advice = session.help.current(session)
@@ -871,9 +745,9 @@ def draw_localized(ui, session):
     elif not session.overlook and not (islands and world.flight):
         draws.extend(controls.legs(ui,session))
     local_x, _, local_z = session.local_position()
-    below = bool((world.message if worksite or survival else "") or post or (temple and world.stage==8)
+    below = bool((world.message if worksite or survival else "") or (temple and world.stage==8)
                  or (grid and world.generator))
-    height = (645 if optics and optics!="mirror" or memory_panel or post_panel else 750 if below or advice or sanctuary_panel and sanctuary_panel[0]!="rings" else 810)
+    height = 750 if below or advice else 810
     if session.show_help:
         draw_help(ui,height*.00062)
     else:
@@ -889,6 +763,10 @@ def draw_localized(ui, session):
                 used = levers.draw(ui,spot,eye,focus,height,title,labels,active,lit,session.pointed)
                 if used is not None and act(used):
                     ui.data[session.save_key] = session.snapshot()
+            instrument = optics if optics!="mirror" else None
+            instrument = instrument or memory_panel or sanctuary_panel and sanctuary_panel[0]!="rings" and sanctuary_panel[0]
+            if (instrument or post) and panels.draw(ui,session,instrument,post,eye,focus,height,active):
+                ui.data[session.save_key] = session.snapshot()
             session.pointed = False
     destination = world.data["destination"]
     if survival and world.step==0 and not world.parchment:
@@ -979,12 +857,4 @@ def draw_localized(ui, session):
     if grid and world.generator:
         signals = "   |   ".join(tr('R{0} {1}', i+1, 'GREEN' if on else 'OFF') for i,on in enumerate(world.signals()))
         ui.text(signals, "#d0e7ca" if all(world.signals()) else "#f3d9a1")
-    if post and not session.overlook:
-        draw_reconstruction(ui,session,post_panel,active)
-    if sanctuary_panel and sanctuary_panel[0]!="rings" and not session.overlook:
-        draw_sanctuary_panel(ui,session,sanctuary_panel,active)
-    if memory_panel and not session.overlook:
-        draw_archive_panel(ui,session,memory_panel,active)
-    if optics in ("telescope","chart","map") and not session.overlook:
-        draw_observatory_panel(ui,session,optics,active)
     return session
