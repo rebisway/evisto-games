@@ -9,7 +9,8 @@ from .world import FACES
 
 
 PALETTE = ("#996338","#d8a66a","#71818c","#d7ded9","#ba6e3f","#e7ae56",
-           "#3e454d","#48a78b","#45cce4","#eb813a","#9f8bd4","#e6cc92")
+           "#3e454d","#48a78b","#45cce4","#eb813a","#9f8bd4","#e6cc92",
+           "#7df09a","#ff5a48")
 
 
 def box(x,y,z,w,h,d,material):

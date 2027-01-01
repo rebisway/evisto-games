@@ -63,7 +63,7 @@ class Controls:
         if journey and journey.complete:
             speed *= 1.25       # reward of the secrets
         # One notch of the wheel is one block, walked at the usual pace.
-        self.glide = max(-6, min(6, self.glide+ui.wheel()))
+        self.glide = max(-6, min(6, self.glide+(0 if session.site() else ui.wheel())))         # which chooses the pieces of a site
         if self.glide:
             step = min(abs(self.glide), speed*dt)
             if not forward:

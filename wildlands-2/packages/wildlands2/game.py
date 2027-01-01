@@ -14,13 +14,13 @@ from .depths import Depths
 from .finale import DURATION, FinaleMeshes, draw_finale
 from .expedition import Expedition
 from .forge import AncientForge
-from . import footing, glyphs, passages, reunion, saves, settings
+from . import footing, glyphs, kits, levers, passages, reunion, saves, settings
 from .hints import Help, beam
 from .hotbar import SLOT_KEYS, TOOL_SHADER, Hotbar
 from .hud import draw_help, draw_strip
 from .islands import RING_TARGETS, SkyIslands
 from .parchment import carried, draw_parchment
-from .observatory import BIRD, FAINT, Observatory
+from .observatory import BIRD, FAINT, MIRRORS, Observatory
 from .orma_plot import OrmaPlot
 from .realms_plot import RealmsPlot
 from .drowned_plot import DrownedPlot
@@ -41,6 +41,7 @@ from .flags import Flags
 from .motion import Motion, valley_motion
 from .sounds import Sounds
 from .sandbox import FREE, FREE_SAVE, TUTORIAL, Sandbox
+from .tasks import TURNS
 from .temple import STABLE_SECONDS, WaterTemple
 from .village import ForgottenVillage
 from .workshop import Workshop
@@ -261,7 +262,7 @@ class Session:
         self.help = Help()
         self.board = Board()
         self.previous_y = False
-        self.overlook = False
+        self.overlook = self.pointed = False
         self.walk_event = False
         self.leaving = None      # (index of a world, ring) once the player has crossed the portal
         self.awake = set()       # indices of the finished worlds, see passages.py
@@ -348,6 +349,10 @@ class Session:
     def building(self):
         return isinstance(self.world,Awakening) and self.world.step==3
 
+    def site(self):
+        """What the player builds freely, or None."""
+        return self.world.shelter if self.building() else None
+
     def use_item(self):
         """Right click: place a shelter piece, or the torch in hand."""
         if not self.building():
@@ -414,26 +419,54 @@ class Session:
         return True
 
 
-def draw_build_panel(ui, session, active):
+def draw_build_panel(ui, session, height, active):
     """Piece in hand and state of the shelter rules."""
     world = session.world
     shelter = world.shelter
     covered,square,entrance,bed = shelter.check(session.solid)
-    for index,(piece,label) in enumerate((("plank","Plank"),("bed","Bed"))):
-        if index:
-            ui.same_line()
-        mark = " <" if shelter.piece==piece else ""
-        if (ui.button(f"{index+1} {translate(label)}{mark}") or ui.key(str(index+1))) and active:
-            shelter.piece = piece
-    follow = False
-    if settings.guidance(session)!=settings.EXPLORATION:
-        ui.same_line()
-        follow = ui.button("N Founders' plan") or ui.key("n")
-    ui.text(tr('Roof {0}/{1}  |  Entrance: {2}  |  Sheltered bed: {3}  |  Planks: {4}',
-               SIDE*SIDE if square else min(covered,SIDE*SIDE-1),SIDE*SIDE,"yes" if entrance else "no",
-               "yes" if bed else "no",max(0,world.inventory.get("planks",0)-PLANK_RESERVE)))
-    if active and follow and shelter.follow_plan(session.solid,session.local_position()):
-        ui.data[session.save_key] = session.snapshot()
+    rules = (("Roof",SIDE*SIDE if square else min(covered,SIDE*SIDE-1),SIDE*SIDE),("Entrance",int(entrance),1),("Sheltered bed",int(bed),1))
+    chosen = kits.BAR.draw(ui,session,height,shelter,rules,max(0,world.inventory.get("planks",0)-PLANK_RESERVE),active)
+    if chosen=="plan":
+        if shelter.follow_plan(session.solid,session.local_position()):
+            ui.data[session.save_key] = session.snapshot()
+    elif chosen:
+        shelter.piece = chosen
+
+
+def machine(session):
+    """Controls of the machine in reach: its cell, a title, the labels, the switches which are on and what a control does."""
+    world, position = session.world, session.local_position()
+
+    def turned(index):
+        return world.rotate(position,1 if index else -1)
+
+    dial = world.dial(position)
+    if dial:
+        cells = (world.objects if isinstance(world,ForgottenVillage) else world.stations if isinstance(world,AncientForge)
+                 else world.layout["stations"]).values()
+        cell = min((cell for cell in cells if isinstance(cell[0],(int,float))),key=lambda cell:world.distance_sq(position,cell))
+        return cell,*dial,(),lambda index:world.turn_dial(position,index)
+    if isinstance(world,Observatory) and world.panel(position)=="mirror":
+        index = world.mirror(position)
+        return world.layout["stations"][MIRRORS[index]],tr("Mirror {0}",index+1),TURNS,(),turned
+    if isinstance(world,Sanctuary):
+        kind,index = world.panel(position) or (None,0)
+        if kind=="rings":
+            return world.layout["rings"][index],tr("Ring {0}",index+1),TURNS,(),turned
+    if isinstance(world,SkyIslands) and world.panel(position) is not None:
+        index = world.panel(position)
+        return world.reach(world.layout["rings"][index]),tr("Ring {0}",index+1),TURNS,(),turned
+    if isinstance(world,WaterTemple) and world.basin_panel(position) is not None:
+        index = world.basin_panel(position)
+        return (world.layout["basins"][index],tr("Basin {0} | {1}/8 units",index+1,world.levels[index]),("Add water","Drain water"),(),
+                lambda choice:world.adjust(position,choice+1))
+    if isinstance(world,PowerGrid) and not world.online and world.panel(position) is not None:
+        index = world.panel(position)
+        if index==4:
+            return world.layout["relays"][index],"",("A","B","C"),world.switches,lambda choice:world.tune(position,choice)
+        return (world.layout["relays"][index],tr("Relay {0}",index+1),("Lower","Raise"),(),
+                lambda choice:world.tune(position,1 if choice else -1))
+    return None
 
 
 def draw_observatory_panel(ui, session, panel, active):
@@ -459,13 +492,6 @@ def draw_observatory_panel(ui, session, panel, active):
                 symbol = "*" if cell in world.stars else "."
                 if ui.button(f"{symbol} {column+1},{row+1}") and active:
                     changed = world.toggle_star(position,cell) or changed
-    elif panel=="mirror":
-        ui.text(tr('Mirror {0}',world.mirror(position)+1))
-        left = ui.button("1 "+translate("Turn left")) or ui.key("1")
-        ui.same_line()
-        right = ui.button("2 "+translate("Turn right")) or ui.key("2")
-        if active and (left or right):
-            changed = world.rotate(position,-1 if left else 1)
     elif panel=="map":
         ui.begin_canvas((0,10),(0,5),height=.18,equal=True,background="#0c2533")
         points = ((2,1.3),(4,2.1),(5,3.6),(7.5,2.8))
@@ -528,13 +554,6 @@ def draw_sanctuary_panel(ui, session, panel, active):
             label = tr('{0} {1}', row+1, 'Built' if row in world.rows_built else 'Place')
             if ui.button(label) and active:
                 changed = world.build_row(position,row) or changed
-    elif key=="rings":
-        ui.text(tr('Ring {0}', index+1))
-        left = ui.button("1 Turn -90") or ui.key("1")
-        ui.same_line()
-        right = ui.button("2 Turn +90") or ui.key("2")
-        if active and (left or right):
-            changed = world.rotate(position,-1 if left else 1)
     else:
         ui.text("Confirm the return only when the five feeds and the landing zone are ready.")
         if (ui.button("Confirm: Open the portal") or ui.key("enter")) and active:
@@ -854,14 +873,23 @@ def draw_localized(ui, session):
     local_x, _, local_z = session.local_position()
     below = bool((world.message if worksite or survival else "") or post or (temple and world.stage==8)
                  or (grid and world.generator))
-    height = (645 if optics or memory_panel or post_panel else 725 if building or advice and dial else
-              750 if below or advice or dial or basin is not None or relay is not None or ring is not None
-              or sanctuary_panel else 810)
+    height = (645 if optics and optics!="mirror" or memory_panel or post_panel else 750 if below or advice or sanctuary_panel and sanctuary_panel[0]!="rings" else 810)
     if session.show_help:
         draw_help(ui,height*.00062)
     else:
         session.controls.scene(ui,draws,not session.overlook,eye=eye,target=focus,fov=67,near=.1,far=115 if session.overlook else 65,height=height,
                    background="#090f17" if underground else "#9ec8cf",shader=TOOL_SHADER)
+        if not session.overlook:
+            if building:
+                draw_build_panel(ui,session,height,active)
+            controlled = machine(session)
+            if controlled:
+                cell,title,labels,lit,act = controlled
+                spot = session.campaign.district_for_play(session.position).position(cell) if session.campaign else cell
+                used = levers.draw(ui,spot,eye,focus,height,title,labels,active,lit,session.pointed)
+                if used is not None and act(used):
+                    ui.data[session.save_key] = session.snapshot()
+            session.pointed = False
     destination = world.data["destination"]
     if survival and world.step==0 and not world.parchment:
         status = "Follow the glow to the founders’ parchment"
@@ -928,8 +956,8 @@ def draw_localized(ui, session):
         pushing = key in ("drawbridge","counterweight")
         hint = ("Push the crates onto the plates" if pushing and distance<=6 else
                 "Choose a way" if key=="junction" and distance<=2 else
-                "Set it below, then press E / Y" if dial and forge else
-                "Use the keys shown below" if turning else "Press E / Y") if distance<=2 else (
+                "Set it, then press E / Y" if dial and forge else
+                "Use the keys around the machine" if turning else "Press E / Y") if distance<=2 else (
             tr('Target ahead: {0:.0f} m', distance) if abs(angle)<.35 else
             tr('Turn {0}: {1:.0f} m', 'right' if angle>0 else 'left', distance))
         hint_line = translate(hint)+"  |  "+translate("P Overlook")
@@ -948,59 +976,15 @@ def draw_localized(ui, session):
         ui.text(world.message)
     if temple and world.stage==8:
         ui.text(tr('Valve: {0}', "Ready" if world.stable>=STABLE_SECONDS else "Waiting"))
-    if basin is not None:
-        ui.text(tr('Basin {0} | {1}/8 units', basin+1, world.levels[basin]))
-        add = ui.button("1 Add water") or ui.key("1")
-        ui.same_line()
-        drain = ui.button("2 Drain water") or ui.key("2")
-        if active and (add or drain) and world.adjust(session.local_position(),1 if add else 2):
-            ui.data[session.save_key] = session.snapshot()
-    if ring is not None and not session.overlook:
-        ui.text(tr('Ring {0}', ring+1))
-        left = ui.button("1 Turn -90") or ui.key("1")
-        ui.same_line()
-        right = ui.button("2 Turn +90") or ui.key("2")
-        if active and (left or right) and world.rotate(session.local_position(),-1 if left else 1):
-            ui.data[session.save_key] = session.snapshot()
     if grid and world.generator:
         signals = "   |   ".join(tr('R{0} {1}', i+1, 'GREEN' if on else 'OFF') for i,on in enumerate(world.signals()))
         ui.text(signals, "#d0e7ca" if all(world.signals()) else "#f3d9a1")
-    if relay is not None and not world.online and not session.overlook:
-        control = None
-        if relay==4:
-            for index,name in enumerate(("A","B","C")):
-                if index:
-                    ui.same_line()
-                state = "ON" if world.switches[index] else "OFF"
-                if ui.button(tr('{0} {1} {2}', index+1, name, state)) or ui.key(str(index+1)):
-                    control = index
-        else:
-            ui.text(tr('Relay {0}', relay+1))
-            if ui.button("1 Lower") or ui.key("1"):
-                control = -1
-            ui.same_line()
-            if ui.button("2 Raise") or ui.key("2"):
-                control = 1
-        if active and control is not None and world.tune(session.local_position(),control):
-            ui.data[session.save_key] = session.snapshot()
     if post and not session.overlook:
         draw_reconstruction(ui,session,post_panel,active)
-    if sanctuary_panel and not session.overlook:
+    if sanctuary_panel and sanctuary_panel[0]!="rings" and not session.overlook:
         draw_sanctuary_panel(ui,session,sanctuary_panel,active)
     if memory_panel and not session.overlook:
         draw_archive_panel(ui,session,memory_panel,active)
-    if optics and not session.overlook:
+    if optics in ("telescope","chart","map") and not session.overlook:
         draw_observatory_panel(ui,session,optics,active)
-    if dial and not session.overlook:
-        title,labels = dial
-        ui.text(title)
-        for index,label in enumerate(labels):
-            if index:
-                ui.same_line()
-            if (ui.button(f"{index+1} {translate(label)}") or ui.key(str(index+1))) and active:
-                if world.turn_dial(session.local_position(),index):
-                    ui.data[session.save_key] = session.snapshot()
-                    break
-    if building:
-        draw_build_panel(ui, session, active)
     return session

@@ -1,6 +1,6 @@
 """The single line under the view (status, quick slots, menu icons) and the command list."""
 
-from . import settings
+from . import levers, settings
 from .i18n import tr
 from .item_models import draw_icon
 from .saves import message
@@ -107,8 +107,11 @@ def draw_strip(ui,session,title,status,hint,active):
     left,right = controls.capture(ui,session,active
                                   and (controls.captured or not session.show_help and not over_icons))
     ui.end_canvas()
-    if left and session.interact():
+    if left and levers.AIM.on:               # a control of the machine, used at the next frame
+        session.pointed = True
+    elif left and session.interact():
         changed = True
+    levers.AIM.on = False
     if right and session.use_item():
         changed = True
     return changed

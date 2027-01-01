@@ -133,6 +133,8 @@ class Hotbar:
         return self.meshes[item]
 
     def scene(self,ui,session,eye,dt):
+        from . import kits                       # which needs the materials of this module
+
         result = []
         campaign = session.campaign
         if campaign:
@@ -143,7 +145,8 @@ class Hotbar:
         controls = session.controls
         if not session.overlook and not controls.third_person:
             item = self.held_item(session)
-            if item:
+            piece = kits.hand(session) if item in (None,"hand") or not self.swing else None
+            if item or piece:
                 phase = 1-self.swing/DURATION if self.swing else 0
                 sweep = math.sin(math.pi*phase)**2
                 yaw, pitch = session.yaw, controls.pitch
@@ -156,6 +159,12 @@ class Hotbar:
                     return (eye[0]+sn*depth+cs*right, eye[1]+forward*sp+up*cp,
                             eye[2]+cs*depth-sn*right)
 
+                if piece:
+                    shape,size = kits.mesh(ui,session,*piece)
+                    result.append({"mesh":shape,"at":place(.44-sweep*.26,-.34+sweep*.08,.95+sweep*.3),"scale":.24*size,"shadow":False,
+                                   "turn":(yaw/math.tau+.09,.05-pitch/math.tau,0)})
+                    self.swing = max(0.,self.swing-dt)
+                    return result
                 offset = (.36-sweep*.22, -.37+sweep*.09, .82+sweep*.14)
                 result.append({"mesh":self.mesh(ui,item),"at":place(*offset),"scale":.30,"shadow":False,
                                "turn":(yaw/math.tau-.12-sweep*.16,.06+sweep*.23-pitch/math.tau,-.07+sweep*.11)})

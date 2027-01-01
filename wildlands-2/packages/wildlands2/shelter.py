@@ -14,7 +14,8 @@ class Shelter:
     def __init__(self, world, saved):
         self.world = world
         self.cells = {(x, y, z): kind for x, y, z, kind in saved}
-        self.piece = "plank"
+        self.kit, self.piece = ("plank", "bed"), "plank"
+        self.looks = {"bed": PLANK}
         for cell in self.cells:
             world.set_block(cell, PLANK)
 
@@ -22,26 +23,33 @@ class Shelter:
         return [[*cell, kind] for cell, kind in sorted(self.cells.items())]
 
     @property
+    def pieces(self):
+        return self.cells
+
+    @property
     def bed(self):
         return next((cell for cell, kind in self.cells.items() if kind == "bed"), None)
 
-    def place(self, cell, kind, solid, player):
-        """Add a piece. Return False with a message when it does not fit."""
-        world = self.world
-        world.message = ""
+    def refusal(self, cell, kind, solid, player):
+        """Why a piece does not fit: a message, an empty one when it is plain to see, or None when it fits."""
         x, y, z = cell
         x0, x1, z0, z1 = AREA
         if not (x0 <= x <= x1 and z0 <= z <= z1 and 1 <= y <= HIGH_ROOF) or solid(x, y, z):
-            return False
+            return ""
         px, _, pz = player
         if y <= 2 and abs(px-x-.5) < .8 and abs(pz-z-.5) < .8:
-            world.message = "Step back to place this piece."
-            return False
+            return "Step back to place this piece."
         if kind == "bed" and (self.bed or y != 1):
-            world.message = "One bed is enough. Place it on the ground."
-            return False
-        if world.inventory.get("planks", 0) <= PLANK_RESERVE:
-            world.message = "Out of planks. Cut fallen logs or take pieces back."
+            return "One bed is enough. Place it on the ground."
+        if self.world.inventory.get("planks", 0) <= PLANK_RESERVE:
+            return "Out of planks. Cut fallen logs or take pieces back."
+        return None
+
+    def place(self, cell, kind, solid, player):
+        """Add a piece. Return False with a message when it does not fit."""
+        world, refused = self.world, self.refusal(cell, kind, solid, player)
+        world.message = refused or ""
+        if refused is not None:
             return False
         world.pay(planks=1)
         self.cells[cell] = kind

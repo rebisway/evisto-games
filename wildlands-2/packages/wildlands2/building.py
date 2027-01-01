@@ -166,10 +166,17 @@ class Build(Task):
         return None
 
     def preview(self, session):
-        """Cells of the piece at hand where the player aims."""
+        """Cells of the piece at hand where the player aims, and whether it can be placed there."""
         hit, before, _ = session.controls.trace(session)
-        cells = hit and self.shape(session.campaign, self.piece, hit, before, session.yaw) or ()
-        return [cell for cell in cells if self.inside(cell[0], cell[2]) and cell not in self.owner]
+        if hit is None:
+            return (), False
+        story = session.world
+        cells, kept = self.shape(session.campaign, self.piece, hit, before, session.yaw), story.message
+        right = bool(cells) and self.fits(story, self.piece, cells, session.position)
+        story.message = kept
+        if not cells:                        # a roof without walls, or a piece on another one
+            cells = [before or hit]
+        return (cells if any(self.inside(cell[0], cell[2]) for cell in cells) else ()), right
 
     def fits(self, story, kind, cells, player):
         """Whether a piece can be placed. Explain with a message otherwise."""

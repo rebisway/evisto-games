@@ -4,10 +4,10 @@ import math
 from textwrap import wrap
 
 from .atlas import Journey
-from .building import LABELS, Build
+from .building import Build
 from .controls import Controls
 from .dust import Dust
-from . import footing, passages, settings
+from . import footing, kits, levers, passages, settings
 from .signs import Board
 from .fabrics import Fabrics
 from .hoists import Hoists
@@ -248,7 +248,7 @@ class Expedition:
         self.workshop, self.hotbar = Stores(), plot.belt(saved.get("quick_slot"))
         self.help = Guide()
         self.board = Board()
-        self.show_help = self.overlook = self.journal = self.previous_y = False
+        self.show_help = self.overlook = self.journal = self.previous_y = self.pointed = False
         self.scene = None        # (mission, seconds) of a closing scene
         self.ending = math.inf   # length of the finale, which the scene of the ring follows
         self.awake = set()       # indices of the finished worlds, see passages.py
@@ -466,21 +466,21 @@ class Expedition:
         task = story.current
         dial = task.dial(story, self.position) if story.drone is None else None
         building = isinstance(task, Build)
-        height = 725 if building or dial else 750 if story.message or advice else 810
+        height = 750 if story.message or advice else 810
         if self.show_help:
             draw_help(ui, height*.00062, COMMAND_LIST)
         else:
             self.view(ui, dt, height, advice)
+            if dial and not self.overlook:
+                self.draw_dial(ui, dial, playing, height)
+            if building and not self.overlook and not story.driving and story.drone is None:
+                self.draw_build(ui, task, playing, height)
         if draw_strip(ui, self, self.title(), self.status(), passages.hint(self) or self.hint(), active and not self.overlook):
             self.store(ui)
         if advice:
             ui.text(advice[0], "#f3d9a1")
         if story.message:
             ui.text(story.message)
-        if dial and not self.overlook:
-            self.draw_dial(ui, dial, playing)
-        if building:
-            self.draw_build(ui, task, playing)
         if self.scene is not None:
             self.store(ui)
         return self
@@ -612,10 +612,11 @@ class Expedition:
             a, b, c = advice[1]
             brush.shapes(("beam",), lambda: (((0, 0, 0), (.16, 18, .16), GOLD),), (a+.5, b+9, c+.5))
         if isinstance(story.current, Build) and not self.overlook and not story.driving:
-            for a, b, c in story.current.preview(self):
-                # The outline of a piece set in the ground shows just above it.
-                if b >= story.current.floor-1:
-                    brush.frame((a, b+.1*(b < story.current.floor), c))
+            cells, right = story.current.preview(self)
+            # The outline of a piece set in the ground shows just above it.
+            cells = [(a, b+.1*(b < story.current.floor), c) for a, b, c in cells if b >= story.current.floor-1]
+            if cells:
+                draws.extend(kits.outline(ui, self.finale_meshes, cells, right))
         for a, b, c in self.journey.visible(center, 70.):
             brush.shapes(("secret",), lambda: shrine(False), (a+.5, b+.5, c+.5), 1.3, ui.time()*.12 % 1.)
         for a, c in self.journey.marks:
@@ -627,6 +628,7 @@ class Expedition:
         draws.extend(self.fabrics.draws(ui, story, center))
         self.plot.air(brush, self)
         self.render(ui, draws+brush.draws, eye, focus, params, height)
+        self.eye = eye, focus
 
     def play_scene(self, ui, active):
         mission, elapsed = self.scene
@@ -682,7 +684,7 @@ class Expedition:
                 parts.append(translate(task.advice))
             elif distance <= 2.4:
                 parts.append(translate("Press E / Y" if task.dial(story, self.position) is None else
-                                       "Use the keys shown below"))
+                                       "Use the keys around the machine"))
             elif abs(angle) < .35:
                 parts.append(tr('Target ahead: {0:.0f} m', distance))
             else:
@@ -698,32 +700,31 @@ class Expedition:
             parts.append(tr('Air {0:.0f} %', self.air))
         return "  |  ".join(parts)
 
-    def draw_dial(self, ui, dial, playing):
-        title, labels = dial
-        ui.text(title)
-        for index, label in enumerate(labels):
-            if index:
-                ui.same_line()
-            if (ui.button(f"{index+1} {translate(label)}") or ui.key(str(index+1))) and playing:
-                if self.world.current.turn(self.world, self.position, index):
-                    self.world.message = ""
-                    self.progressed()
-                    self.store(ui)
-                    return
+    def site(self):
+        """The objective where the player builds, or None."""
+        story = self.world
+        return story.current if isinstance(story.current, Build) and story.drone is None and not story.driving else None
 
-    def draw_build(self, ui, task, playing):
-        """Pieces at hand and state of the rules."""
-        for index, piece in enumerate(task.kit):
-            if index and index != 10:
-                ui.same_line()
-            mark = " <" if task.piece == piece else ""
-            number = f"{index+1} " if index < 6 else ""
-            if (ui.button(f"{number}{translate(task.labels.get(piece, LABELS[piece]))}{mark}") or index < 6 and ui.key(str(index+1))) and playing:
-                task.piece = piece
-        ui.text("  |  ".join(f"{translate(label)} {value}/{wanted}" for label, value, wanted in task.report()))
-        if playing and settings.guidance(self) != settings.EXPLORATION and ui.key("n") and task.follow_plan(self.world, self.position):
+    def draw_dial(self, ui, dial, playing, height):
+        """Controls of the machine in reach, around it."""
+        (title, labels), task = dial, self.world.current
+        lit = task.states if title == "Breakers" else (not task.dark, task.dark) if hasattr(task, "dark") else ()
+        used = levers.draw(ui, levers.grip(task, self.position), *self.eye, height, title, labels, playing, lit, self.pointed)
+        self.pointed = False
+        if used is not None and task.turn(self.world, self.position, used):
+            self.world.message = ""
             self.progressed()
             self.store(ui)
+
+    def draw_build(self, ui, task, playing, height):
+        """Pieces at hand and state of the rules."""
+        chosen = kits.BAR.draw(ui, self, height, task, task.report(), None, playing)
+        if chosen == "plan":
+            if task.follow_plan(self.world, self.position):
+                self.progressed()
+                self.store(ui)
+        elif chosen:
+            task.piece = chosen
 
     def draw_journal(self, ui):
         """Log of the expedition, one page for each mission reached."""

@@ -25,6 +25,11 @@ def groups(step):
             (("key", "f"), "or", ("mouse", "left")),
             (("key", "g"), "or", ("mouse", "right")),
             (("key", ahead),),
+            (("mouse", "move"),),
+            (("key", "2"), "or", ("mouse", "wheel")),
+            (("key", "g"), "or", ("mouse", "right")),
+            (("key", "1"), ("key", "2")),
+            (("key", ahead),),
             (("key", "m"),))[step]
 
 
@@ -64,7 +69,7 @@ def mouse(ui, x, y, what):
     rectangle(ui, x+4, y, 44, 64, "#22343d", GOLD if what == "move" else INK, 2+2*beat if what == "move" else 2)
     for side, left in (("left", x+4), ("right", x+26)):
         rectangle(ui, left, y+36, 22, 28, lit if what == side else "#2f4650", GOLD if what == side else INK, 3 if what == side else 2)
-    rectangle(ui, x+23, y+42, 6, 14, INK, INK, 1)
+    rectangle(ui, x+23, y+42, 6, 14, GOLD if what == "wheel" and beat > .5 else INK, GOLD if what == "wheel" else INK, 3 if what == "wheel" else 1)
 
 
 def draw(ui, step, text, count):
