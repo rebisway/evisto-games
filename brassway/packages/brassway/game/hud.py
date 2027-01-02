@@ -1,21 +1,9 @@
 """What is written on screen. Reads the simulation and never changes it."""
 from ..sim.level import zone
 
-SHAPE = 0.53            # height of the overlay for a width of 1, the shape of the view
-INK, SHADE = "#FFF6E2", "#11171AC0"
+SHAPE = 0.55            # height of the overlay for a width of 1, the shape of the view
+INK, SHADE, BRASS = "#FFF3D6", "#1D1712CC", "#B98F42"
 CHAR = 0.75             # mean width of a character, in the units of the overlay
-
-
-def bar(ui, tr, simulation):
-    """The line above the view. Returns the button clicked: "pause", "save", "load" or ""."""
-    clicked = ""
-    # The text after ## is hidden and keeps the same control in both languages and states
-    for name, label in (("pause", "resume" if simulation.paused else "pause"), ("save", "save"), ("load", "load")):
-        if ui.button(f"{tr(label)}##{name}"):
-            clicked = name
-        ui.same_line()
-    ui.text(tr("keys"))
-    return clicked
 
 
 def prompt(tr, rail, position, target):
@@ -41,9 +29,11 @@ def prompt(tr, rail, position, target):
 
 def banner(ui, text, height):
     """One line on a strip as wide as its text."""
-    half = min(49., len(text) * CHAR / 2 + 1.5)
+    half = min(49., len(text) * CHAR / 2 + 2.5)
     ui.polygon([(50 - half, height - 1.4), (50 + half, height - 1.4), (50 + half, height + 1.4), (50 - half, height + 1.4)],
-               SHADE, SHADE)
+               SHADE, BRASS)
+    for x in (50 - half + 0.7, 50 + half - 0.7):
+        ui.circle((x, height), 0.22, BRASS, 1, BRASS)
     ui.label(text, (50, height), INK, 1., "center")
 
 
@@ -61,14 +51,11 @@ def overlay(ui, tr, simulation, captured, target=""):
     rail = simulation.rail
     # One line at the top, one under the reticle, one at the bottom: the middle of the view stays clear
     top = tr("notice_" + rail.notice) if rail.notice else ""
-    if not top and not captured and not simulation.paused:
+    if not top and not captured:
         top = tr("click")
     if top:
         banner(ui, top, high - 3)
-    if simulation.paused:
-        ui.polygon([(38, middle[1] - 3), (62, middle[1] - 3), (62, middle[1] + 3), (38, middle[1] + 3)], SHADE, SHADE)
-        ui.label(tr("paused"), middle, INK, 2., "center")
-    else:
+    if not simulation.paused:
         ui.circle(middle, 0.45, SHADE, 4)
         ui.circle(middle, 0.45, INK, 1.5)
         if target:

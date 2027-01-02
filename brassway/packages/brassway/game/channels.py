@@ -15,6 +15,7 @@ CHANNELS = {
     "test.player.vehicle": "note", "test.player.seat": "note",
     "test.camera.x": "number", "test.camera.y": "number", "test.camera.z": "number",
     "test.camera.jump": "number",       # largest move of the eye between two frames since the last placement
+    "test.menu": "note",
     "test.save.status": "note", "test.save.version": "number",     # outcome of the last save or load
 }
 # Written by test scripts to put the walker somewhere: "x y z yaw pitch", angles in degrees
@@ -31,14 +32,14 @@ def register(ui):
 
 
 def obey(game, ui, body):
-    """Applies each test order once."""
+    """Applies each test order once. True if the walker was put somewhere."""
     turn = ui.shared.get(LOOK)
     if turn:
         ui.shared[LOOK] = ""
         turn_to(game, *map(float, str(turn).split()))
     order = ui.shared.get(PLACE)
     if not order:
-        return
+        return False
     ui.shared[PLACE] = ""
     x, y, z, yaw, pitch = map(float, str(order).split())
     player = game.simulation.player
@@ -47,6 +48,7 @@ def obey(game, ui, body):
     body.place((x, y, z))
     player.place((x, y, z))
     turn_to(game, yaw, pitch)
+    return True
 
 
 def turn_to(game, yaw, pitch):
@@ -80,6 +82,7 @@ def publish(game, ui):
     ui.shared["test.lift.height"] = round(rail.lift.height, 2)
     ui.shared["test.lift.locked"] = rail.lift.locked
     ui.shared["test.cargo.location"] = rail.cargo
+    ui.shared["test.menu"] = game.menu.screen
     ui.shared["test.save.status"] = game.status
     ui.shared["test.save.version"] = game.version
     ride = simulation.ride

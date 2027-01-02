@@ -4,6 +4,9 @@ scripts allow
 lang fr-fr
 present
 wait 120
+# Leave the title screen
+set test.player.place "0 0.9 0 0 0"
+wait 10
 expect test.player.zone street
 expect test.player.grounded true
 shot {out}/start.png
@@ -48,8 +51,6 @@ shot {out}/captured.png
 key escape
 wait 10
 shot {out}/released.png
-key p
-wait 10
 expect test.sim.paused true
 channels {out}/channels.csv paused
 holdkeys s

@@ -12,11 +12,13 @@ from fakes import Ui
 
 
 class GameTest(unittest.TestCase):
-    def play(self, language):
+    def play(self, language, menu=False):
         presentation = json.loads((ROOT / "presentation.json").read_text(encoding="utf-8"))
         ui = Ui(language)
         script = {"ui": ui}
         exec(presentation["slides"][0]["widgets"][0]["code"], script)
+        if not menu:
+            script["game"].menu.open("")
         script["draw"](ui)
         return ui, script["draw"]
 
@@ -24,6 +26,27 @@ class GameTest(unittest.TestCase):
         self.assertEqual(TEXTS["en"].keys(), TEXTS["fr"].keys())
         self.assertIn(TEXTS["en"]["click"], self.play("en-us")[0].written)
         self.assertIn(TEXTS["fr"]["click"], self.play("fr-fr")[0].written)
+
+    def test_menu(self):
+        ui, draw = self.play("", menu=True)
+        self.assertEqual(("title", True), (ui.shared["test.menu"], ui.shared["test.sim.paused"]))
+        ui.pressed = "enter"                # new game: nothing is saved yet
+        draw(ui)
+        ui.pressed = ""
+        draw(ui)
+        self.assertEqual(("", False), (ui.shared["test.menu"], ui.shared["test.sim.paused"]))
+        ui.pressed = "p"
+        draw(ui)
+        ui.pressed = "down"
+        draw(ui)
+        ui.pressed = "enter"                # save from the pause menu
+        draw(ui)
+        self.assertEqual(("pause", "saved"), (ui.shared["test.menu"], ui.shared["test.save.status"]))
+        ui.pressed = "escape"
+        draw(ui)
+        ui.pressed = ""
+        draw(ui)
+        self.assertEqual("", ui.shared["test.menu"])
 
     def test_channels_and_pause(self):
         ui, draw = self.play("")

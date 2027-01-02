@@ -11,6 +11,7 @@ from ..physics.body import WORLD
 FINE = 45.                  # metres: small parts of the sectors further than this are not drawn
 FOV = 65                    # degrees, from bottom to top
 SKY = "#B9CBD4"
+PICTURE = "@brassway.view"
 SHADOWS = 30.               # radius of the shadowed ball around the walker, in metres
 
 
@@ -33,13 +34,16 @@ class View:
                 draw["params"] = (draw["params"][0], *eye)
                 yield draw
 
-    def draw(self, ui, simulation, target, height):
+    def draw(self, ui, simulation, target, height, camera=None, pictured=False):
+        """`camera`: (eye, target) in place of the walker's. `pictured`: render the off-screen image `PICTURE` instead of showing the view, for a menu to draw over it."""
         if self.draws is None:
             self.build(ui)
             self.yard = RailView(ui, simulation.rail.track)
         rail, alpha = simulation.rail, simulation.alpha
-        eye = simulation.eye(alpha)
-        # hover=True makes the view the area a click captures the mouse on
+        eye, look = camera or (simulation.eye(alpha), simulation.target(alpha))
+        # hover makes the view the area a click captures the mouse on
+        where = ({"name": PICTURE[1:], "shown": False, "height": height} if pictured
+                 else {"height": height, "hover": True})
         ui.scene3d([*self.district(eye), *self.yard.draws(rail, target, alpha), *self.props.draws,
-                    *self.steam.draws(ui)], eye=eye, target=simulation.target(alpha), fov=FOV, near=0.08, far=200, height=height,
-                   background=SKY, shader=SHADER, images=IMAGES, repeat=True, light=SUN, shadow=(eye[0], 0, eye[2], SHADOWS), samples=4, hover=True)
+                    *self.steam.draws(ui)], eye=eye, target=look, fov=FOV, near=0.08, far=200, **where,
+                   background=SKY, shader=SHADER, images=IMAGES, repeat=True, light=SUN, shadow=(eye[0], 0, eye[2], SHADOWS), samples=4)

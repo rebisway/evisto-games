@@ -7,6 +7,14 @@ SLOT = "brassway.session"   # name of the saves, kept by Evisto beside the prese
 KEPT = 5                # versions of the save that are kept
 
 
+def exists(ui):
+    """Whether there is a saved game to resume."""
+    try:
+        return ui.load(SLOT) is not None
+    except (OSError, ValueError):
+        return False
+
+
 def save(game, ui):
     try:
         game.version = ui.save(SLOT, game.simulation.state(), keep=KEPT)
