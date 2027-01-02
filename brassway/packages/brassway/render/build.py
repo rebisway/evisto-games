@@ -2,7 +2,7 @@
 import math
 
 from ..sim.build.assembly import SITE
-from ..sim.build.parts import PARTS
+from ..sim.build.parts import PARTS, SETTINGS
 from .geometry import BRASS, IRON, PAINT, PLANKS, Builder
 from .railway import parts as shapes
 
@@ -28,13 +28,13 @@ def _chassis(ui):
     return _mesh(ui, b)
 
 
-def _axle(ui):
+def _axle(ui, width=60):
     b = Builder()
     b.rod((-0.46, 0.17, 0), (0.46, 0.17, 0), 0.028, 0, "", 12)
     for side in (-1, 1):
         profile = ((0, 0.), (0, 0.17), (0.02, 0.17), (0.03, 0.15), (0.08, 0.145), (0.06, 0.12), (0.06, 0.06),
                    (0.11, 0.045), (0.12, 0.))
-        b.lathe((side * 0.34, 0.17, 0), (side, 0, 0), profile, 0, "", 24)
+        b.lathe((side * (width / 200 - 0.06), 0.17, 0), (side, 0, 0), profile, 0, "", 24)
         b.chamfered((side * 0.28 - 0.06, 0.16, -0.06), (side * 0.28 + 0.06, 0.27, 0.06), 0, "", 0.02)
     return _mesh(ui, b)
 
@@ -47,11 +47,12 @@ def _beam(ui):
     return _mesh(ui, b)
 
 
-def _rod(ui):
-    """A gauge rod with its sliding marks."""
+def _rod(ui, height=140):
+    """A gauge rod with its sliding marks, its tip `height` centimetres above the ground."""
     b = Builder()
-    b.lathe((0, 0, 0), (0, 1, 0), ((0, 0.045), (0.04, 0.03), (0.06, 0.014), (0.86, 0.014), (0.9, 0.)), 0, "", 12)
-    for y in (0.25, 0.45, 0.65, 0.85):
+    tall = height / 100 - 0.46      # it stands on a beam
+    b.lathe((0, 0, 0), (0, 1, 0), ((0, 0.045), (0.04, 0.03), (0.06, 0.014), (tall - 0.04, 0.014), (tall, 0.)), 0, "", 12)
+    for y in (0.25, 0.45, 0.65, tall - 0.05):
         b.cylinder((0, y, 0), (0, 1, 0), 0.015, 0.03, 0, "", 12)
     return _mesh(ui, b)
 
@@ -62,7 +63,7 @@ MESHES = {"chassis": (_chassis, WOOD, PLANKS), "axle": (_axle, DARK, IRON), "bea
 
 class BuildView:
     def __init__(self, ui):
-        self.parts = {name: (make(ui), color, material) for name, (make, color, material) in MESHES.items()}
+        self.ui, self.made = ui, {}     # (part, setting) -> mesh, made when first drawn
         self.ball = shapes.block(ui, 0.08, 0.08, 0.08, 0.03)
         # Painted lines around the site, flush with the paving
         x0, x1, z0, z1 = SITE
@@ -72,17 +73,35 @@ class BuildView:
             b.box((x - wide / 2, 0., z - deep / 2), (x + wide / 2, 0.008, z + deep / 2), 0, "", skip=("bottom",))
         self.lines = _mesh(ui, b)
 
+    def mesh(self, part, value=None):
+        if (part, value) not in self.made:
+            make = MESHES[part][0]
+            self.made[part, value] = make(self.ui) if value is None else make(self.ui, value)
+        return self.made[part, value]
+
+    @staticmethod
+    def shaped(assembly, instance):
+        """The setting which shapes the mesh of a part: an axle follows the beam above it."""
+        if instance.part == "rod":
+            return assembly.setting(instance.id)
+        if instance.part != "axle":
+            return None
+        above = next((i for i in assembly.instances.values()
+                      if i.parent == instance.parent and i.socket == instance.socket + 2), None)
+        return assembly.setting(above.id) if above else SETTINGS["beam"][0]
+
     def draws(self, assembly, ghost):
         yield {"mesh": self.lines, "color": "#E0AC2A", "params": (PAINT, 0, 0, 0), "shadow": False}
         for instance in assembly.instances.values():
-            mesh, color, material = self.parts[instance.part]
+            _, color, material = MESHES[instance.part]
+            mesh = self.mesh(instance.part, self.shaped(assembly, instance))
             x, y, z, quarters = instance.pose
             yield {"mesh": mesh, "color": color, "at": (x, y, z), "turn": quarters / 4,
                    "params": (material, 0, 0, 0)}
         if not ghost:
             return
         x, y, z, quarters = ghost.pose
-        yield {"mesh": self.parts[ghost.part][0], "color": REFUSED if ghost.reason else FITS, "at": (x, y, z),
+        yield {"mesh": self.mesh(ghost.part), "color": REFUSED if ghost.reason else FITS, "at": (x, y, z),
                "turn": quarters / 4, "params": (PAINT, 0, 0, 0), "blend": True, "shadow": False}
         kind = PARTS[ghost.part].accepts
         for _, _, at in assembly.free_sockets(kind) if kind else ():

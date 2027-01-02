@@ -1,5 +1,6 @@
 """What is written on screen. Reads the simulation and never changes it."""
 from ..sim.level import zone
+from ..sim.mission import gauge
 
 SHAPE = 0.55            # height of the overlay for a width of 1, the shape of the view
 INK, SHADE, BRASS = "#FFF3D6", "#1D1712CC", "#B98F42"
@@ -49,7 +50,32 @@ def palette(tr, simulation, building):
                        tr("build_keys")))
 
 
-def overlay(ui, tr, simulation, captured, target="", building=None):
+def sight(simulation):
+    eye = simulation.eye()
+    return eye, tuple(t - e for e, t in zip(eye, simulation.target()))
+
+
+def reading(tr, assembly, ident):
+    """What the ruler tells about an adjustable part of the gauge."""
+    value = assembly.setting(ident)
+    return "" if value is None else tr("ruler_" + assembly.instances[ident].part, value)
+
+
+def notebook(ui, tr, simulation, high):
+    """The notes of the mission and what remains to do."""
+    notes = simulation.survey.notes
+    why = gauge.missing(simulation.assembly)
+    todo = ("done" if simulation.survey.done else "access" if "width" in notes else why or "push")
+    lines = [tr("book_title")]
+    lines += [tr("book_" + name, notes[name]) if name in notes else tr("book_blank_" + name) for name in gauge.NOTES]
+    lines.append(tr("todo_" + todo))
+    top = high - 8
+    ui.polygon([(20, top + 3), (80, top + 3), (80, top - 3.4 * len(lines)), (20, top - 3.4 * len(lines))], SHADE, BRASS)
+    for row, line in enumerate(lines):
+        ui.label(line, (50, top - 3.4 * row), BRASS if not row else INK, 1., "center")
+
+
+def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
     """Reticle and messages over the view."""
     wide, high = 100., 100. * SHAPE
     middle = wide / 2, high / 2
@@ -64,13 +90,23 @@ def overlay(ui, tr, simulation, captured, target="", building=None):
     if not simulation.paused:
         ui.circle(middle, 0.45, SHADE, 4)
         ui.circle(middle, 0.45, INK, 1.5)
-        if target:
+        if target == "gauge" and game and game.reading in simulation.assembly.instances:
+            why = game.refusal or gauge.missing(simulation.assembly)
+            text = tr("gauge_" + why) if why else tr("gauge_push")
+            ruler = reading(tr, simulation.assembly, game.reading)
+            banner(ui, " · ".join(filter(None, (ruler, text))), middle[1] - 5)
+        elif target:
             banner(ui, prompt(tr, rail, simulation.player.position, target), middle[1] - 5)
+        if game and game.notebook:
+            notebook(ui, tr, simulation, high)
         if building and building.on:
             reason = building.said or (building.ghost.reason if building.ghost else "")
             if reason:
                 banner(ui, tr("build_" + reason), middle[1] - 5)
             banner(ui, palette(tr, simulation, building), 3)
+            ident = simulation.assembly.aimed(*sight(simulation))
+            if ident is not None and reading(tr, simulation.assembly, ident):
+                banner(ui, reading(tr, simulation.assembly, ident) + " · " + tr("ruler_keys"), 6.5)
         if simulation.ride and simulation.ride.seated:
             action = simulation.lift_action()
             parts = [tr("drive")] + ([tr("request_" + action)] if action else [])

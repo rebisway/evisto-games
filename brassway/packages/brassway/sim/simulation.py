@@ -9,7 +9,9 @@ import math
 from .build.assembly import Assembly
 from .clock import FixedClock
 from .level import EYE, HEIGHT, SPAWN
+from .level import zone
 from .lift_control import LiftControl
+from .mission.gauge import Survey
 from .player import Player
 from .rail import Rail
 from .ride import PARK, Ride
@@ -25,6 +27,7 @@ class Simulation(Riding, LiftControl):
         self.player = Player()
         self.rail = Rail()
         self.assembly = Assembly()
+        self.survey = Survey()
         self.ticks = 0          # steps simulated since the beginning
         self.paused = False
         self.ride = None        # Ride while the walker gets on, sits in or gets off the wagon
@@ -81,6 +84,7 @@ class Simulation(Riding, LiftControl):
             position, grounded = (position[0], lift.height + HEIGHT / 2, position[2]), True
             body.place(position)
         self.player.moved(position, grounded)
+        self.survey.visit(zone(position))
         if self.player.position[1] < LOWEST:
             body.place(SPAWN)
             self.player.place(SPAWN)
@@ -89,6 +93,7 @@ class Simulation(Riding, LiftControl):
         player = self.player
         return {"schema": SCHEMA, "ticks": self.ticks, "paused": self.paused, "rail": self.rail.state(),
                 "ride": self.ride and self.ride.state(), "build": self.assembly.state(),
+                "survey": self.survey.state(),
                 "player": {"position": list(player.position), "yaw": player.yaw, "pitch": player.pitch}}
 
     def restore(self, state):
@@ -103,7 +108,8 @@ class Simulation(Riding, LiftControl):
         rail.restore(state["rail"])
         ride = Ride.restore(state["ride"]) if state.get("ride") else None
         assembly = Assembly.restore(state.get("build", []))
+        survey = Survey.restore(state.get("survey", {}))
         self.ticks, self.paused, self.clock.left = ticks, paused, 0.
-        self.rail, self.ride, self.assembly = rail, ride, assembly
+        self.rail, self.ride, self.assembly, self.survey = rail, ride, assembly, survey
         self.player.place(position)
         self.player.yaw, self.player.pitch = yaw, pitch

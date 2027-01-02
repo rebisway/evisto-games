@@ -5,7 +5,8 @@ from ..sim.build.assembly import SITE
 from ..sim.build.parts import PARTS
 
 BUILD, NEXT, TURN, REMOVE, UNDO = "b", "n", "r", "x", "u"
-KEYS = (BUILD, NEXT, TURN, REMOVE, UNDO)
+MORE, LESS = "t", "g"          # setting of the part aimed at
+KEYS = (BUILD, NEXT, TURN, REMOVE, UNDO, MORE, LESS)
 NEAR = 4.                   # metres from the site within which the palette opens
 
 
@@ -56,6 +57,9 @@ class Building:
             assembly.undo()
         if REMOVE in pressed:
             self.said = assembly.remove(assembly.aimed(eye, way))
+        for key, sense in ((MORE, 1), (LESS, -1)):
+            if key in pressed:
+                self.said = assembly.adjust(assembly.aimed(eye, way), sense)
         self.ghost = assembly.ghost(self.part, eye, way, self.quarters, player.position)
         if act and assembly.place(self.ghost):
             self.ghost = assembly.ghost(self.part, eye, way, self.quarters, player.position)

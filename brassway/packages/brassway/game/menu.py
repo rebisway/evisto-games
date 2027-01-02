@@ -2,7 +2,7 @@
 from .panel import BRASS, DIM, Panel, WIDE
 
 BUTTON, TALL, STEP = 300., 36., 43.
-HELP = ("help_walk", "help_run", "help_look", "help_act", "help_lift", "help_build", "help_pause", "help_save")
+HELP = ("help_walk", "help_run", "help_look", "help_act", "help_lift", "help_build", "help_book", "help_pause", "help_save")
 
 
 class Menu:

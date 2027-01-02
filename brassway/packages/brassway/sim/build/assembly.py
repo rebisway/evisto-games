@@ -3,7 +3,7 @@ import math
 from collections import namedtuple
 
 from ..aim import ray_box
-from .parts import PARTS
+from .parts import PARTS, SETTINGS
 
 SITE = (1., 4., 3.5, 8.5)        # x0, x1, z0, z1 of the building ground
 REACH = 4.                      # metres from the eye
@@ -41,7 +41,31 @@ class Assembly:
     def __init__(self):
         self.instances = {}     # id -> Instance
         self.journal = []       # (placed or removed, instance), newest last
+        self.settings = {}      # id -> value of an adjustable part, when changed
         self.next = 1
+
+    def setting(self, ident):
+        """Value of an adjustable part, in centimetres, or None."""
+        limits = SETTINGS.get(self.instances[ident].part)
+        return limits and self.settings.get(ident, limits[0])
+
+    def adjust(self, ident, way):
+        """One step up (way = 1) or down. Returns why it cannot, or ""."""
+        if ident not in self.instances:
+            return "nothing"
+        value = self.setting(ident)
+        if value is None:
+            return "fixed"
+        low, high, step = SETTINGS[self.instances[ident].part]
+        self.settings[ident] = min(high, max(low, value + way * step))
+        return ""
+
+    def move(self, ident, pose):
+        """Puts a part at `pose`, with everything fixed on it."""
+        instance = self.instances[ident] = self.instances[ident]._replace(pose=pose)
+        for child in [i for i in self.instances.values() if i.parent == ident]:
+            at = PARTS[instance.part].sockets[child.socket].at
+            self.move(child.id, (*offset(pose, at), pose[3]))
 
     def left(self, part):
         """Pieces of `part` still in stock."""
@@ -96,6 +120,7 @@ class Assembly:
     def place(self, ghost):
         if ghost.reason:
             return False
+        self.settings.pop(self.next, None)
         instance = Instance(self.next, ghost.part, ghost.pose, ghost.parent, ghost.socket)
         self.next += 1
         self.instances[instance.id] = instance
@@ -137,19 +162,23 @@ class Assembly:
         return True
 
     def state(self):
-        return [[i.id, i.part, list(i.pose), i.parent, i.socket] for i in self.instances.values()]
+        return [[i.id, i.part, list(i.pose), i.parent, i.socket, self.setting(i.id)]
+                for i in self.instances.values()]
 
     @classmethod
     def restore(cls, state):
         """Raises on a state that does not hold together."""
         built = cls()
-        for ident, part, pose, parent, socket in state:
+        for ident, part, pose, parent, socket, *value in state:
             x, y, z = (float(v) for v in pose[:3])
             if part not in PARTS or not all(map(math.isfinite, (x, y, z))) or ident in built.instances:
                 raise ValueError(f"unknown part: {part!r}")
             if parent is not None and PARTS[built.instances[parent].part].sockets[socket].type != PARTS[part].accepts:
                 raise ValueError(f"part {ident} on the wrong socket")
             built.instances[int(ident)] = Instance(int(ident), part, (x, y, z, int(pose[3])), parent, socket)
+            if value and value[0] is not None:
+                low, high, _ = SETTINGS[part]
+                built.settings[int(ident)] = min(high, max(low, int(value[0])))
         if any(built.left(part) < 0 for part in PARTS):
             raise ValueError("more parts than the stock")
         built.next = max(built.instances, default=0) + 1

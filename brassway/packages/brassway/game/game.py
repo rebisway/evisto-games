@@ -9,7 +9,7 @@ from ..sim.simulation import Simulation
 from ..texts import translator
 from . import building, channels, hud, session, title
 from .menu import Menu
-from .controls import ACT, LIFT, interact
+from .controls import ACT, LIFT, NOTEBOOK, interact
 
 MOUSE = 2.2             # radians for a mouse move as wide as the view
 TURN = 1.9              # radians per second with the keys
@@ -31,6 +31,9 @@ class Game:
         self.eye, self.jump = None, 0.      # eye shown on the last frame, largest move seen
         self.status, self.version = "", 0   # outcome of the last save or load
         self.menu = Menu()
+        self.notebook = self.noting = False     # the notebook is open, its key held
+        self.reading, self.refusal = None, ""    # part of the gauge aimed at, why it does not move
+        self.pushing = None                     # part the gauge is pushed by
         self.asked = False          # whether a saved game was looked for since the title opened
 
     def draw(self, ui):
@@ -39,7 +42,7 @@ class Game:
             menu.saved, self.asked = session.exists(ui), True
         # Escape is only kept while it has a use here, so that it can still leave the talk
         ui.capture_keys(keys=menu.keys() if menu.screen else
-                        [*KEYS, "p", ACT, LIFT, SAVE, LOAD, *building.KEYS, *(["escape"] if self.captured else [])])
+                        [*KEYS, "p", ACT, LIFT, SAVE, LOAD, *building.KEYS, NOTEBOOK, *(["escape"] if self.captured else [])])
         if not menu.screen:
             if ui.key("p") or ui.key("escape"):
                 menu.open("pause")
@@ -67,6 +70,9 @@ class Game:
         if simulation.ride:
             # Forward works the wagon towards where the rider looks
             push = ahead if math.cos(player.yaw - simulation.rail.pose()[1]) >= 0 else -ahead
+        if self.pushing and not self.refusal:
+            # The push carries the walker along: no key but the action is needed
+            velocity = simulation.survey.follow(simulation.assembly, player.position)
         body.built(simulation.assembly)
         simulation.advance(dt, body, velocity, push)
 
@@ -86,7 +92,7 @@ class Game:
         else:
             if lost:                    # Escape or another window took the mouse back
                 menu.open("pause")
-            hud.overlay(ui, tr, simulation, self.captured, self.target, self.building)
+            hud.overlay(ui, tr, simulation, self.captured, self.target, self.building, self)
         channels.publish(self, ui)
 
     def choose(self, ui, name):
@@ -122,3 +128,5 @@ class Game:
         body.carry(simulation.rail.pose(), simulation.rail.lift.height)
         body.place(SPAWN)
         self.eye, self.jump, self.target, self.status = None, 0., "", ""
+        self.notebook, self.reading, self.refusal = False, None, ""
+        self.pushing = None

@@ -13,4 +13,8 @@ BEAM = Part("beam", "beam", (1.3, 0.08, 0.12), 2,
             (Socket("rod", (-0.6, 0.08, 0.)), Socket("rod", (0.6, 0.08, 0.))))
 ROD = Part("rod", "rod", (0.08, 0.9, 0.08), 2, ())
 
+# Settings in centimetres: (lowest, highest, step). A new part stands at the lowest
+# Beam: the spread of the wheels under it. Rod: the height of its tip above the ground
+SETTINGS = {"beam": (60, 100, 5), "rod": (140, 240, 10)}
+
 PARTS = {part.id: part for part in (CHASSIS, AXLE, BEAM, ROD)}

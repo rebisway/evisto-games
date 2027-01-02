@@ -2,6 +2,7 @@
 import math
 
 from ..sim.level import zone
+from ..sim.mission import gauge
 
 # Channels read by the bridge test scripts
 CHANNELS = {
@@ -18,6 +19,7 @@ CHANNELS = {
     "test.menu": "note",
     "test.build.on": "switch", "test.build.part": "note", "test.build.count": "number",
     "test.build.reason": "note",
+    "test.gauge.z": "number", "test.gauge.missing": "note", "test.notes": "number",
     "test.save.status": "note", "test.save.version": "number",     # outcome of the last save or load
 }
 # Written by test scripts to put the walker somewhere: "x y z yaw pitch", angles in degrees
@@ -88,6 +90,10 @@ def publish(game, ui):
     ui.shared["test.build.on"] = game.building.on
     ui.shared["test.build.part"] = game.building.part
     ui.shared["test.build.count"] = len(simulation.assembly.instances)
+    ui.shared["test.gauge.z"] = round(next((i.pose[2] for i in simulation.assembly.instances.values()
+                                           if i.part == "chassis"), 0.), 2)
+    ui.shared["test.gauge.missing"] = gauge.missing(simulation.assembly)
+    ui.shared["test.notes"] = len(simulation.survey.notes)
     ui.shared["test.build.reason"] = game.building.ghost.reason if game.building.ghost else ""
     ui.shared["test.save.status"] = game.status
     ui.shared["test.save.version"] = game.version
