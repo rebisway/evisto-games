@@ -19,7 +19,7 @@ SKIN = {
     "lantern_post": None, "lantern": None,     # a street lamp stands there (town.py)
     "pit": (IRON, "#8F7334"),
     "call_post": (IRON, DARK), "lift_guide": (IRON, BLUE), "lift_beam": (IRON, BLUE),
-    "locomotive": None,
+    "locomotive": None, "lock_post": None,
 }
 
 

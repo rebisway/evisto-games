@@ -51,7 +51,7 @@ class GameTest(unittest.TestCase):
 
     def test_channels_and_pause(self):
         ui, draw = self.play("")
-        self.assertEqual(sorted(ui.registered), sorted([*ui.shared, "test.game.player.look", "test.game.player.place", "test.s1.winch.fit", "test.s1.steam.ready", "test.s1.freight.ready", "test.s1.aim", "test.s1.push"]))
+        self.assertEqual(sorted(ui.registered), sorted([*ui.shared, "test.game.player.look", "test.game.player.place", "test.s1.winch.fit", "test.s1.steam.ready", "test.s1.freight.ready", "test.s1.aim", "test.s1.locks.open", "test.s1.push"]))
         ui.pressed = "p"
         draw(ui)
         ui.pressed, ui.held = "", {"z"}
@@ -89,6 +89,7 @@ class GameTest(unittest.TestCase):
 
     def test_lever_acts_once_per_press(self):
         ui, draw = self.play("")
+        ui.shared["test.s1.locks.open"] = "1"
         ui.shared["test.game.player.place"] = "-1.3 0.9 6.6 0 -30"
         draw(ui)
         self.assertEqual("lever", ui.shared["test.game.target"])
@@ -104,6 +105,7 @@ class GameTest(unittest.TestCase):
 
     def test_click_that_captures_does_not_act(self):
         ui, draw = self.play("")
+        ui.shared["test.s1.locks.open"] = "1"
         ui.shared["test.game.player.place"] = "-1.3 0.9 6.6 0 -30"
         ui.moves = (0., 0., True, False)
         for _ in range(3):

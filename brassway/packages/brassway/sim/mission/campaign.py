@@ -4,6 +4,7 @@ from collections import namedtuple
 from ..documents import PAPERS
 from ..freight import STAND
 from ..level import LEVELS_HIGH
+from ..locks import STOP
 
 # `goal` is the point (x, y, z) where the guide stands while the step is the next one
 Step = namedtuple("Step", "id done goal")
@@ -29,9 +30,11 @@ def _rides(s):
 
 
 MISSIONS = (
-    ("01_01", (Step("survey", lambda s: s.survey.done, SITE),)),
+    ("01_01", (Step("survey", lambda s: s.survey.done, SITE),
+               Step("lever", lambda s: s.rail.locks.open("lever"), LEVER))),
     ("01_02", (Step("factory", lambda s: s.rail.front.edge == "factory", LEVER),
-               Step("north", lambda s: s.rail.front.edge == "north", LEVER))),
+               Step("north", lambda s: s.rail.front.edge == "north", LEVER),
+               Step("stop", lambda s: s.rail.locks.open("stop"), (0., 0., STOP)))),
     ("01_03", (Step("deck", lambda s: s.rail.aboard and s.rail.lift.floor == "low", PIT),
                Step("off", lambda s: _low(s), PIT))),
     ("01_04", (Step("transmission", _fitted("coupling", "reducer", "cable"), WINCH),

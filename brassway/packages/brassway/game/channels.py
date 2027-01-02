@@ -40,6 +40,8 @@ STEAM = "test.s1.steam.ready"
 FREIGHT = "test.s1.freight.ready"
 
 
+# The same, for the drum locks
+LOCKS = "test.s1.locks.open"
 # Written by test scripts to face a command, and to push until a goal of probing.GOALS is met
 AIM = "test.s1.aim"
 PUSH = "test.s1.push"
@@ -54,6 +56,7 @@ def register(ui):
     ui.register(STEAM, "in", kind="note")
     ui.register(FREIGHT, "in", kind="note")
     ui.register(AIM, "in", kind="note")
+    ui.register(LOCKS, "in", kind="note")
     ui.register(PUSH, "in", kind="note")
 
 
@@ -69,6 +72,9 @@ def obey(game, ui, body):
     if ui.shared.get(FREIGHT):
         ui.shared[FREIGHT] = ""
         game.simulation.rail.freight.required = False
+    if ui.shared.get(LOCKS):
+        ui.shared[LOCKS] = ""
+        game.simulation.rail.locks.required = False
     turn = ui.shared.get(LOOK)
     if turn:
         ui.shared[LOOK] = ""

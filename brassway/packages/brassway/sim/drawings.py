@@ -182,6 +182,7 @@ def _note():
     for i, x in enumerate((15.8, 14.8, 13.4)):
         strokes += arc(x, 11. + 0.2 * i, 0.4 + 0.2 * i, w=FINE)
     strokes += wagon(-11.5, -2.6, 3.4) + wagon(6.5, -10, 2.6)
+    strokes += arc(6.6, 8, 0.45, w=STRESS) + arc(10.4, -2.6, 0.45, w=STRESS) + arc(11.6, -2.6, 0.45, w=STRESS)
     return strokes + line((4, -11), (9, -6), w=STRESS) + line((4, -6), (9, -11), w=STRESS)     # never two
 
 

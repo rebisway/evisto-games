@@ -205,8 +205,52 @@ wait 4
 holdkeys
 wait 4
 shot {out}/gauge_done.png
+shot {out}/locked.png
+set test.s1.aim drum_lever_0
+wait 15
+expect test.game.target drum_lever_0
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_lever_0
+wait 15
+expect test.game.target drum_lever_0
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_lever_1
+wait 15
+expect test.game.target drum_lever_1
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_lever_1
+wait 15
+expect test.game.target drum_lever_1
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_lever_2
+wait 15
+expect test.game.target drum_lever_2
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_lever_2
+wait 15
+expect test.game.target drum_lever_2
+holdkeys e
+wait 4
+holdkeys
+wait 8
 wait 10
 expect test.s1.mission 01_02
+shot {out}/unlocked.png
 set test.s1.aim brake
 wait 15
 expect test.game.target brake
@@ -246,6 +290,27 @@ holdkeys e
 waitfor test.s1.pushed true 2400
 holdkeys
 wait 60
+set test.s1.aim drum_stop_0
+wait 15
+expect test.game.target drum_stop_0
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_stop_1
+wait 15
+expect test.game.target drum_stop_1
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_stop_1
+wait 15
+expect test.game.target drum_stop_1
+holdkeys e
+wait 4
+holdkeys
+wait 8
 wait 10
 expect test.s1.mission 01_03
 shot {out}/m02.png

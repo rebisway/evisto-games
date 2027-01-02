@@ -20,6 +20,8 @@ CHAR = 0.75             # mean width of a character, in the units of the overlay
 
 def prompt(tr, rail, position, target):
     """What the action would do on the aimed thing."""
+    if target.startswith("drum_"):
+        return tr("turn_drum")
     if target.startswith("paper_"):
         return tr("read")
     if target == "winch":
@@ -191,7 +193,7 @@ def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
             if target == "winch":
                 winch_panel(ui, tr, rail.lift)
             banner(ui, prompt(tr, rail, simulation.player.position, target),
-                   7 if target.startswith("paper_") else middle[1] - 5,        # clear of the drawing
+                   7 if target.startswith(("paper_", "drum_")) else middle[1] - 5,        # clear of the drawing
                    "" if target == "winch" and len(rail.lift.winch.fitted) == len(WINCH_PARTS)
                    or target == "cart" and rail.freight.braked else ACT)
         if game and game.notebook:

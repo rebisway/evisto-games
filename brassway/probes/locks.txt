@@ -1,0 +1,82 @@
+# The two drum locks, before and after their codes are dialled. From application\:
+#   python tools/bridge.py ../games/brassway/probes/locks.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+set test.game.player.place "-2.45 0.9 6.4 0 -18"
+wait 40
+shot {out}/lever_shut.png
+set test.s1.aim drum_lever_0
+wait 20
+expect test.game.target drum_lever_0
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_lever_0
+wait 20
+expect test.game.target drum_lever_0
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_lever_1
+wait 20
+expect test.game.target drum_lever_1
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_lever_1
+wait 20
+expect test.game.target drum_lever_1
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_lever_2
+wait 20
+expect test.game.target drum_lever_2
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_lever_2
+wait 20
+expect test.game.target drum_lever_2
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.game.player.place "-2.45 0.9 6.4 0 -18"
+wait 60
+shot {out}/lever_open.png
+set test.game.player.place "-1.2 0.9 24.0 -8 -20"
+wait 40
+shot {out}/stop_shut.png
+set test.s1.aim drum_stop_0
+wait 20
+expect test.game.target drum_stop_0
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_stop_1
+wait 20
+expect test.game.target drum_stop_1
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_stop_1
+wait 20
+expect test.game.target drum_stop_1
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.game.player.place "-1.2 0.9 24.0 -8 -20"
+wait 60
+shot {out}/stop_open.png

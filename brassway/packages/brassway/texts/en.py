@@ -73,6 +73,7 @@ TEXTS = {
     "paper_register_title": "Incident register",
     "paper_waybill_title": "Iris's waybill",
     "paper_saddles_title": "Chalk writing",
+    "turn_drum": "E: turn",
     "book_title": "Notebook · The arrival platform",
     "book_width": "Track gauge: {} cm", "book_blank_width": "Track gauge: …",
     "book_height": "Height under the gate: {} cm", "book_blank_height": "Height under the gate: …",

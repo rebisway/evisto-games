@@ -4,6 +4,7 @@ import math
 from .freight import Freight
 from .level import HEIGHT, RADIUS
 from .lift import Lift
+from .locks import STOP, Locks
 from .track import CANAL, Location
 
 LENGTH, WIDTH, WHEELBASE = 1.8, 1.1, 1.2
@@ -22,6 +23,7 @@ class Rail:
         self.switches = track.initial()
         self.lift = Lift()
         self.freight = Freight()
+        self.locks = Locks()
         self.front = track.advance(start, WHEELBASE / 2, self.switches)[0]
         self.rear = track.advance(start, -WHEELBASE / 2, self.switches)[0]
         self.speed = 0.             # m/s, positive towards the front
@@ -89,7 +91,10 @@ class Rail:
         self.notice, self.shown = notice, steps
 
     def throw(self, node="points"):
-        """Moves the lever of a switch. Refused while the wagon holds it."""
+        """Moves the lever of a switch. Refused while its lock or the wagon holds it."""
+        if not self.locks.open("lever"):
+            self.say("latched")
+            return False
         if self.track.occupies(node, (self.front, self.rear)):
             self.say("occupied")
             return False
@@ -140,12 +145,21 @@ class Rail:
         before = self.front, self.rear
         old = self.pose()
         self.front, self.rear = (self.track.advance(a, distance, settings, MARGIN)[0] for a in before)
+        if not self.locks.open("stop") and self._past_stop(before):
+            self.front, self.rear = before
+            why = "latched"
         if walker is not None and self._hits(walker, old):
             self.front, self.rear = before
             why = "obstacle"
         if why:
             self.speed = 0.
             self.say(why)
+
+    def _past_stop(self, before):
+        """Whether an axle has just run into the block of the freight line."""
+        def far(axles):
+            return max((self.track.pose(a)[0][2] for a in axles if a.edge == "north"), default=0.)
+        return far((self.front, self.rear)) > STOP >= far(before)
 
     def _joint_notice(self, location):
         """Why the rails stop at the joint next to a blocked axle."""
@@ -173,7 +187,7 @@ class Rail:
 
     def state(self):
         return {"switches": dict(self.switches), "lift": self.lift.state(), "speed": self.speed, "braked": self.braked,
-                "freight": self.freight.state(),
+                "freight": self.freight.state(), "locks": self.locks.state(),
                 "axles": [[a.edge, a.s, a.sense] for a in (self.front, self.rear)]}
 
     def restore(self, state):
@@ -188,6 +202,7 @@ class Rail:
         lift = Lift()
         lift.restore(state["lift"])
         freight = Freight.restore(state.get("freight"))
+        self.locks = Locks.restore(state.get("locks"))
         self.switches, self.lift, self.front, self.rear = switches, lift, front, rear
         self.freight = freight
         self.speed, self.braked = float(state["speed"]), bool(state["braked"])

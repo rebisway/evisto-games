@@ -5,7 +5,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 out = ["# Written by make_scenario.py. From application\\:\n"
        "#   python tools/bridge.py ../games/brassway/probes/scenario.txt ../games/evo/brassway.evo --timeout 1500\n",
-       (HERE / "mission01.txt").read_text(encoding="utf-8").split("\n", 2)[2], "wait 10\nexpect test.s1.mission 01_02\n"]
+       (HERE / "mission01.txt").read_text(encoding="utf-8").split("\n", 2)[2]]
 
 
 def add(*lines):
@@ -33,12 +33,22 @@ def mission(done, following):
     add("wait 10", f"expect test.s1.mission {following}", f"shot {{out}}/m{done}.png")
 
 
+def dial(lock, *notches):
+    for drum, count in enumerate(notches):
+        for _ in range(count):
+            use(f"drum_{lock}_{drum}")
+
+
+add("shot {out}/locked.png")
+dial("lever", 2, 2, 2)
+add("wait 10", "expect test.s1.mission 01_02", "shot {out}/unlocked.png")
 use("brake")
 use("lever")
 push("factory")
 push("start")
 use("lever")
 push("north")
+dial("stop", 1, 2)
 mission("02", "01_03")
 push("aboard")
 push("off_low")

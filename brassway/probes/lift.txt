@@ -5,6 +5,7 @@ scripts allow
 lang fr-fr
 present
 wait 120
+set test.s1.locks.open 1
 expect test.s1.lift.floor low
 expect test.s1.lift.locked true
 # Release the brake, push the wagon onto the platform, brake it there

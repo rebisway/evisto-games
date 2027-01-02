@@ -4,7 +4,7 @@ from .geometry import BRASS, IRON, LAMP, PAINT, Builder
 X, ABOVE = -1.8, 1.75           # of the post, over the floor of the platform
 PLACES = {name: 29.5 + 0.25 * i for i, name in enumerate(("low", "high", "lock", "brake", "chock"))}
 # Notice of a refusal -> lamp which tells it
-CAUSES = {"loose": "brake", "chock_open": "chock", "locked": "lock", "lock_unaligned": "lock", "there": ""}
+CAUSES = {"loose": "brake", "chock_open": "chock", "locked": "lock", "lock_unaligned": "lock", "there": "", "latched": ""}
 LIT, DARK, ALARM = "#FFC45A", "#3A342A", "#FF3B28"
 BLINK = 10                      # simulation steps of each half of a blink
 

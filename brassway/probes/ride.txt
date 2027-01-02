@@ -5,6 +5,7 @@ scripts allow
 lang fr-fr
 present
 wait 120
+set test.s1.locks.open 1
 # Get on by the step
 set test.s1.winch.fit 1
 set test.s1.steam.ready 1

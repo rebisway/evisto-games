@@ -4,6 +4,7 @@ scripts allow
 lang fr-fr
 present
 wait 120
+set test.s1.locks.open 1
 expect test.s1.switch.position main
 expect test.s1.wagon.braked true
 shot {out}/start.png

@@ -6,6 +6,7 @@ from ..sim.aim import BOILER_BOX, CALLS, CONTROLS, LEVER_BOX, WINCH_BOX, aimed
 from ..sim.documents import PAPERS
 from ..sim.freight import STAND
 from ..sim.level import BOXES, EYE, HEIGHT, LANDING, LIFT_BAY, RADIUS
+from ..sim.locks import BOXES as DRUMS
 from ..sim.rail import LENGTH, WIDTH
 
 # Points of the wagon, in its frame
@@ -43,6 +44,8 @@ def _point(simulation, name):
     if name in CONTROLS:
         x, y, z = _middle(CONTROLS[name])
         return x, y + rail.lift.height, z
+    if name in DRUMS:
+        return _middle(DRUMS[name])
     if name in CALLS:
         return _middle(CALLS[name])
     if name == "cart":

@@ -50,6 +50,10 @@ def interact(game, ui):
         simulation.request_lift()
     if pressed and ride and not busy and not game.target:
         simulation.leave()
+    elif pressed and game.target.startswith("drum_"):
+        _, name, drum = game.target.split("_")
+        rail.locks.turn(name, int(drum))
+        rail.notice = ""
     elif pressed and game.target.startswith("paper_"):
         name = game.target[len("paper_"):]
         game.paper = "" if game.paper == name else name

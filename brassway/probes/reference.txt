@@ -5,6 +5,7 @@ scripts allow
 lang fr-fr
 present
 wait 120
+set test.s1.locks.open 1
 set test.game.player.place "0.9 0.9 13.5 -3 7"
 wait 30
 shot {out}/reference.png

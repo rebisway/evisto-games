@@ -57,6 +57,10 @@ class ScenarioTest(unittest.TestCase):
     def test_from_the_survey_to_the_two_flows(self):
         p = Play(self)
         p.game.survey = Survey({name: 100 for name in NOTES[:3]} | {NOTES[3]: True})
+        self.assertFalse(p.rail.throw())                    # the bolt of the lever
+        for drum in range(3):
+            for _ in range(2):
+                p.rail.locks.turn("lever", drum)
         p.finish("01_01")
         # 01.02 both branches of the points
         p.rail.throw()
@@ -64,6 +68,9 @@ class ScenarioTest(unittest.TestCase):
         p.push(-1, lambda: p.rail.pose()[0][2] < 6., "back to the start")
         p.rail.throw()
         p.push(1, lambda: p.rail.front.edge == "north", "north")
+        for drum, count in enumerate((1, 2)):
+            for _ in range(count):
+                p.rail.locks.turn("stop", drum)
         p.finish("01_02")
         # 01.03 onto the platform and off again
         p.push(1, lambda: p.rail.aboard, "onto the platform")

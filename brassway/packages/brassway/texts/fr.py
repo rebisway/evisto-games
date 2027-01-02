@@ -75,6 +75,7 @@ TEXTS = {
     "paper_register_title": "Registre des incidents",
     "paper_waybill_title": "Bordereau d'Iris",
     "paper_saddles_title": "Inscription à la craie",
+    "turn_drum": "E : tourner",
     "book_title": "Carnet · Le quai des arrivées",
     "book_width": "Écartement de la voie : {} cm", "book_blank_width": "Écartement de la voie : …",
     "book_height": "Hauteur sous la barrière : {} cm", "book_blank_height": "Hauteur sous la barrière : …",
