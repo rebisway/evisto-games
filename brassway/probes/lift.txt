@@ -1,4 +1,5 @@
 # From application\: python tools/bridge.py ../games/brassway/probes/lift.txt ../games/evo/brassway.evo
+# Waits taken during a travel are short, to end before it does on a slow machine too
 open {project}
 scripts allow
 lang fr-fr
@@ -46,7 +47,7 @@ wait 5
 holdkeys
 expect test.lift.state up
 set test.player.place "3 0.9 20 -18 10"
-wait 170
+wait 40
 channels {out}/channels.csv mid
 shot {out}/mid.png
 waitfor test.lift.floor high 600
@@ -74,8 +75,8 @@ expect test.target up
 holdkeys e
 wait 5
 holdkeys
-wait 150
-# Stop halfway, step back beside the wagon and try to lock: refused
+wait 30
+# Stop on the way, step back beside the wagon and try to lock: refused
 holdkeys e
 wait 5
 holdkeys
