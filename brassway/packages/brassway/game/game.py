@@ -45,9 +45,12 @@ class Game:
         self.menu = Menu()
         self.sounds = Sounds()
         self.notebook = self.noting = False     # the notebook is open, its key held
+        self.paper = ""                          # the paper held up to be read
+        self.zoom = 1.                           # of that paper
         self.reading, self.refusal = None, ""    # part of the gauge aimed at, why it does not move
         self.pushing = None                     # part the gauge is pushed by
         self.winching = set()                   # keys of the winch held on the last frame
+        self.goal = ""                           # of the push a test script asked for
         self.guided = None                      # top of the guide pennant
         self.strapping = self.carting = False   # strap key held, cart being pushed
         self.shoeing = False                    # brake key of the cart held
@@ -166,4 +169,5 @@ class Game:
         body.place(SPAWN)
         self.eye, self.jump, self.target, self.status = None, 0., "", ""
         self.notebook, self.reading, self.refusal = False, None, ""
+        self.paper = ""
         self.pushing = None

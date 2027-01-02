@@ -3,6 +3,7 @@ import math
 
 from ..sim.level import zone
 from ..sim.mission import gauge
+from . import probing
 
 # Channels read by the bridge test scripts
 CHANNELS = {
@@ -24,6 +25,7 @@ CHANNELS = {
     "test.s1.build.reason": "note",
     "test.s1.gauge.z": "number", "test.s1.gauge.missing": "note", "test.s1.notes": "number",
     "test.s1.mission": "note",
+    "test.s1.pushed": "switch",
     "test.game.save.status": "note", "test.game.save.version": "number",     # outcome of the last save or load
 }
 # Written by test scripts to put the walker somewhere: "x y z yaw pitch", angles in degrees
@@ -38,6 +40,11 @@ STEAM = "test.s1.steam.ready"
 FREIGHT = "test.s1.freight.ready"
 
 
+# Written by test scripts to face a command, and to push until a goal of probing.GOALS is met
+AIM = "test.s1.aim"
+PUSH = "test.s1.push"
+
+
 def register(ui):
     for name, kind in CHANNELS.items():
         ui.register(name, "out", kind=kind)
@@ -46,6 +53,8 @@ def register(ui):
     ui.register(FIT, "in", kind="note")
     ui.register(STEAM, "in", kind="note")
     ui.register(FREIGHT, "in", kind="note")
+    ui.register(AIM, "in", kind="note")
+    ui.register(PUSH, "in", kind="note")
 
 
 def obey(game, ui, body):
@@ -64,11 +73,10 @@ def obey(game, ui, body):
     if turn:
         ui.shared[LOOK] = ""
         turn_to(game, *map(float, str(turn).split()))
-    order = ui.shared.get(PLACE)
+    order = _wanted(game, ui)
     if not order:
         return False
-    ui.shared[PLACE] = ""
-    x, y, z, yaw, pitch = map(float, str(order).split())
+    x, y, z, yaw, pitch = order
     player = game.simulation.player
     game.simulation.ride = None
     game.eye, game.jump = None, 0.
@@ -76,6 +84,31 @@ def obey(game, ui, body):
     player.place((x, y, z))
     turn_to(game, yaw, pitch)
     return True
+
+
+def _wanted(game, ui):
+    """(x, y, z, yaw, pitch) the walker has to be put at on this frame, or None."""
+    simulation = game.simulation
+    order = ui.shared.get(PLACE)
+    if order:
+        ui.shared[PLACE] = ""
+        return tuple(map(float, str(order).split()))
+    name = ui.shared.get(AIM)
+    if name:
+        ui.shared[AIM] = ""
+        return probing.find(simulation, str(name))
+    goal = ui.shared.get(PUSH)
+    if goal:
+        ui.shared[PUSH] = ""
+        game.goal = str(goal)
+    if not game.goal:
+        return None
+    way, met = probing.GOALS[game.goal]
+    if met(simulation):
+        game.goal = ""
+        # The cart is let go by the script; the wagon by looking up
+        return (*simulation.player.position, math.degrees(simulation.player.yaw), 60.) if way else None
+    return probing.behind(simulation, way) if way else None
 
 
 def turn_to(game, yaw, pitch):
@@ -126,6 +159,7 @@ def publish(game, ui):
     ui.shared["test.s1.notes"] = len(simulation.survey.notes)
     ui.shared["test.s1.build.reason"] = game.building.ghost.reason if game.building.ghost else ""
     ui.shared["test.s1.mission"] = simulation.campaign.mission[0]
+    ui.shared["test.s1.pushed"] = not game.goal
     ui.shared["test.game.save.status"] = game.status
     ui.shared["test.game.save.version"] = game.version
     ride = simulation.ride

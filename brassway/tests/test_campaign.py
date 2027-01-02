@@ -11,6 +11,8 @@ from brassway.sim.simulation import Simulation
 from brassway.texts import en, fr
 
 
+from brassway.sim.documents import PAPERS
+
 class CampaignTest(unittest.TestCase):
     def test_steps_latch_in_order(self):
         simulation, campaign = Simulation(), Campaign(4)          # 01.05
@@ -41,12 +43,12 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual("loaded", saving.resume(other, simulation.state()))
         self.assertEqual((3, {"transmission"}), (other.campaign.index, other.campaign.done))
 
-    def test_every_step_has_its_texts(self):
+    def test_every_mission_and_paper_has_its_texts(self):
         for texts in (fr.TEXTS, en.TEXTS):
-            for name, steps in MISSIONS:
+            for name, _ in MISSIONS:
                 self.assertIn(f"mission_{name}", texts)
-                for step in steps:
-                    self.assertIn(f"step_{name}_{step.id}", texts)
+            for name in PAPERS:
+                self.assertIn(f"paper_{name}_title", texts)
 
 
 if __name__ == "__main__":

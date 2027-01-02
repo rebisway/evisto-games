@@ -27,5 +27,4 @@ def facade(b):
     for z in (7.4, 10, 12.6, 17.7, 20.3, 22.8):
         arched_window(b, (WALL + 0.02, 0.95, z), NORTH, EAST, 1.3, 2.2)
         arched_window(b, (WALL + 0.02, 3.75, z), NORTH, EAST, 0.85, 1.35)
-    arched_window(b, (WALL + 0.06, 0.27, 15.), NORTH, EAST, 1.7, 2.9)
     b.ring((WALL + 0.14, 4.6, 15.), EAST, 0.5, 0.1, BRASS, GOLD, 24)

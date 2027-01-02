@@ -9,7 +9,7 @@ SKIN = {
     "ground": (COBBLES, "#716A66"), "joint": None,
     "bound": (BRICK, "#86503F"), "platform": (PAVING, "#A89C88"),
     "station": (BRICK, RED_BRICK), "station_roof": (SLATE, "#4A505A"),
-    "station_door": (PLANKS, "#4D3A2A"), "station_window": None, "station_sign": None,
+    "station_floor": (PLANKS, "#6B4A2E"), "desk": None, "station_window": None, "station_sign": None,
     "canopy": None, "factory_front_near": (BRICK, RED_BRICK), "factory_front_far": (BRICK, RED_BRICK),
     "factory_lintel": None, "factory_side": (BRICK, "#8A4A37"), "factory_roof": (SLATE, "#3F444C"),
     "factory_door": None, "boiler": None, "workbench": (PLANKS, WOOD), "crate": (PLANKS, "#A37B4C"),

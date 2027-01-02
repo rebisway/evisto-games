@@ -42,6 +42,9 @@ class Ui:
     def key(self, name):
         return name == self.pressed
 
+    def wheel(self):
+        return 0.
+
     def key_down(self, name):
         return name in self.held
 

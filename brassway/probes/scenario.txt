@@ -1,0 +1,694 @@
+# Written by make_scenario.py. From application\:
+#   python tools/bridge.py ../games/brassway/probes/scenario.txt ../games/evo/brassway.evo --timeout 1500
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+set test.game.player.place "2.5 0.9 3.2 0.0 -30.5"
+wait 8
+holdkeys b
+wait 4
+holdkeys
+wait 4
+holdkeys e
+wait 4
+holdkeys
+wait 4
+expect test.s1.build.count 1
+holdkeys n
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 0.0 -35.1"
+wait 8
+holdkeys e
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 0.0 -26.9"
+wait 8
+holdkeys e
+wait 4
+holdkeys
+wait 4
+holdkeys n
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 0.0 -30.7"
+wait 8
+holdkeys e
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 0.0 -20.2"
+wait 8
+holdkeys e
+wait 4
+holdkeys
+wait 4
+expect test.s1.build.count 5
+set test.game.player.place "2.5 0.9 3.2 10.6 -29.1"
+wait 8
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 6.6 -19.2"
+wait 8
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+expect test.s1.gauge.missing parts
+holdkeys n
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 -15.7 -28.2"
+wait 8
+holdkeys e
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 -9.8 -18.7"
+wait 8
+holdkeys e
+wait 4
+holdkeys
+wait 4
+expect test.s1.build.count 7
+expect test.s1.gauge.missing height
+set test.game.player.place "2.5 0.9 3.2 -15.7 -18.6"
+wait 8
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 -9.8 -12.1"
+wait 8
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+holdkeys t
+wait 4
+holdkeys
+wait 4
+expect test.s1.gauge.missing ""
+shot {out}/gauge_built.png
+holdkeys b
+wait 4
+holdkeys
+wait 4
+set test.game.player.place "2.5 0.9 3.2 0.0 -28.4"
+wait 8
+holdkeys c
+wait 4
+holdkeys
+wait 4
+shot {out}/gauge_book.png
+holdkeys c
+wait 4
+holdkeys
+wait 4
+holdkeys e
+waitfor test.s1.notes 3 3000
+holdkeys
+expect test.s1.gauge.z 26.5
+shot {out}/gauge_lift.png
+set test.game.player.place "4.5 0.9 23.6 0 0"
+wait 10
+holdkeys w
+waitfor test.game.player.zone stairs 900
+holdkeys
+expect test.s1.notes 4
+holdkeys c
+wait 4
+holdkeys
+wait 4
+shot {out}/gauge_done.png
+wait 10
+expect test.s1.mission 01_02
+set test.s1.aim brake
+wait 15
+expect test.game.target brake
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim lever
+wait 15
+expect test.game.target lever
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.push factory
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.push start
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.aim lever
+wait 15
+expect test.game.target lever
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.push north
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+wait 10
+expect test.s1.mission 01_03
+shot {out}/m02.png
+set test.s1.push aboard
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.push off_low
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+wait 10
+expect test.s1.mission 01_04
+shot {out}/m03.png
+set test.s1.aim winch
+wait 15
+expect test.game.target winch
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim winch
+wait 15
+expect test.game.target winch
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim winch
+wait 15
+expect test.game.target winch
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim boiler
+wait 15
+expect test.game.target boiler
+holdkeys e
+wait 4
+holdkeys
+wait 8
+holdkeys r
+wait 4
+holdkeys
+wait 8
+waitfor test.s1.steam.running true 900
+set test.s1.aim lock
+wait 15
+expect test.game.target lock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim up
+wait 15
+expect test.game.target up
+holdkeys e
+wait 4
+holdkeys
+wait 40
+wait 10
+expect test.s1.mission 01_05
+shot {out}/m04.png
+set test.s1.aim up
+wait 15
+expect test.game.target up
+holdkeys e
+wait 4
+holdkeys
+wait 8
+expect test.s1.lift.state stopped
+set test.s1.aim winch
+wait 15
+expect test.game.target winch
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim boiler
+wait 15
+expect test.game.target boiler
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim up
+wait 15
+expect test.game.target up
+holdkeys e
+wait 4
+holdkeys
+wait 8
+waitfor test.s1.lift.floor high 900
+wait 20
+set test.s1.aim lock
+wait 15
+expect test.game.target lock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+wait 10
+expect test.s1.mission 01_06
+shot {out}/m05.png
+set test.s1.aim call_low
+wait 15
+expect test.game.target call_low
+holdkeys e
+wait 4
+holdkeys
+wait 8
+waitfor test.s1.lift.floor low 900
+wait 20
+set test.s1.aim lock
+wait 15
+expect test.game.target lock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.push aboard
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.aim brake
+wait 15
+expect test.game.target brake
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim chock
+wait 15
+expect test.game.target chock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+expect test.s1.chocked true
+set test.s1.aim boiler
+wait 15
+expect test.game.target boiler
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim lock
+wait 15
+expect test.game.target lock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim up
+wait 15
+expect test.game.target up
+holdkeys e
+wait 4
+holdkeys
+wait 8
+wait 10
+expect test.s1.mission 01_07
+shot {out}/m06.png
+waitfor test.s1.lift.floor high 900
+wait 20
+set test.s1.aim call_low
+wait 15
+expect test.game.target call_low
+holdkeys e
+wait 4
+holdkeys
+wait 8
+waitfor test.s1.lift.floor low 900
+wait 20
+set test.s1.aim lock
+wait 15
+expect test.game.target lock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim chock
+wait 15
+expect test.game.target chock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim brake
+wait 15
+expect test.game.target brake
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.push stand
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.aim nacelle
+wait 15
+expect test.game.target nacelle
+holdkeys e
+wait 4
+holdkeys
+wait 60
+expect test.s1.nacelle wagon
+set test.s1.aim nacelle
+wait 15
+expect test.game.target nacelle
+holdkeys r
+wait 4
+holdkeys
+wait 8
+set test.s1.aim boiler
+wait 15
+expect test.game.target boiler
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.push aboard
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.aim brake
+wait 15
+expect test.game.target brake
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim chock
+wait 15
+expect test.game.target chock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim step
+wait 15
+expect test.game.target step
+holdkeys e
+wait 4
+holdkeys
+wait 90
+expect test.game.player.seat seat
+holdkeys f
+wait 4
+holdkeys
+wait 8
+waitfor test.s1.lift.floor high 900
+wait 20
+holdkeys f
+wait 4
+holdkeys
+wait 8
+wait 10
+expect test.s1.mission 01_08
+shot {out}/m07.png
+set test.game.player.look "90 -10"
+wait 10
+holdkeys e
+wait 4
+holdkeys
+wait 60
+expect test.game.player.seat ""
+set test.s1.aim chock
+wait 15
+expect test.game.target chock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim brake
+wait 15
+expect test.game.target brake
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.push off_high
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.aim nacelle
+wait 15
+expect test.game.target nacelle
+holdkeys r
+wait 4
+holdkeys
+wait 8
+set test.s1.aim nacelle
+wait 15
+expect test.game.target nacelle
+holdkeys e
+wait 4
+holdkeys
+wait 60
+expect test.s1.nacelle hangar
+set test.s1.aim boiler
+wait 15
+expect test.game.target boiler
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.push back_aboard
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.aim brake
+wait 15
+expect test.game.target brake
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim chock
+wait 15
+expect test.game.target chock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim lock
+wait 15
+expect test.game.target lock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim down
+wait 15
+expect test.game.target down
+holdkeys e
+wait 4
+holdkeys
+wait 8
+waitfor test.s1.lift.floor low 900
+wait 20
+set test.s1.aim lock
+wait 15
+expect test.game.target lock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim chock
+wait 15
+expect test.game.target chock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim brake
+wait 15
+expect test.game.target brake
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.push off_low
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+wait 10
+expect test.s1.mission 01_09
+shot {out}/m08.png
+set test.s1.aim cart
+wait 15
+expect test.game.target cart
+holdkeys r
+wait 4
+holdkeys
+wait 8
+set test.s1.aim cart
+wait 15
+expect test.game.target cart
+holdkeys e
+wait 8
+set test.s1.push cart_buffer
+set test.game.player.look "-6 -35"
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 40
+set test.s1.aim cart
+wait 15
+expect test.game.target cart
+holdkeys f
+wait 4
+holdkeys
+wait 8
+wait 10
+expect test.s1.mission 01_10
+shot {out}/m09.png
+set test.s1.push moving
+wait 5
+holdkeys e
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 60
+set test.s1.aim cart
+wait 15
+expect test.game.target cart
+holdkeys r
+wait 4
+holdkeys
+wait 8
+set test.s1.aim cart
+wait 15
+expect test.game.target cart
+holdkeys f
+wait 4
+holdkeys
+wait 8
+set test.s1.aim cart
+wait 15
+expect test.game.target cart
+holdkeys e
+wait 8
+set test.s1.push cart_away
+set test.game.player.look "180 -35"
+waitfor test.s1.pushed true 2400
+holdkeys
+wait 40
+wait 20
+shot {out}/m10.png
+channels {out}/end.csv test

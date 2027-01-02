@@ -5,6 +5,7 @@ from ..physics import cart
 from ..physics.body import WORLD
 from ..sim.aim import CALLS, CONTROLS, REACH, aimed, ray_box
 from ..sim.clock import STEP
+from ..sim.documents import NEAR, PAPERS
 from .building import LESS, MORE, REMOVE, TURN
 
 ACT = "e"               # interaction key; the left button does the same while the mouse is captured
@@ -12,6 +13,8 @@ LIFT = "f"              # request of the seated rider to the lift
 NOTEBOOK = "c"
 SHOE = LIFT             # the same key sets the brake of the hand cart, on foot
 HANDS = 3.              # metres from a pushed part within which the push goes on
+ZOOM = 1.8              # closest look at a paper
+PULL = 2.1              # radians between look and cart beyond which it is pulled
 
 
 def interact(game, ui):
@@ -33,10 +36,24 @@ def interact(game, ui):
     # Nothing is aimed at while getting on or off
     busy = simulation.paused or (ride and not ride.seated)
     game.target = "" if busy else aimed(simulation.eye(), simulation.target(), rail, bool(ride))
+    if game.paper:
+        x, _, z = PAPERS[game.paper].at
+        if math.hypot(player.position[0] - x, player.position[2] - z) > NEAR:
+            game.paper = ""
+    if game.paper:
+        # The wheel brings a paper closer, as do the keys which adjust a part
+        steps = ui.wheel() + ui.key_down(MORE) * 0.25 - ui.key_down(LESS) * 0.25
+        game.zoom = min(ZOOM, max(1., game.zoom + 0.2 * steps))
+    else:
+        game.zoom = 1.
     if asked and ride and not busy:
         simulation.request_lift()
     if pressed and ride and not busy and not game.target:
         simulation.leave()
+    elif pressed and game.target.startswith("paper_"):
+        name = game.target[len("paper_"):]
+        game.paper = "" if game.paper == name else name
+        simulation.campaign.read.add(name)
     elif pressed and game.target == "step":
         simulation.board(simulation.alpha)
     elif pressed and game.target == "winch":
@@ -122,8 +139,13 @@ def work_cart(game, ui, held, tie):
     if seen and held and freight.braked:
         simulation.rail.say("cart_braked")
     game.carting = not freight.braked and held and (seen or game.carting) and math.hypot(player.position[0] - x, player.position[2] - z) < HANDS
-    turn = max(-1., min(1., math.remainder(player.yaw - yaw, math.tau) * 1.5))
-    cart.follow(ui, WORLD, freight, cart.GAS if game.carting else 0., turn if game.carting else 0.)
+    # Looking back from its nose pulls it: too little room near the buffer to turn it round
+    error = math.remainder(player.yaw - yaw, math.tau)
+    way = 1.
+    if abs(error) > PULL:
+        way, error = -1., math.remainder(error - math.pi, math.tau)
+    turn = way * max(-1., min(1., error * 1.5))
+    cart.follow(ui, WORLD, freight, way * cart.GAS if game.carting else 0., turn if game.carting else 0.)
     if tie and seen:
         freight.tied = not freight.tied
         if freight.tied and freight.crate and math.dist((freight.crate[0], freight.crate[2]), (x, z)) > 0.5:

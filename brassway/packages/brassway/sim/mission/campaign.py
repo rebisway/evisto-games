@@ -1,6 +1,7 @@
 """Scenario 1, missions 01.01 to 01.10, as data: steps which latch once seen in the state of the game."""
 from collections import namedtuple
 
+from ..documents import PAPERS
 from ..freight import STAND
 from ..level import LEVELS_HIGH
 
@@ -55,8 +56,9 @@ MISSIONS = (
 
 
 class Campaign:
-    def __init__(self, index=0, done=()):
+    def __init__(self, index=0, done=(), read=()):
         self.index, self.done = index, set(done)
+        self.read = set(read)       # names of the papers read
 
     @property
     def finished(self):
@@ -86,7 +88,7 @@ class Campaign:
         return name
 
     def state(self):
-        return {"index": self.index, "done": sorted(self.done)}
+        return {"index": self.index, "done": sorted(self.done), "read": sorted(self.read)}
 
     @classmethod
     def restore(cls, state):
@@ -96,4 +98,4 @@ class Campaign:
         if not 0 <= index <= len(MISSIONS):
             raise ValueError("unknown mission")
         known = {s.id for s in MISSIONS[min(index, len(MISSIONS) - 1)][1]}
-        return cls(index, [d for d in done if d in known])
+        return cls(index, [d for d in done if d in known], [n for n in map(str, state.get("read", ())) if n in PAPERS])

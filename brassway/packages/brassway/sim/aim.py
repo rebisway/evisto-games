@@ -1,6 +1,7 @@
 """What the reticle points at. Pure geometry: a ray against the targets and the walls."""
 import math
 
+from .documents import BOXES as PAPERS
 from .freight import STAND
 from .level import BOXES, LANDING
 from .rail import LENGTH, TALL, WIDTH
@@ -73,6 +74,7 @@ def aimed(eye, target, rail, riding=False):
         hits.append((ray_box(local_eye, local_way, *CHOCK_BOX), "chock"))
         hits.append((ray_box(local_eye, local_way, *WAGON_BOX), "wagon"))
         hits += [(ray_box(local_eye, local_way, *box), "step") for box in STEP_BOXES]
+    hits += [(ray_box(eye, direction, *box), "paper_" + name) for name, box in PAPERS.items()]
     hits.append((ray_box(eye, direction, *WINCH_BOX), "winch"))
     hits.append((ray_box(eye, direction, *BOILER_BOX), "boiler"))
     if not freight.tipper.busy:

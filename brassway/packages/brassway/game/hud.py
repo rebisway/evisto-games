@@ -2,10 +2,13 @@
 import math
 
 from ..sim.boiler import WORKING
+from ..sim.documents import PAPERS
 from ..sim.level import zone
+from ..render.landing import CAUSES
 from ..sim.mission import gauge
 from ..sim.winch import MOTOR_TORQUE, PARTS as WINCH_PARTS
-from . import art
+from . import art, pages
+from .controls import ZOOM
 from .building import BUILD, LESS, MORE, NEXT, REMOVE, TURN, UNDO
 from .controls import ACT, SHOE
 
@@ -17,6 +20,8 @@ CHAR = 0.75             # mean width of a character, in the units of the overlay
 
 def prompt(tr, rail, position, target):
     """What the action would do on the aimed thing."""
+    if target.startswith("paper_"):
+        return tr("read")
     if target == "winch":
         missing = WINCH_PARTS[len(rail.lift.winch.fitted):]
         return tr("fit", tr("winch_" + missing[0])) if missing else tr("winch_ready")
@@ -69,6 +74,10 @@ def tiles(ui, tr, choices, height):
 
 def banner(ui, text, height, key=""):
     """One line on a strip as wide as its text, after the key which acts."""
+    if key:                         # the keycap already names it
+        for lead in (f"{key.upper()} : ", f"{key.upper()}: "):
+            if text.startswith(lead):
+                text = text[len(lead):].capitalize()
     half = min(49., len(text) * CHAR / 2 + 2.5)
     end = 2.8                       # each end keeps its shape, the middle is stretched
     for column, x, wide in ((0, 50 - half + end / 2, end), (1, 50, 2 * half - 2 * end),
@@ -85,11 +94,15 @@ def leaving(tr, simulation):
     return tr("notice_" + why) if why else tr("leave", tr("place_" + zone(spot)))
 
 
-def palette(ui, tr, simulation, building):
-    """The buttons of the mode under the chosen part and what is left of it."""
+def palette(ui, tr, simulation, building, measure=""):
+    """The buttons of the mode under the chosen part and what is left of it. `measure` tells the ruler of the
+    adjustable part aimed at: its two buttons then join the row."""
     banner(ui, tr("build_part", tr("part_" + building.part), simulation.assembly.left(building.part)), 12.6)
-    tiles(ui, tr, ((ACT, "place"), (NEXT, "next"), (TURN, "turn"), (REMOVE, "remove"), (UNDO, "undo"),
+    adjust = ((MORE, "more"), (LESS, "less")) if measure else ()
+    tiles(ui, tr, ((ACT, "place"), (NEXT, "next"), (TURN, "turn"), *adjust, (REMOVE, "remove"), (UNDO, "undo"),
                    (BUILD, "close")), 6)
+    if measure:
+        banner(ui, measure, 16.5)
 
 
 def winch_panel(ui, tr, lift):
@@ -114,29 +127,33 @@ def reading(tr, assembly, ident):
 def notebook(ui, tr, simulation, high):
     """The notes of the mission and what remains to do."""
     campaign = simulation.campaign
-    if campaign.index:
-        name, steps = campaign.mission
-        lines = [tr("mission_" + name)]
-        lines += [("✔ " if campaign.finished or s.id in campaign.done else "• ") + tr(f"step_{name}_{s.id}")
-                  for s in steps]
+    kept = ["✔ " + tr(f"paper_{name}_title") for name in PAPERS if name in campaign.read]
+    if campaign.index:                  # nothing is told: what was read and seen has to do
+        lines = [tr("mission_" + campaign.mission[0]), *kept]
         lines += [tr("campaign_done")] if campaign.finished else []
         page(ui, lines, high)
         return
     notes = simulation.survey.notes
-    why = gauge.missing(simulation.assembly)
-    todo = ("done" if simulation.survey.done else "access" if "width" in notes else why or "push")
     lines = [tr("book_title")]
     lines += [tr("book_" + name, notes[name]) if name in notes else tr("book_blank_" + name) for name in gauge.NOTES]
-    lines.append(tr("todo_" + todo))
-    page(ui, lines, high)
+    page(ui, lines + kept, high)
 
 
 def page(ui, lines, high):
-    """A page of the notebook."""
-    middle = high - 18
-    ui.sprite(art.NOTEBOOK, (50, middle), width=60, height=60 * 380 / 900)
+    """A page of the notebook, a taller sheet when there is much to write."""
+    tall = max(25., min(high - 8, 3.5 * len(lines) + 8))
+    middle = high - 5.5 - tall / 2
+    ui.sprite(art.NOTEBOOK, (50, middle), width=60, height=tall)
+    step = min(3.5, (tall - 6) / max(1, len(lines) - 1))
     for row, line in enumerate(lines):
-        ui.label(line, (51, middle + 9.4 - 3.5 * row), TITLE if not row else PEN, 1., "center")
+        ui.label(line, (51, middle + tall / 2 - 3 - step * row), TITLE if not row else PEN, 1., "center")
+
+
+def paper(ui, name, high, zoom=1.):
+    """A paper held up: nothing but its drawing, which the wheel brings closer."""
+    middle = high / 2
+    ui.sprite(art.NOTEBOOK, (50, middle), width=64 * zoom, height=46 * zoom)
+    pages.draw(ui, name, (50 + zoom, middle), 1.6 * zoom)
 
 
 def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
@@ -146,7 +163,8 @@ def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
     ui.begin_canvas((0, wide), (0, high), height=None, over=True)
     rail = simulation.rail
     # One line at the top, one under the reticle, one at the bottom: the middle of the view stays clear
-    top = tr("notice_" + rail.notice) if rail.notice else ""
+    # A lamp of the landing tells these refusals
+    top = tr("notice_" + rail.notice) if rail.notice and rail.notice not in CAUSES else ""
     if not top and not captured:
         top = tr("click")
     if top:
@@ -172,20 +190,21 @@ def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
                 tiles(ui, tr, ((TURN, "turn", "untie" if rail.freight.strapped else "tie"),), 6)
             if target == "winch":
                 winch_panel(ui, tr, rail.lift)
-            banner(ui, prompt(tr, rail, simulation.player.position, target), middle[1] - 5,
+            banner(ui, prompt(tr, rail, simulation.player.position, target),
+                   7 if target.startswith("paper_") else middle[1] - 5,        # clear of the drawing
                    "" if target == "winch" and len(rail.lift.winch.fitted) == len(WINCH_PARTS)
                    or target == "cart" and rail.freight.braked else ACT)
         if game and game.notebook:
             notebook(ui, tr, simulation, high)
+        elif game and game.paper:
+            paper(ui, game.paper, high, game.zoom)
         if building and building.on:
             reason = building.said or (building.ghost.reason if building.ghost else "")
             if reason:
-                banner(ui, tr("build_" + reason), middle[1] - 5)
-            palette(ui, tr, simulation, building)
+                banner(ui, tr("build_" + reason), middle[1] + 6)     # above the reticle, clear of the ruler
             ident = simulation.assembly.aimed(*sight(simulation))
-            if ident is not None and reading(tr, simulation.assembly, ident):
-                banner(ui, reading(tr, simulation.assembly, ident), 22)
-                tiles(ui, tr, ((MORE, "more"), (LESS, "less")), 17)
+            palette(ui, tr, simulation, building,
+                    "" if ident is None else reading(tr, simulation.assembly, ident))
         if simulation.ride and simulation.ride.seated:
             action = simulation.lift_action()
             parts = [tr("drive")] + ([tr("request_" + action)] if action else [])
