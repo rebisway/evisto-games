@@ -24,15 +24,17 @@ def heard(player, at):
 class Sounds:
     def __init__(self):
         self.playing = set()        # loops
+        self.gain = 1.              # the volume setting
         self.before = None          # what the events are read from, on the last frame
 
-    def update(self, ui, simulation, carting=False, muted=False):
+    def update(self, ui, simulation, carting=False, muted=False, gain=1.):
+        self.gain = gain
         rail, player = simulation.rail, simulation.player
         lift, boiler = rail.lift, rail.lift.winch.boiler
         now = (boiler.coal, len(lift.winch.fitted), lift.locked, boiler.open, rail.freight.braked,
                simulation.campaign.index, rail.freight.tipper.busy)
         before, self.before = self.before, now
-        if muted:
+        if muted or not gain:
             for name in sorted(self.playing):
                 ui.stop_sound(FOLDER + name + ".wav")
             self.playing.clear()
@@ -45,7 +47,7 @@ class Sounds:
             if now[6] and not before[6]:
                 self.once(ui, "clank", player, TIPPER)
             if now[5] > before[5]:
-                ui.sound(FOLDER + "bell.wav")
+                ui.sound(FOLDER + "bell.wav", volume=gain)
         turning = boiler.required and boiler.running and lift.winch.complete
         self.loop(ui, "chuff", turning, player, BOILER, 1. if lift.motion else 0.5)
         self.loop(ui, "fire", boiler.lit, player, BOILER)
@@ -60,13 +62,13 @@ class Sounds:
     def once(self, ui, name, player, at):
         volume, pan = heard(player, at)
         if volume:
-            ui.sound(FOLDER + name + ".wav", volume=volume, pan=pan)
+            ui.sound(FOLDER + name + ".wav", volume=volume * self.gain, pan=pan)
 
     def loop(self, ui, name, wanted, player, at, pitch=1.):
         volume, pan = heard(player, at)
         if wanted and volume:
             # Called again at each frame: the loop follows the listener
-            ui.sound(FOLDER + name + ".wav", volume=volume, loop=True, pan=pan, pitch=pitch)
+            ui.sound(FOLDER + name + ".wav", volume=volume * self.gain, loop=True, pan=pan, pitch=pitch)
             self.playing.add(name)
         elif name in self.playing:
             ui.stop_sound(FOLDER + name + ".wav")

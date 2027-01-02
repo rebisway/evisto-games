@@ -9,7 +9,8 @@ from ..sim.player import BACK, FORWARD, KEYS, LEFT, RIGHT, RUN_KEY, TURN_LEFT, T
 from ..sim.simulation import Simulation
 from ..texts import translator
 from . import building, channels, hud, session, title
-from .menu import Menu
+from .menu import Menu, SUBSCREENS
+from .settings import CHOICES
 from .sounds import Sounds
 from .controls import ACT, LIFT, NOTEBOOK, interact
 
@@ -54,6 +55,7 @@ class Game:
 
     def draw(self, ui):
         simulation, player, menu = self.simulation, self.simulation.player, self.menu
+        menu.settings.read(ui)
         if menu.screen == "title" and not self.asked:
             menu.saved, self.asked = session.exists(ui), True
         # Escape is only kept while it has a use here, so that it can still leave the talk
@@ -106,7 +108,7 @@ class Game:
             simulation.rail.say("done_" + simulation.completed, 600)
             simulation.completed = ""
         tr = translator(ui.lang)
-        camera = title.camera(ui.time()) if "title" in (menu.screen, menu.screen == "help" and menu.back) else None
+        camera = title.camera(ui.time()) if "title" in (menu.screen, menu.screen in SUBSCREENS and menu.back) else None
         self.view.draw(ui, simulation, self.target, VIEW_HEIGHT, camera, bool(menu.screen), self.building.ghost)
         # Must follow the view: a click in it starts the capture
         moves = ui.capture_mouse(not menu.screen)
@@ -115,14 +117,14 @@ class Game:
         self.button = bool(moves) and self.armed and bool(moves[2])
         self.armed = bool(moves) and (self.armed or not moves[2])
         if moves:
-            player.look(MOUSE * moves[0], MOUSE * moves[1])
+            player.look(*menu.settings.look(MOUSE * moves[0], MOUSE * moves[1]))
         if menu.screen:
             self.choose(ui, menu.draw(ui, tr, hud.SHAPE))
         else:
             if lost:                    # Escape or another window took the mouse back
                 menu.open("pause")
             hud.overlay(ui, tr, simulation, self.captured, self.target, self.building, self)
-        self.sounds.update(ui, self.simulation, self.carting, bool(menu.screen))
+        self.sounds.update(ui, self.simulation, self.carting, bool(menu.screen), menu.settings["volume"] / 100)
         channels.publish(self, ui)
 
     def choose(self, ui, name):
@@ -139,8 +141,10 @@ class Game:
         elif name == "save":
             session.save(self, ui)
             menu.note = translator(ui.lang)("notice_" + self.status)
-        elif name == "help":
-            menu.help()
+        elif name in SUBSCREENS:
+            menu.sub(name)
+        elif name in CHOICES:
+            menu.settings.cycle(ui, name)
         elif name == "back":
             menu.open(menu.back)
         elif name == "title":

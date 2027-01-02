@@ -12,7 +12,8 @@ LEATHER, LIT = (58, 38, 26), (112, 70, 32)
 CREAM = (255, 240, 206, 255)
 # Order of the icons in their sheet; game/art.py reads the same
 ICONS = ("continue", "new", "help", "quit", "resume", "save", "load", "title", "back",
-         "place", "next", "turn", "remove", "undo", "more", "less", "close", "brake")
+         "place", "next", "turn", "remove", "undo", "more", "less", "close", "brake",
+         "settings", "volume", "mouse", "invert")
 CELL = 96
 
 
@@ -161,6 +162,23 @@ def icon(name):
         draw.ellipse((36 * k, 44 * k, 48 * k, 56 * k), fill=CREAM)
         arc(-48, 48, 40)
         line((84, 50), (92, 50))
+    elif name == "settings":        # three sliders
+        for y, x in ((26, 64), (50, 34), (74, 56)):
+            line((18, y), (82, y), width=6)
+            draw.ellipse(((x - 10) * k, (y - 10) * k, (x + 10) * k, (y + 10) * k), fill=CREAM)
+    elif name == "volume":          # a horn and its waves
+        poly((16, 38), (32, 38), (52, 20), (52, 80), (32, 62), (16, 62))
+        for radius in (14, 28):
+            line(*[(54 + radius * math.cos(math.radians(a)), 50 + radius * math.sin(math.radians(a)))
+                   for a in range(-55, 56, 11)], width=7)
+    elif name == "mouse":
+        draw.rounded_rectangle((28 * k, 12 * k, 72 * k, 88 * k), 22 * k, outline=CREAM, width=int(8 * k))
+        line((50, 22), (50, 42))
+    elif name == "invert":          # up and down
+        line((34, 20), (34, 80))
+        line((20, 36), (34, 18), (48, 36))
+        line((66, 20), (66, 80))
+        line((52, 64), (66, 82), (80, 64))
     elif name == "close":
         line((28, 28), (72, 72), width=12)
         line((72, 28), (28, 72), width=12)

@@ -24,7 +24,7 @@ class Ui:
         self.lang, self.shared, self.written, self.registered = language, {}, [], []
         self.pressed, self.held, self.moves, self.captured_keys = "", set(), None, []
         self.body, self.velocity, self.worlds = Body(), (0, 0, 0), set()
-        self.versions = []
+        self.versions, self.data = [], {}
 
     def save(self, name, value, keep=0):
         self.versions.append(json.dumps(value))

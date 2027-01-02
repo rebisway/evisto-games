@@ -8,7 +8,7 @@ wait 120
 expect test.game.menu title
 shot {out}/title.png
 # "New game" with the mouse, at its place in a 1600 x 900 window without a save
-mouse 800 430
+mouse 800 398
 wait 5
 hold left
 wait 10
