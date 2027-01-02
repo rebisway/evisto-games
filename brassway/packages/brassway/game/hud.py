@@ -6,7 +6,8 @@ from .building import BUILD, LESS, MORE, NEXT, REMOVE, TURN, UNDO
 from .controls import ACT
 
 SHAPE = 0.55            # height of the overlay for a width of 1, the shape of the view
-INK, SHADE, BRASS = "#FFF3D6", "#1D1712CC", "#B98F42"
+INK, SHADE = "#FFF3D6", "#1D1712CC"
+TITLE, PEN = "#7A3E12", "#2C1D10"    # written on the paper of the notebook
 CHAR = 0.75             # mean width of a character, in the units of the overlay
 
 
@@ -50,10 +51,10 @@ def tiles(ui, tr, choices, height):
 def banner(ui, text, height, key=""):
     """One line on a strip as wide as its text, after the key which acts."""
     half = min(49., len(text) * CHAR / 2 + 2.5)
-    ui.polygon([(50 - half, height - 1.4), (50 + half, height - 1.4), (50 + half, height + 1.4), (50 - half, height + 1.4)],
-               SHADE, BRASS)
-    for x in (50 - half + 0.7, 50 + half - 0.7):
-        ui.circle((x, height), 0.22, BRASS, 1, BRASS)
+    end = 2.8                       # each end keeps its shape, the middle is stretched
+    for column, x, wide in ((0, 50 - half + end / 2, end), (1, 50, 2 * half - 2 * end),
+                            (2, 50 + half - end / 2, end)):
+        ui.sprite(art.BANNER, (x, height), width=wide, height=end, part=(column, 0, 3, 1))
     ui.label(text, (50, height), INK, 1., "center")
     if key:
         keycap(ui, key, (50 - half - 2.4, height))
@@ -91,10 +92,10 @@ def notebook(ui, tr, simulation, high):
     lines = [tr("book_title")]
     lines += [tr("book_" + name, notes[name]) if name in notes else tr("book_blank_" + name) for name in gauge.NOTES]
     lines.append(tr("todo_" + todo))
-    top = high - 8
-    ui.polygon([(20, top + 3), (80, top + 3), (80, top - 3.4 * len(lines)), (20, top - 3.4 * len(lines))], SHADE, BRASS)
+    middle = high - 18
+    ui.sprite(art.NOTEBOOK, (50, middle), width=60, height=60 * 380 / 900)
     for row, line in enumerate(lines):
-        ui.label(line, (50, top - 3.4 * row), BRASS if not row else INK, 1., "center")
+        ui.label(line, (51, middle + 9.4 - 3.5 * row), TITLE if not row else PEN, 1., "center")
 
 
 def overlay(ui, tr, simulation, captured, target="", building=None, game=None):

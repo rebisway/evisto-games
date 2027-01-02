@@ -63,6 +63,30 @@ def keycap(size=96):
     return picture.resize((size, size), Image.LANCZOS)
 
 
+def strip(cell=96):
+    """The message banner in three cells: left end, middle to be stretched, right end."""
+    whole = plate(cell * 4, cell, 14, False, ((20, cell // 2), (cell * 4 - 20, cell // 2)))
+    picture = Image.new("RGBA", (cell * 3, cell), 0)
+    for column, left in enumerate((0, cell * 3 // 2, cell * 3)):
+        picture.paste(whole.crop((left, 0, left + cell, cell)), (column * cell, 0))
+    return picture
+
+
+def page(wide=900, high=380):
+    """A page of the notebook: paper in a leather cover, ruled, with its binding rings."""
+    picture = plate(wide, high, 18, False)
+    inner = (wide - 44, high - 32)
+    paper = shaded(inner, (222, 205, 165), 21, 0.16)
+    picture.paste(paper, (30, 16), mask(inner, 0, 10))
+    draw = ImageDraw.Draw(picture)
+    for y in range(86, high - 30, 52):
+        draw.line((70, y, wide - 40, y), fill=(160, 132, 96, 255), width=1)
+    for y in range(40, high - 30, 44):
+        draw.ellipse((36, y, 52, y + 16), fill=(52, 36, 22, 255))        # hole
+        draw.line((10, y + 8, 44, y + 8), fill=GOLD + (255,), width=6)   # ring
+    return picture
+
+
 def icon(name):
     """One icon in cream, drawn in a square of 100 units."""
     k = CELL * OVERSAMPLE / 100
@@ -150,6 +174,8 @@ def interface(out):
         plate(600, 72, 16, lit, long).save(out / f"button{suffix}.png")
         plate(128, 128, 22, lit, corners).save(out / f"tile{suffix}.png")
     keycap().save(out / "key.png")
+    strip().save(out / "banner.png")
+    page().save(out / "notebook.png")
     sheet = Image.new("RGBA", (CELL * len(ICONS), CELL), 0)
     for column, name in enumerate(ICONS):
         sheet.paste(icon(name), (column * CELL, 0))
