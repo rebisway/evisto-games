@@ -7,11 +7,11 @@ Steampunk kept plain: thin brass frame, rivets, copper edges and one small gear 
 import math
 
 from ..render.view import PICTURE
+from . import art
 
 WIDE = 1000.
 INK, DIM, BRASS = "#FFF3D6", "#C9BFA6", "#E0B45A"
-PLATE, OVER, SHADE = "#1D1712EC", "#5E4020F4", "#120E0BE0"
-COPPER = "#9C5F38"
+SHADE = "#120E0BE0"
 
 
 class Panel:
@@ -63,11 +63,12 @@ class Panel:
     def text(self, text, x, y, color=INK, size=1.):
         self.ui.label(text, (x, self.high - y), color, size, "center")
 
-    def button(self, label, x, y, wide, high, chosen):
+    def button(self, label, x, y, wide, high, chosen, icon):
         """True when it is clicked."""
         over = self.over(x, y, wide, high)
-        self.box(x, y, wide, high, OVER if over or chosen else PLATE, BRASS if over or chosen else COPPER)
-        for cx in (x + 9, x + wide - 9):
-            self.rivet(cx, y + high / 2)
-        self.text(label, x + wide / 2, y + high / 2, INK, 1.15)
+        middle = self.high - y - high / 2
+        self.ui.sprite(art.BUTTON_LIT if over or chosen else art.BUTTON, (x + wide / 2, middle), width=wide,
+                       height=high)
+        art.icon(self.ui, icon, (x + 48, middle), high * 0.72)
+        self.text(label, x + wide / 2 + 12, y + high / 2, INK, 1.15)
         return over and self.clicked

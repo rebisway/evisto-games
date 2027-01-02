@@ -1,6 +1,9 @@
 """What is written on screen. Reads the simulation and never changes it."""
 from ..sim.level import zone
 from ..sim.mission import gauge
+from . import art
+from .building import BUILD, LESS, MORE, NEXT, REMOVE, TURN, UNDO
+from .controls import ACT
 
 SHAPE = 0.55            # height of the overlay for a width of 1, the shape of the view
 INK, SHADE, BRASS = "#FFF3D6", "#1D1712CC", "#B98F42"
@@ -28,14 +31,32 @@ def prompt(tr, rail, position, target):
     return ""
 
 
-def banner(ui, text, height):
-    """One line on a strip as wide as its text."""
+def keycap(ui, key, center, side=3.6):
+    ui.sprite(art.KEY, center, width=side, height=side)
+    ui.label(key.upper(), center, INK, side / 3.6, "center")
+
+
+def tiles(ui, tr, choices, height):
+    """A row of square buttons: the icon, the key on its corner and the word under it."""
+    for i, (key, name) in enumerate(choices):
+        x = 50 + 9 * (i - (len(choices) - 1) / 2)
+        ui.sprite(art.TILE, (x, height), width=5.6, height=5.6)
+        art.icon(ui, name, (x, height), 3.6)
+        keycap(ui, key, (x - 2.6, height + 2.6), 2.8)
+        for shift, color in ((0.14, "#000000"), (0., INK)):       # a shadow keeps the word readable
+            ui.label(tr("key_" + name), (x + shift, height - 4 - shift), color, 0.95, "center")
+
+
+def banner(ui, text, height, key=""):
+    """One line on a strip as wide as its text, after the key which acts."""
     half = min(49., len(text) * CHAR / 2 + 2.5)
     ui.polygon([(50 - half, height - 1.4), (50 + half, height - 1.4), (50 + half, height + 1.4), (50 - half, height + 1.4)],
                SHADE, BRASS)
     for x in (50 - half + 0.7, 50 + half - 0.7):
         ui.circle((x, height), 0.22, BRASS, 1, BRASS)
     ui.label(text, (50, height), INK, 1., "center")
+    if key:
+        keycap(ui, key, (50 - half - 2.4, height))
 
 
 def leaving(tr, simulation):
@@ -44,10 +65,11 @@ def leaving(tr, simulation):
     return tr("notice_" + why) if why else tr("leave", tr("place_" + zone(spot)))
 
 
-def palette(tr, simulation, building):
-    """The chosen part, what is left of it and the keys of the mode."""
-    return " · ".join((tr("build_part", tr("part_" + building.part), simulation.assembly.left(building.part)),
-                       tr("build_keys")))
+def palette(ui, tr, simulation, building):
+    """The buttons of the mode under the chosen part and what is left of it."""
+    banner(ui, tr("build_part", tr("part_" + building.part), simulation.assembly.left(building.part)), 12.6)
+    tiles(ui, tr, ((ACT, "place"), (NEXT, "next"), (TURN, "turn"), (REMOVE, "remove"), (UNDO, "undo"),
+                   (BUILD, "close")), 6)
 
 
 def sight(simulation):
@@ -94,19 +116,20 @@ def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
             why = game.refusal or gauge.missing(simulation.assembly)
             text = tr("gauge_" + why) if why else tr("gauge_push")
             ruler = reading(tr, simulation.assembly, game.reading)
-            banner(ui, " · ".join(filter(None, (ruler, text))), middle[1] - 5)
+            banner(ui, " · ".join(filter(None, (ruler, text))), middle[1] - 5, "" if why else ACT)
         elif target:
-            banner(ui, prompt(tr, rail, simulation.player.position, target), middle[1] - 5)
+            banner(ui, prompt(tr, rail, simulation.player.position, target), middle[1] - 5, ACT)
         if game and game.notebook:
             notebook(ui, tr, simulation, high)
         if building and building.on:
             reason = building.said or (building.ghost.reason if building.ghost else "")
             if reason:
                 banner(ui, tr("build_" + reason), middle[1] - 5)
-            banner(ui, palette(tr, simulation, building), 3)
+            palette(ui, tr, simulation, building)
             ident = simulation.assembly.aimed(*sight(simulation))
             if ident is not None and reading(tr, simulation.assembly, ident):
-                banner(ui, reading(tr, simulation.assembly, ident) + " · " + tr("ruler_keys"), 6.5)
+                banner(ui, reading(tr, simulation.assembly, ident), 22)
+                tiles(ui, tr, ((MORE, "more"), (LESS, "less")), 17)
         if simulation.ride and simulation.ride.seated:
             action = simulation.lift_action()
             parts = [tr("drive")] + ([tr("request_" + action)] if action else [])

@@ -63,7 +63,7 @@ class Menu:
         panel.plate(x - 40, top, BUTTON + 80, high)
         self.heading(tr, top)
         for i, name in enumerate(names):
-            if panel.button(tr("menu_" + name), x, top + head + STEP * i, BUTTON, TALL, i == self.choice):
+            if panel.button(tr("menu_" + name), x, top + head + STEP * i, BUTTON, TALL, i == self.choice, name):
                 chosen = name
         if self.note:
             panel.text(self.note, WIDE / 2, top + high - 20, BRASS, .95)
@@ -77,6 +77,6 @@ class Menu:
         self.heading(tr, top)
         for i, key in enumerate(HELP):
             panel.text(tr(key), WIDE / 2, top + 88 + 30 * i)
-        if panel.button(tr("menu_back"), (WIDE - BUTTON) / 2, top + high - 58, BUTTON, TALL, True):
+        if panel.button(tr("menu_back"), (WIDE - BUTTON) / 2, top + high - 58, BUTTON, TALL, True, "back"):
             chosen = names[0]
         return chosen
