@@ -2,7 +2,7 @@
 import math
 from random import Random
 
-from .models_nature import (ACACIA, BARK, BUSH, CYPRESS, GOLD, GRASS, LARCH, LEAVES, OAK, ORANGE, PALE_BARK, PINE, PINK, POPPY, PURPLE, RED_BARK, SILVER, STRAW, WHITE, WILLOW, YELLOW, Foliage, anywhere,
+from .models_nature import (ACACIA, BARK, BLUE, BUSH, CYPRESS, GOLD, GRASS, LARCH, LEAVES, OAK, ORANGE, PALE_BARK, PINE, PINK, POPPY, PURPLE, RED_BARK, SILVER, STRAW, WHITE, WILLOW, YELLOW, Foliage, anywhere,
                             around, cross, daisy, flowers, grass, leafy, plus, spike, spread, unit)
 
 SIDES = 9, 6, 5, 4, 3       # of a trunk, by fineness
@@ -308,6 +308,60 @@ def elder(look, fine):
     return shrub(look, fine, 311, 8000, .050, BUSH, 1.3, ((WHITE, 420, .030),), .85, .5)
 
 
+# --- steppe
+
+def crowned(look, fine, seed, bark, trunk, low, high, wide, matter, count, size, thin=.6, droop=0., swell=.5, puffed=(.7, 1.05)):
+    """A tree whose crown goes from `low` to `high`, the widest at `swell` of it."""
+    made, rng = Foliage(), Random(seed + look)
+    top = .78 * high
+    made.branch(((0., -.3, 0.), (.02, .5, 0.), (.04, .5 * low + .8, .02), (0., top, 0.)), (1.5 * trunk, trunk, .85 * trunk, .15 * trunk), bark, SIDES[fine])
+    puffs = []
+    for n in range(34):
+        t, a = (n + .5) / 34, n * 2.39996
+        around_ = math.sin(math.pi * min(1., (t / swell) * .5 if t < swell else .5 + .5 * (t - swell) / (1 - swell))) ** .6
+        out = wide * around_ * rng.uniform(.35, .85)
+        puffs.append((out * math.cos(a), low + (high - low) * t, out * math.sin(a), rng.uniform(*puffed) * (.55 + .45 * around_)))
+    limbs(made, rng, (0., max(1.2, low - .3), 0.), [p[:3] for p in puffs[::3]], .5 * trunk, bark, fine, .25)
+    yield from leafy(made, rng, puffs, count, size, matter, fine, thin=thin, droop=droop)
+    yield made, rng, puffs
+
+
+def grown(steps, flowers_=()):
+    """The same, with flowers, until it is finished."""
+    for step in steps:
+        if step is None:
+            yield None
+            continue
+        made, rng, puffs = step
+        for matter, many, size, fine in flowers_:
+            yield from blossom(made, rng, puffs, many, size, matter, fine)
+        yield made.done()
+
+
+def lime(look, fine):
+    """A tall heart-shaped crown."""
+    return grown(crowned(look, fine, 337, BARK, .27, 2.3, 10.2, 3.5, OAK, 46000, .078, .74, .1, .36, (.95, 1.35)))
+
+
+def apple(look, fine):
+    """A low round crown, in flower."""
+    return grown(crowned(look, fine, 347, BARK, .15, 2.1, 7.6, 2.4, BUSH, 17000, .060, .55, 0., .45, (.6, .9)), ((WHITE, 5200, .044, fine), (PINK, 3600, .042, fine)))
+
+
+def aspen(look, fine):
+    """A pale trunk and round leaves which tremble."""
+    return grown(crowned(look, fine, 349, PALE_BARK, .17, 3.4, 11.4, 2.1, LARCH, 30000, .058, .80, .2, .42, (.6, .95)))
+
+
+def hornbeam(look, fine):
+    """Dense from the ground to its top."""
+    return grown(crowned(look, fine, 353, PALE_BARK, .18, 1.0, 9.4, 1.9, BUSH, 36000, .064, .55, .1, .34, (.7, 1.05)))
+
+
+def wild_rose(look, fine):
+    return shrub(look, fine, 359, 6800, .038, BUSH, 1.2, ((PINK, 260, .040), (WHITE, 120, .036)), .95, .6)
+
+
 # --- meadows, by clumps
 
 def dry_grass(fine):
@@ -357,6 +411,23 @@ def heather(fine):
 
 def arnica(fine):
     return flowers(fine, ORANGE, 12, (.30, .50), daisy)
+
+
+def feather_grass(fine):
+    """Long silver plumes, all bent the same way."""
+    made, rng = Foliage(), Random(367)
+    for _ in range((46, 14)[fine]):
+        x, z = spread(rng, .62)
+        made.blade((x, -.04, z), around(rng), rng.uniform(.16, .42), .12, (.008, .032)[fine], (2, 1)[fine], GRASS if rng.random() < .6 else GOLD, rng.random(), .08)
+    for _ in range((30, 9)[fine]):
+        x, z = spread(rng, .6)
+        high = rng.uniform(.45, .72)
+        made.blade((x, -.04, z), unit((.8 + rng.uniform(-.2, .2), 0., .6 + rng.uniform(-.2, .2))), high, .34, (.007, .026)[fine], (4, 2)[fine], STRAW if rng.random() < .80 else WHITE, .2 + .6 * rng.random(), .3)
+    yield made.done()
+
+
+def cornflowers(fine):
+    return flowers(fine, BLUE, 16, (.34, .60), daisy)
 
 
 def loosestrife(fine):

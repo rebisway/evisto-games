@@ -14,6 +14,7 @@ from .camp import closed_cells, solids
 from .cereals import Cereals, Stands, by_water
 from .chores import Chore, Craft, Dig, Drink, Harvest, Haul, Refill, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
+from .craters import Craters
 from .contracts import Contracts
 from .debris import Item, scatter_debris
 from .drinking import NEED, PARCHED, SLOWED, WORST, Drinking
@@ -51,10 +52,13 @@ from .road import Road, near
 from .ruins import TREES
 from .salvage import pieces
 from .slopes import Slopes
+from .trail import Trail
+from .washer import Washer
 from .watering import Watering
 from .weather import BARREL, CAUGHT, LONG, LOST, Weather, raining
 from .workshop import RECIPES, new_place
 from .yard import Yard
+from .zones import Zones
 
 NEARBY = 40.                            # metres to the next piece of a same trip
 WORK_HOURS = ((8, 12), (13, 17))
@@ -67,7 +71,7 @@ ARM = .8                                # metres between somebody and the waste 
 class Settlement:
     def __init__(self, terrain, seed):
         self.terrain = terrain
-        self.paths = Paths(terrain, here.HOME, closed_cells(terrain))
+        self.paths = Paths(terrain, here.HOME, closed_cells(terrain, (), here.ZONES))
         self.nature = Nature(terrain, seed)
         self.spots = []         # where seeds are to be planted
         self.items = scatter_debris(terrain, self.paths, seed)
@@ -90,7 +94,8 @@ class Settlement:
         self.ditches = Ditches(self.mountain, self.lake)
         self.cereals, self.river = Cereals(self), River(self.lake)
         self.stands = Stands(self.cereals)
-        self.grounds = self.ditches, self.river, self.stands, self.road, self.soil, self.slopes, self.lake, self.mountain
+        self.zones, self.trail, self.craters = Zones(self), Trail(), Craters(terrain)
+        self.grounds = self.ditches, self.river, self.stands, self.zones, self.road, self.soil, self.slopes, self.lake, self.trail, self.mountain
         self.trade, self.contracts = Trade(self), Contracts(self)
         self.animals = Animals(self)
         self.meals = Meals(self)
@@ -157,6 +162,8 @@ class Settlement:
         cell = self.terrain.cell(x, z)
         if not self.nature.seeds.get(kind):
             return "no_seed"
+        if self.zones.holds(x, z) is not None:
+            return "zone_closed"
         if cell in self.paths.closed or near(x, z):
             return "taken"
         if self.soil.soiled(x, z):
@@ -211,6 +218,8 @@ class Settlement:
             return "mill_far"
         if place.kind == "field" and not by_water(place.x, place.z):
             return "field_far"
+        if any(self.zones.holds(*point) is not None for point in (*place.corners, place.front)):
+            return "zone_closed"
         if place.kind == "filter_bed" and not self.lake.near(place.x, place.z):
             return "bed_far"
         points = *place.corners, place.front
@@ -265,7 +274,7 @@ class Settlement:
 
     def refuses_basin(self, x, z):
         """Why no basin can be dug there, or None."""
-        return "on_road" if near(x, z, basins.RADIUS) else "reserved" if self.reserve.holds(x, z, basins.RADIUS) else "on_shore" if any(math.dist((x, z), spot) < basins.REACH for spot in self.lake.undone) else "soiled" if self.soil.soiled(x, z) else "under_waste" if self.mountain.holds(x, z, 7.) else basins.refusal(self, x, z)
+        return "zone_closed" if self.zones.holds(x, z, basins.RADIUS) is not None else "on_road" if near(x, z, basins.RADIUS) else "reserved" if self.reserve.holds(x, z, basins.RADIUS) else "on_shore" if any(math.dist((x, z), spot) < basins.REACH for spot in self.lake.undone) else "soiled" if self.soil.soiled(x, z) else "under_waste" if self.mountain.holds(x, z, 7.) else basins.refusal(self, x, z)
 
     def dig(self, x, z):
         """Ask for a basin. Why it cannot be dug, or None."""
@@ -385,8 +394,13 @@ class Settlement:
 
     def open_ground(self):
         """Let people walk where ruins were, and not where the water has risen nor through what is built."""
-        self.paths.closed = frozenset(closed_cells(self.terrain, self.gone_ruins, self.yard.solid))
+        self.paths.closed = frozenset(closed_cells(self.terrain, self.gone_ruins, self.barred))
         self.follow_relief()
+
+    @property
+    def barred(self):
+        """(x, z, radius) of what stands there or is closed, besides the ruins and the camp."""
+        return *self.yard.solid, *self.zones.solid
 
     def soak(self):
         """The rain, and what the basins lose in a tick. The ways change when somebody can no longer walk through one."""
@@ -406,7 +420,7 @@ class Settlement:
             if abs(basin.level - basin.seen) > .1:
                 basin.seen = basin.level
                 self.nature.freshen(basin)
-        if any(moved) and frozenset(closed_cells(self.terrain, self.gone_ruins, self.yard.solid)) != self.paths.closed:
+        if any(moved) and frozenset(closed_cells(self.terrain, self.gone_ruins, self.barred)) != self.paths.closed:
             self.open_ground()
 
     @property
@@ -481,6 +495,8 @@ class Settlement:
         for bed in self.yard.beds:
             bed.grow(self.terrain, MINUTES_PER_TICK / 1440)
         self.meals.step(minutes)
+        if self.zones.step(minutes):
+            self.open_ground()
         self.relief.step(minutes)
         self.soil.step(MINUTES_PER_TICK / 1440)
         if here.SLOPES:
@@ -491,6 +507,8 @@ class Settlement:
         for place in self.yard.places:
             if place.kind == "composter":
                 place.step(self, MINUTES_PER_TICK / 1440)
+            elif isinstance(place, Washer):
+                place.step(self, MINUTES_PER_TICK / 60)
         days = MINUTES_PER_TICK / 1440
         self.river.step(self, days)
         self.cereals.step(days)

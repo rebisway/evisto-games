@@ -35,15 +35,16 @@ from .ruins import TREES
 from .salvage import KEPT
 from .watering import THIRSTY
 from .workshop import Workshop
+from .zones import ASKED, KEPT as FENCED, KNOWN, OFFERED, OPEN
 
 BASIN = "basin"             # what is in the hand when a hollow is to be dug
 BELT = "belt"               # the same when a conveyor is to be laid
 PIPE = "pipe"               # the same when a pipe is to be laid
 ROCK = "reserve"            # the same for the rock which is left bare
 MOUND = "mound"             # the same for the place where the loader takes the rubble
-ROAD, SOIL, SLOPES, DITCHES, RIVER, STANDS, LAKE, MOUNTAIN = GROUNDS = "road", "soil", "slopes", "ditches", "river", "stands", "lake", "mountain"      # the same to ask for the work on the road, on the soiled terrace, on the steep banks, on the ditches, on the old sluices, in the wild cereals, around the lake or on the landfill
+ROAD, SOIL, SLOPES, DITCHES, RIVER, STANDS, ZONES, TRAIL, LAKE, MOUNTAIN = GROUNDS = "road", "soil", "slopes", "ditches", "river", "stands", "zones", "trail", "lake", "mountain"      # the same to ask for the work on the road, on the soiled terrace, on the steep banks, on the ditches, on the old sluices, in the wild cereals, around the closed zones, on the path of memory, around the lake or on the landfill
 # what is built, by families: the picture and the name of each, then its places in the order of the bar
-FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "vault")), "energy": ("family_energy", ("solar", "battery", "wheel", BELT, "garage")),
+FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "vault", "washer")), "energy": ("family_energy", ("solar", "battery", "wheel", BELT, "garage")),
             "meals": ("family_life", ("shelter", "garden", "pen", "nursery", "lookout")),
             "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", (*GROUNDS, ROCK)), "grain": ("family_crops", ("field", "seed_bank", "mill", "bakery", "composter"))}
 FORESTRY = "fell", "gather"  # the same as a seed in the hand, to mark the plants which are felled or give their seeds
@@ -52,7 +53,7 @@ EIGHTH = math.tau / 8       # turn of a place in the hand
 
 def kinds_of(family):
     """The places of a family which this land has."""
-    absent = () if here.SOILED else (SOIL,), () if here.SLOPES else (SLOPES,), () if here.BROOK else ("wheel", "mill"), (ROCK,) if here.ANNEXES else (), () if here.MOUNTAIN else (MOUNTAIN, DITCHES), () if here.WILD else (RIVER, STANDS, "field", "seed_bank")
+    absent = () if here.SOILED else (SOIL,), () if here.SLOPES else (SLOPES,), () if here.BROOK else ("wheel", "mill"), (ROCK,) if here.ANNEXES else (), () if here.MOUNTAIN else (MOUNTAIN, DITCHES), () if here.WILD else (RIVER, STANDS, "field", "seed_bank"), () if here.ZONES else (ZONES, TRAIL), () if here.SOILED or here.MOUNTAIN else ("washer",)
     return tuple(kind for kind in FAMILIES[family][1] if kind not in sum(absent, ()))
 
 
@@ -145,6 +146,8 @@ def draw_town(game, bar, tr):
         if town.machines.engines[game.chosen[1]] is town.machines.hauler:
             draw_hauler(bar, tr, town.machines.hauler)
         draw_care(bar, tr, town.machines, town.machines.engines[game.chosen[1]])
+    if game.chosen and game.chosen[0] == "zone":
+        draw_zone(game, bar, tr, town.zones, game.chosen[1])
     if game.chosen and game.chosen[0] == "place" and not town.yard.places[game.chosen[1]].built:
         if bar.add("give_up", tr("give_up"), "X"):
             town.give_up(town.yard.places[game.chosen[1]])
@@ -282,6 +285,25 @@ def draw_mill(bar, tr, mill):
             mill.choice = choice
 
 
+def draw_zone(game, bar, tr, zones, number):
+    """Have the team from outside open a zone, or leave it closed behind a fence."""
+    refused, state = zones.refusal(number), zones.states[number]
+    if number != here.MEMORIAL and state != FENCED:
+        price = zones.price()
+        label = tr(refused, price) if refused else tr("zone_call", price) if price else tr("zone_call_free", OFFERED - zones.visits)
+        if bar.add("zones", label, "U", on=state == ASKED, dim=bool(refused)) and not refused:
+            zones.call(number)
+    if state in (KNOWN, FENCED) and bar.add("give_up" if state == FENCED else "reserve", tr("zone_free" if state == FENCED else "zone_keep"), "X", on=state == FENCED):
+        zones.keep(number, state != FENCED)
+
+
+def describe_zone(tr, zones, number):
+    """What a zone is, and what happens to it."""
+    state = zones.states[number]
+    text = tr("zone_fenced_state") if state == FENCED and number in zones.fenced else tr("zone_state_" + state)
+    return tr("zone_there", number + 1, tr("zone_of_memory") if number == here.MEMORIAL else "", text)
+
+
 def tools_for(tr, task):
     return ", ".join(tr(name) for name, (_, tasks) in TOOLS.items() if task in tasks)
 
@@ -379,6 +401,10 @@ def growing(tr, town, x, z):
     """The pipe, the water or the plant of a place, in a few words, or nothing."""
     if line := town.pipes.near(x, z):
         return " · " + describe_pipe(tr, town, line)
+    if (number := town.zones.near(x, z)) is not None and town.zones.states[number] != OPEN:
+        return " · " + describe_zone(tr, town.zones, number)
+    if (number := town.craters.near(x, z)) is not None:
+        return tr("crater_there")
     if on_road(x, z):
         number = min(range(len(here.ROAD_PIECES)), key=lambda n: math.dist(here.ROAD_PIECES[n][:2], (x, z)))
         return tr("road_firmed" if number in town.road.firm else "road_soft" if number in town.road.cleared and number in here.ROAD_SOFT else "road_free" if number in town.road.cleared
@@ -465,6 +491,8 @@ def describe(tr, town, chosen):
         machines, digger = town.machines, town.machines.excavator
         engine = machines.engines[number]
         return describe_engine(tr, town, machines, digger, number) + worn(tr, engine)
+    if kind == "zone":
+        return describe_zone(tr, town.zones, number)
     if kind == "tank":
         return tr("tank_help")
     if kind == "agent":
@@ -582,6 +610,9 @@ def describe_place(tr, town, place):
         return tr("mill_holds", tr(state, place.gives(town.river.share)), place.held.get("grain", 0), place.held.get("flour", 0), town.records["flour"])
     if place.built and place.kind == "bakery":
         return tr("bakery_holds", place.held.get("flour", 0), place.held.get("bread", 0), town.records["bread"])
+    if place.built and place.kind == "washer":
+        state = "washer_runs" if place.running else "washer_dark" if place.held.get("soiled_earth", 0) >= 10 else "washer_waits"
+        return tr("washer_holds", tr(state), place.held.get("soiled_earth", 0), place.held.get("gravel", 0), town.records["washed"])
     if place.built and place.kind == "seed_bank":
         return tr("bank_holds", ", ".join(tr("amount_of", tr(crop), lots) for crop, lots in town.cereals.lots.items()))
     if place.kind == "recycler":

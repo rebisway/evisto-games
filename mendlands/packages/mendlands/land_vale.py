@@ -31,6 +31,7 @@ REFUGES = (168., 116.), (318., 92.), (364., 168.)       # where the meadow is st
 ALIVE = 16.                 # metres of a refuge
 WILD = "einkorn", "emmer", "lentils"    # what grows wild in each of them, see cereals.py
 GAUGES = (248.5, 150.), (268., 193.), (281., 322.)      # the old sluices of the valley, see river.py
+ZONES, MEMORIAL, CRATERS, TRAIL_WAY = (), None, (), ()     # no closed zone, see zones.py, craters.py and trail.py
 START_STOCK = {"scrap_wood": 60, "scrap_metal": 30, "gravel": 50, "organic_waste": 20, "scrap_glass": 10}       # kg
 START_PLACES = ("storage", 214., 268., math.pi), ("garden", 196., 288., math.pi)        # what already stands: kind, x, z, turn
 START_KITS = 3              # mechanical kits

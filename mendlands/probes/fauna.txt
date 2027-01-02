@@ -43,3 +43,11 @@ shot {out}/v5.png
 key z
 wait 240
 shot {out}/n5.png
+key z
+key n
+wait 400
+channels "{out}/values.txt" v6
+shot {out}/v6.png
+key z
+wait 240
+shot {out}/n6.png

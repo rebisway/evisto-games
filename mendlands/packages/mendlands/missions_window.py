@@ -59,6 +59,8 @@ class Guide:
             self.news, town.machines.news, self.told = town.machines.news, None, NEWS
         elif town.habitat.news:
             self.news, town.habitat.news, self.told = town.habitat.news, None, NEWS
+        elif town.zones.news:
+            self.news, town.zones.news, self.told = town.zones.news, None, NEWS
         elif town.ditches.news:
             self.news, town.ditches.news, self.told = town.ditches.news, None, NEWS
         elif town.hoist.news:

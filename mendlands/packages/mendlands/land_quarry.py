@@ -33,6 +33,7 @@ WILD = GAUGES = ()         # no wild cereals, no sluices, see cereals.py and riv
 HOIST = True                # the old tank lies at the foot of the cliff, see hoist.py
 SLOPES = ()                 # slopes to hold, see slopes.py
 REFUGES = ()                # where the forest is still alive
+ZONES, MEMORIAL, CRATERS, TRAIL_WAY = (), None, (), ()     # no closed zone, see zones.py, craters.py and trail.py
 START_STOCK = {"scrap_wood": 30, "scrap_metal": 12, "gravel": 12}       # kg
 SEEDS = {"birch": 10, "bush": 10, "pine": 8, "spruce": 6, "oak": 6}     # brought by the founders
 WASTE = {"mixed_waste": 1380, "scrap_wood": 200, "scrap_metal": 220}    # kg on the ground

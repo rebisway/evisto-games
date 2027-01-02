@@ -45,7 +45,7 @@ from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, HIGH, PALE, LINE, LOWER, SHORT, TEXT, WIDE, Panel, Toolbar
-from .town_panel import BASIN, BELT, DITCHES, FORESTRY, GROUNDS, LAKE, MOUND, MOUNTAIN, PIPE, RIVER, ROAD, ROCK, SLOPES, STANDS, amounts, describe, draw_town, growing
+from .town_panel import BASIN, BELT, DITCHES, FORESTRY, GROUNDS, LAKE, MOUND, MOUNTAIN, PIPE, RIVER, ROAD, ROCK, SLOPES, STANDS, TRAIL, ZONES, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
@@ -671,8 +671,9 @@ class Game:
         elif self.placing == ROCK:
             if left and self.aim and not self.left_down:
                 self.refused = self.world.settlement.reserve.choose(None if ui.key_down("ctrl") else self.aim)
-        elif self.placing in GROUNDS:
-            pass                # ordered as a whole, with their button
+        elif self.placing in GROUNDS:       # ordered as a whole, with their button; a zone is then chosen by itself
+            if self.placing == ZONES and left and self.aim and not self.left_down and (zone := self.zone_there()):
+                self.placing, self.chosen = None, zone
         elif self.placing:
             if left and self.aim and not self.left_down:
                 town = self.world.settlement
@@ -680,7 +681,7 @@ class Game:
                 if not self.refused:
                     self.placing, self.chosen = None, ("place", len(town.yard.places) - 1)
         elif left and not self.left_down:
-            self.chosen, self.rising = seen or self.nearest() or self.pipe_there(), None
+            self.chosen, self.rising = seen or self.nearest() or self.pipe_there() or self.zone_there(), None
             if self.chosen and self.chosen[0] == "place" and self.world.settlement.yard.places[self.chosen[1]].kind == "gantry":
                 self.chosen = "tank", 0
             if self.aim and near_pond(*self.aim):
@@ -753,6 +754,12 @@ class Game:
         line = self.aim and pipes.near(*self.aim, PIPED)
         return ("pipe", pipes.lines.index(line)) if line else None
 
+    def zone_there(self):
+        """The closed zone under the pointer, or None."""
+        zones = self.world.settlement.zones
+        number = zones.near(*self.aim) if self.aim else None
+        return None if number is None or zones.states[number] == "open" else ("zone", number)
+
     def explain(self, message, tr):
         """Tell what is in the hand, chosen or under the pointer, then what goes wrong."""
         terrain, town = self.world.terrain, self.world.settlement
@@ -762,6 +769,8 @@ class Game:
         if self.chosen and self.chosen[0] == "pipe" and self.chosen[1] >= len(town.pipes.lines):
             self.chosen = None
         if self.chosen and self.chosen[0] == "belt" and self.chosen[1] >= len(town.belts.lines):
+            self.chosen = None
+        if self.chosen and self.chosen[0] == "zone" and town.zones.states[self.chosen[1]] == "open":
             self.chosen = None
         if self.chosen and self.chosen[0] == "ruin" and town.whole[self.chosen[1]] and not town.holding[self.chosen[1]]:
             self.chosen = None
@@ -820,6 +829,11 @@ class Game:
         elif self.placing == DITCHES:
             ditches = town.ditches
             text = tr("ditches_state", ditches.held, len(ditches.ways), len(ditches.firm), len(ditches.spots), ditches.calm)
+        elif self.placing == ZONES:
+            zones = town.zones
+            text = tr("zones_state", zones.known, len(here.ZONES), zones.opened, len(zones.fenced)) if zones.ordered or zones.known else tr("zones_help")
+        elif self.placing == TRAIL:
+            text = tr("trail_state", town.trail.metres, PIECE * len(town.trail.spots))
         elif self.placing == RIVER:
             river = town.river
             text = tr("river_state", len(river.known), len(here.GAUGES), river.flow, river.taken, river.left, river.steady) if river.runs else tr("river_help", len(river.known), len(here.GAUGES))

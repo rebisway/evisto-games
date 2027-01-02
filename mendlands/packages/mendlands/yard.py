@@ -10,6 +10,7 @@ from .places import Place, first_depot
 from .garden import YIELD, Garden
 from .pond import in_hollow
 from .rainwater import RainSheet, Tower
+from .washer import Washer
 from .waste_places import KEPT, VAULTED
 from .mill import Bakery, Mill
 from .workshop import LONGEST, RECIPES, Workshop
@@ -182,7 +183,7 @@ class Yard:
     def rooms(self, kind):
         """[(place, room)] for what is picked up, the best places first: a sorting area, a site or a workshop which needs it, a storage area, the depot."""
         found = [(place, place.room_for(kind)) for place in self.places if place is not self.depot and (place.kind != "storage" or not place.built)]
-        found.sort(key=lambda pair: pair[0].kind not in ("recycler", "vault"))         # the one sorts by itself, the other is made for what is dangerous
+        found.sort(key=lambda pair: pair[0].kind not in ("washer", "recycler", "vault"))         # the one sorts by itself, the other is made for what is dangerous
         return [pair for pair in found if pair[1] > 0] + [(place, place.room_for(kind)) for place in self.stores]
 
     def store(self, kind, kg, point):
@@ -264,6 +265,8 @@ class Yard:
                         return haul
             if place.kind == "composter" and sum(other.available("organic_waste") for other in built) > KEPT and (haul := self.source("organic_waste", place, built)):
                 return haul
+            if isinstance(place, Washer) and (haul := self.source("soiled_earth", place, [other for other in built if not isinstance(other, Washer)])):
+                return haul
             if isinstance(place, Mill) and (haul := self.source("grain", place, [other for other in built if not isinstance(other, Mill)])):
                 return haul
             if isinstance(place, Bakery) and (work := self.serve(place, built)):
@@ -301,7 +304,7 @@ class Yard:
                     return haul
                 if area.kind == "sorting" and not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
                     return Sort(area, area.free("mixed_waste"))
-            if area.built and area.kind in ("sorting", "recycler", "craft_shop", "mechanic", "garden", "pen", "market", "composter", "mill", "bakery", "field") and not area.belted and (haul := self.empty(area)):
+            if area.built and area.kind in ("sorting", "recycler", "craft_shop", "mechanic", "garden", "pen", "market", "composter", "mill", "bakery", "field", "washer") and not area.belted and (haul := self.empty(area)):
                 return haul
         return None
 

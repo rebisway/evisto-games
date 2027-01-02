@@ -20,6 +20,7 @@ from .places import PLANS
 from .planting import Spot
 from .rainwater import Tower
 from .removal import Removal
+from .washer import Washer
 from .waste_places import Composter
 from .workshop import RECIPES, Workshop, new_place
 
@@ -54,7 +55,7 @@ def pack(world, camera):
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
             "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome, "knowledge": sorted(town.learned.known),
             "road": town.road.pack(), "soil": town.soil.pack(), "lake": town.lake.pack(), "trade": town.trade.pack(), "animals": town.animals.pack(),
-            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "grass": town.grass.pack(), "forest": town.forest.pack(), "contracts": town.contracts.pack(), "reserve": town.reserve.pack(), "slopes": town.slopes.pack(), "habitat": town.habitat.pack(), "mountain": town.mountain.pack(), "ditches": town.ditches.pack(), "river": town.river.pack(), "stands": town.stands.pack(), "cereals": town.cereals.pack(), "belts": town.belts.pack(), "industry": town.industry.pack(), "energy": town.energy.stock}
+            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "grass": town.grass.pack(), "forest": town.forest.pack(), "contracts": town.contracts.pack(), "reserve": town.reserve.pack(), "slopes": town.slopes.pack(), "habitat": town.habitat.pack(), "mountain": town.mountain.pack(), "ditches": town.ditches.pack(), "river": town.river.pack(), "stands": town.stands.pack(), "cereals": town.cereals.pack(), "zones": town.zones.pack(), "trail": town.trail.pack(), "belts": town.belts.pack(), "industry": town.industry.pack(), "energy": town.energy.stock}
 
 
 def pack_place(place, places):
@@ -70,6 +71,8 @@ def pack_place(place, places):
         return kept + [place.state()]
     if isinstance(place, Composter):
         return kept + [place.ripe]
+    if isinstance(place, Washer):
+        return kept + [place.part]
     if isinstance(place, Nursery):
         return kept + [place.trays]
     if isinstance(place, Garden):
@@ -127,7 +130,7 @@ def restore(world, saved):
         town.spots = [Spot(kind, x, z) for kind, x, z in saved["spots"]]
         if any(spot.kind not in town.nature.seeds or not terrain.cell(*spot.place) for spot in town.spots):
             raise ValueError("Unknown seed")
-    for name, part in (("road", town.road), ("soil", town.soil), ("lake", town.lake), ("trade", town.trade), ("animals", town.animals), ("help", town.relief), ("priorities", town.priorities), ("papers", town.papers), ("machines", town.machines), ("hoist", town.hoist), ("weather", town.weather), ("grass", town.grass), ("forest", town.forest), ("contracts", town.contracts), ("reserve", town.reserve), ("slopes", town.slopes), ("habitat", town.habitat), ("mountain", town.mountain), ("ditches", town.ditches), ("river", town.river), ("stands", town.stands), ("cereals", town.cereals)):
+    for name, part in (("road", town.road), ("soil", town.soil), ("lake", town.lake), ("trade", town.trade), ("animals", town.animals), ("help", town.relief), ("priorities", town.priorities), ("papers", town.papers), ("machines", town.machines), ("hoist", town.hoist), ("weather", town.weather), ("grass", town.grass), ("forest", town.forest), ("contracts", town.contracts), ("reserve", town.reserve), ("slopes", town.slopes), ("habitat", town.habitat), ("mountain", town.mountain), ("ditches", town.ditches), ("river", town.river), ("stands", town.stands), ("cereals", town.cereals), ("zones", town.zones), ("trail", town.trail)):
         if name in saved:           # games from before them begin with what is new
             part.restore(saved[name])
     if "grass" not in saved and "herds" in saved:       # only what was mown was kept at first
@@ -143,7 +146,7 @@ def restore(world, saved):
         raise ValueError("Unknown place")
     if any(isinstance(place, Market) and not place.sales.keys() <= GOODS.keys() for place in places[1:]):
         raise ValueError("Unknown goods")
-    if town.count_ruins() or saved.get("water") is not None or places[1:] or terrain.basins or town.machines.gone:
+    if town.count_ruins() or here.ZONES or saved.get("water") is not None or places[1:] or terrain.basins or town.machines.gone:
         town.open_ground()
     town.pipes.restore(saved.get("pipes", ()))
     for name, part in (("belts", town.belts), ("industry", town.industry)):

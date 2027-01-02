@@ -20,6 +20,7 @@ from .pipe_view import PipeView
 from .place_view import PlaceView
 from .reserve import RADIUS as ROCK_WIDE
 from .ruin_view import RuinView
+from .scars_view import ScarsView
 from .shadows import SHADOW, ground_color, lean, lean_to_end, patch, shadow_place
 from .shader_fire import MIDDLE
 from .shapes import THING, lowest, ring, simpler
@@ -73,7 +74,7 @@ class Things:
         self.ruins, self.places_built, self.pipes = RuinView(), PlaceView(), PipeView()
         self.grounds, self.animals, self.felling = GroundView(), AnimalsView(), ForestView()
         self.belts, self.mountain = BeltView(), MountainView()
-        self.vale = ValeView()
+        self.vale, self.scars = ValeView(), ScarsView()
         self.lake, self.machine, self.hoist = LakeView(), MachineView(), HoistView()
         self.laying = []                    # points of the pipe in the hand
         self.planned = None                 # a place in the hand, and whether it can stand there
@@ -90,6 +91,7 @@ class Things:
         self.grounds.forget()
         self.lake.forget()
         self.vale.forget()
+        self.scars.forget()
         self.animals.forget()
 
     def mesh(self, ui, name, make, *values):
@@ -118,7 +120,7 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.belts.draws(self, ui, town) + self.mountain.draws(self, ui, town) + self.lake.draws(self, ui, town) + self.vale.draws(self, ui, town, 0 if world.clock.paused else dt):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.belts.draws(self, ui, town) + self.mountain.draws(self, ui, town) + self.lake.draws(self, ui, town) + self.vale.draws(self, ui, town, 0 if world.clock.paused else dt) + self.scars.draws(self, ui, town):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
         if self.planned:
@@ -141,7 +143,7 @@ class Things:
             followed = person is somebody
             found += draw_person(self, ui, town, person, at, heading, part, math.dist(at, eye),
                                  chosen == ("agent", person.id) and not followed, followed and visit.view == "eyes")
-        for caller, place in ((town.trade.visitor, town.trade.market), (town.relief.visitor, town.depot)):
+        for caller, place in ((town.trade.visitor, town.trade.market), (town.relief.visitor, town.depot), (town.zones.team, town.depot)):
             if caller.here and sees(caller.x, terrain.height(caller.x, caller.z), caller.z, 3):
                 x, z, heading = caller.place(part)
                 at, number = (x, terrain.height(x, z), z), town.yard.places.index(place)

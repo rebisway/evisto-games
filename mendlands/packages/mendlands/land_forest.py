@@ -37,6 +37,7 @@ HOIST = False               # no old tank
 SLOPES = (306., 215., math.pi / 2), (202., 196., -math.pi / 2), (272., 300., math.pi / 2), (246., 232., -1.2)
 REFUGES = (331., 152.), (186., 122.), (304., 352.)      # where the forest is still alive
 ALIVE = 16.                 # metres of a refuge
+ZONES, MEMORIAL, CRATERS, TRAIL_WAY = (), None, (), ()     # no closed zone, see zones.py, craters.py and trail.py
 START_STOCK = {"scrap_wood": 30, "scrap_metal": 12, "gravel": 36}       # kg
 SEEDS = {"birch": 8, "bush": 8, "pine": 4, "spruce": 0, "oak": 0}       # pioneers only: the others are in the refuges
 WASTE = {"mixed_waste": 480, "scrap_wood": 2000, "scrap_metal": 220}    # kg on the ground

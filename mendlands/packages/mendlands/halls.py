@@ -3,7 +3,7 @@ which is a place of the camp like the others: a mechanical workshop, a recycling
 from .engines import Engine
 from .land import here
 
-HALLS = {"machine_hall": "mechanic", "sorting_hall": "recycler", "lodging_hall": "quarters", "old_mill": "mill"}      # kind of the ruin: that of the place
+HALLS = {"machine_hall": "mechanic", "sorting_hall": "recycler", "lodging_hall": "quarters", "old_mill": "mill", "old_barn": "storage", "forge": "mechanic", "school": "quarters"}      # kind of the ruin: that of the place
 BEDS = 10               # of the lodging hall
 
 

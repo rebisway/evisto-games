@@ -14,7 +14,7 @@ click 960 852
 wait 30
 channels "{out}/values.txt" lands
 shot {out}/lands.png
-click 960 648
+click 960 580
 wait 20
 channels "{out}/values.txt" film
 wait 280

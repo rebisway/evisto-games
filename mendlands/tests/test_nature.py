@@ -11,7 +11,7 @@ from mendlands.camera import Camera
 from mendlands.flora import CLIMATES
 from mendlands.land import here
 from mendlands.model import World
-from mendlands.models_nature import ORANGE
+from mendlands.models_nature import BLUE
 from mendlands.nature import TILE, flourish
 from mendlands.nature_view import COVERS, TREES, clumps, corners, surface
 from mendlands.plants import DAYS, KINDS, ROCKS, trunks
@@ -185,7 +185,7 @@ class NatureTest(unittest.TestCase):
                 for n in range(0, len(vertices), 8):
                     *_, nx, ny, nz, matter, light = vertices[n:n + 8]
                     self.assertAlmostEqual(1, math.hypot(nx, ny, nz), delta=.01)
-                    self.assertTrue(0 <= matter < ORANGE + 1 and 0 <= light < 16)
+                    self.assertTrue(0 <= matter < BLUE + 1 and 0 <= light < 16)
 
     def test_covers_and_water(self):
         i, j = int(here.POND[0] // TILE), int(here.POND[1] // TILE)

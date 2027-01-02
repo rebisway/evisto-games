@@ -30,6 +30,7 @@ MOUNTAIN, MOUNTAIN_KG, DITCHES = None, 0, ()        # no landfill, see mountain.
 WILD = GAUGES = ()         # no wild cereals, no sluices, see cereals.py and river.py
 HOIST = False               # no old tank
 SLOPES = REFUGES = ()       # no slope to hold, no place where the forest is still alive
+ZONES, MEMORIAL, CRATERS, TRAIL_WAY = (), None, (), ()     # no closed zone, see zones.py, craters.py and trail.py
 START_STOCK = {"scrap_wood": 40, "scrap_metal": 30, "gravel": 40}       # kg
 START_PLACES = ("craft_shop", 186., 272., math.pi),       # what already stands: kind, x, z, turn
 START_KITS = 8              # mechanical kits

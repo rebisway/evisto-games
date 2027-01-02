@@ -1,6 +1,6 @@
 """What the people of a land left in writing: found in the ruins, read in the window of the papers."""
 
-WHERE = {"office": ("notice", "letter"), "workshop": ("logbook", "drawing"), "truck": ("receipt",), "wagon": ("carving",), "foundry": ("ledger",), "machine_hall": ("roster",)}     # by kind of ruin
+WHERE = {"office": ("notice", "letter"), "workshop": ("logbook", "drawing"), "truck": ("receipt",), "wagon": ("carving",), "foundry": ("ledger",), "machine_hall": ("roster",), "school": ("lesson",), "forge": ("order",)}     # by kind of ruin
 PAPERS = tuple(paper for papers in WHERE.values() for paper in papers)
 
 

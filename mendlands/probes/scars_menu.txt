@@ -1,0 +1,73 @@
+open {project}
+connections deny
+lang fr-fr
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 90
+shot {out}/first.png
+move 960 852
+wait 10
+click 960 852
+wait 30
+channels "{out}/values.txt" lands
+shot {out}/lands.png
+click 960 852
+wait 20
+channels "{out}/values.txt" film
+wait 280
+shot {out}/film1.png
+click 960 400
+wait 150
+shot {out}/film2.png
+click 960 400
+wait 150
+shot {out}/film3.png
+click 960 400
+wait 150
+shot {out}/film4.png
+click 960 400
+wait 150
+shot {out}/film5.png
+click 960 400
+wait 150
+shot {out}/film6.png
+click 960 400
+wait 150
+shot {out}/film7.png
+click 960 400
+wait 150
+shot {out}/film8.png
+key escape
+wait 400
+channels "{out}/values.txt" game
+shot {out}/game.png
+key m
+wait 60
+shot {out}/missions.png
+key m
+wait 20
+key f7
+wait 260
+shot {out}/zones.png
+key f8
+wait 260
+shot {out}/zone.png
+key f9
+wait 260
+shot {out}/memory.png
+key f10
+wait 260
+shot {out}/trail.png
+key f11
+wait 260
+shot {out}/forge.png
+move 1262 62
+wait 10
+key escape
+key i
+wait 60
+shot {out}/store.png
+key escape

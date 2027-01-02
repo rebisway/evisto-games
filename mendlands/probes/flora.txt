@@ -44,3 +44,11 @@ key n
 wait 900
 channels "{out}/values.txt" v10
 shot {out}/v10.png
+key n
+wait 900
+channels "{out}/values.txt" v11
+shot {out}/v11.png
+key n
+wait 900
+channels "{out}/values.txt" v12
+shot {out}/v12.png

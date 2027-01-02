@@ -8,14 +8,16 @@ CLIMATES = {"temperate": {},
             "mountain": {"oak": "beech", "pine": "larch", "bush": "juniper"},
             "riverside": {"oak": "willow", "pine": "robinia", "spruce": "poplar", "bush": "elder"},
             "savanna": {"oak": "baobab", "birch": "fever_tree", "pine": "acacia", "spruce": "palm", "bush": "thorn"},
+            "steppe": {"oak": "lime", "birch": "apple", "pine": "aspen", "spruce": "hornbeam", "bush": "wild_rose"},
             "mediterranean": {"oak": "olive", "birch": "almond", "pine": "umbrella_pine", "spruce": "cypress", "bush": "cistus"}}
 # what grows in the meadow instead of the usual clumps
 MEADOWS = {"mountain": {"pink": "heather", "yellow": "arnica"}, "riverside": {"pink": "loosestrife"}, "savanna": {"grass": "tall_grass", "purple": "flame_lily", "pink": "aloe"},
+           "steppe": {"grass": "feather_grass", "purple": "cornflowers", "pink": "poppies"},
            "mediterranean": {"grass": "dry_grass", "purple": "lavender", "pink": "poppies"}}
 # colour of the living ground between the clumps, against the usual one
-GROUND = {"temperate": (1., 1., 1.), "mountain": (.94, 1., .96), "riverside": (1., 1.04, .96), "savanna": (1.58, 1.13, 1.10), "mediterranean": (1.30, 1.12, .96)}
+GROUND = {"temperate": (1., 1., 1.), "mountain": (.94, 1., .96), "riverside": (1., 1.04, .96), "savanna": (1.58, 1.13, 1.10), "mediterranean": (1.30, 1.12, .96), "steppe": (1.14, 1.06, .92)}
 FAUNA = {"mountain": {"birds": "jay", "deer": "stag", "foxes": "lynx", "rabbits": "hare"}, "riverside": {"birds": "kingfisher", "rabbits": "coypu"},
-         "savanna": {"birds": "weaver", "rabbits": "warthog", "deer": "gazelle", "foxes": "jackal", "fish": "tilapia"}, "mediterranean": {"birds": "hoopoe", "deer": "goat", "foxes": "genet", "fish": "carp"}}
+         "savanna": {"birds": "weaver", "rabbits": "warthog", "deer": "gazelle", "foxes": "jackal", "fish": "tilapia"}, "steppe": {"birds": "stork", "deer": "horse", "rabbits": "marmot", "foxes": "wolf", "fish": "carp"}, "mediterranean": {"birds": "hoopoe", "deer": "goat", "foxes": "genet", "fish": "carp"}}
 
 
 def species(role):

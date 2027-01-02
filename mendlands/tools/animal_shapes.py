@@ -46,8 +46,8 @@ class Body:
 
 # --- deer, gazelle, goat
 
-def hoofed(deep=1., leg=1., neck=1., thick=1., head=1., tail=.06, slim=1.):
-    """A roe deer, then what the others change: depth of the trunk, length of the legs and of the neck, its thickness, length of the head."""
+def hoofed(deep=1., leg=1., neck=1., thick=1., head=1., tail=.06, slim=1., whole=False):
+    """A roe deer, then what the others change: depth of the trunk, length of the legs and of the neck, its thickness, length of the head. `whole`: a single hoof."""
     down = .24 * (leg - 1)              # the trunk goes up with the legs
     b = Body((-.62, 1.5), None, .016, .0125)
 
@@ -64,14 +64,17 @@ def hoofed(deep=1., leg=1., neck=1., thick=1., head=1., tail=.06, slim=1.):
     b.add(cone((.070 * t, up(.545), .25), .046, (f + .004, up(.435), .205), .035, .03), cone((f + .004, up(.435), .205), .031 * slim, (f, up(.262), .225), .0165 * slim, .018),
           cone((f, up(.268), .229), .0185 * slim, (f, up(.235), .227), .0150 * slim, .010), cone((f, up(.235), .225), .0135 * slim, (f, up(.085), .222), .0112 * slim, .008),
           cone((f, up(.085), .223), .0150 * slim, (f, up(.045), .240), .0125 * slim, .008))
-    for side in (-1, 1):                # cloven hooves
+    if whole:
+        for x, z in ((f, .252), (.066 * t, -.294)):
+            b.add(cone((x, .040, z - .010), .0175 * slim, (x, .012, z + .004), .0225 * slim, .006), cone((x, .010, z - .008), .0200 * slim, (x, .010, z + .008), .0215 * slim, .004))
+    for side in () if whole else (-1, 1):           # cloven hooves
         b.add(cone((f + .0085 * side, .034, .243), .0110, (f + .0095 * side, .009, .262), .0085, .003), cone((f + .0085 * side, .012, .238), .0090, (f + .0095 * side, .009, .262), .0080, .003))
     # hind leg
     h = .066 * t
     b.add(cone((.072 * t, up(.505), -.225), .050, (h + .003, up(.385), -.318), .026 * slim, .03), cone((h + .003, up(.385), -.318), .0235 * slim, (h, up(.315), -.352), .0190 * slim, .014),
           cone((h, up(.345), -.362), .0130 * slim, (h, up(.43), -.318), .012 * slim, .012), cone((h, up(.315), -.350), .0165 * slim, (h, up(.085), -.322), .0120 * slim, .010),
           cone((h, up(.085), -.322), .0155 * slim, (h, up(.045), -.305), .0130 * slim, .008))
-    for side in (-1, 1):
+    for side in () if whole else (-1, 1):
         b.add(cone((h + .0085 * side, .034, -.302), .0115, (h + .0095 * side, .009, -.283), .0085, .003), cone((h + .0085 * side, .012, -.307), .0090, (h + .0095 * side, .009, -.283), .0080, .003))
     # neck and head; the head keeps its angle whatever the neck
     root, top = (0, up(.70), .27), (0, up(.70) + .245 * neck, .27 + .155 * neck)
@@ -163,7 +166,23 @@ def goat():
     return b
 
 
-# --- fox, lynx, jackal, genet
+def horse():
+    """A small wild horse: a large head, a mane which stands, a long tail."""
+    b = hoofed(deep=1.16, leg=1.02, neck=1.16, thick=1.34, head=1.50, tail=.05, slim=1.42, whole=True)
+    ear(b, moved(b.ears, -.006, .006, -.004), (.28, 1., -.08), (.45, .05, 1.), .034, .0135, .0050)
+    x, y, z = b.head(0, -.032, .125)
+    b.add(cone((0, y, z), .034, (0, y - .020, z + .075), .0300, .03), cone((.012, y - .018, z + .085), .0175, (.008, y - .034, z + .100), .0130, .012))
+    root, up = b.bones["tail"], .43 * .02
+    tail(b, [(0, root[0] + .010, root[1] - .030), (0, root[0] - .060, root[1] - .075), (0, root[0] - .220, root[1] - .092), (0, root[0] - .380, root[1] - .080), (0, root[0] - .460, root[1] - .072)], (.022, .032, .040, .030, .006), .016)
+    ny, nz = b.bones["neck"]
+    (ty, tz), steps = b.top, 9
+    b.part(6, *(leaf((0, ny + .088 + (ty - ny - .052) * k / steps, nz - .050 + (tz - nz + .010) * k / steps), (0, .85, .55), (1, 0, 0), (.058, .0105 - .004 * k / steps, .046), .016) for k in range(steps + 1)),
+           leaf((0, ty + .040, tz + .036), (0, -.5, 1), (1, 0, 0), (.040, .010, .018), .012))
+    b.mane = lambda x, y, z: .5 if y > ny + .035 and nz - .04 < z < b.top[1] + .030 and abs(x) < .022 and y > ny + .25 * (z - nz) else 0.
+    return b
+
+
+# --- fox, lynx, jackal, genet, wolf
 
 def hunter(long=1., leg=1., stout=1., neck=1., muzzle=1., paw=1.):
     """A fox without its ears nor its tail, then what the others change."""
@@ -233,6 +252,16 @@ def lynx():
     return b
 
 
+def wolf():
+    b = hunter(long=1.06, leg=1.20, stout=1.20, neck=.92, muzzle=1.16, paw=1.32)
+    ear(b, b.head(.0225, .028, -.008), (.30, 1., -.10), (.35, .05, 1.), .028, .0175, .0052)
+    u = b.up
+    b.add(cone((0, u(.305), .170), .062, (0, u(.390), .205), .046, .03))         # the fur of its neck
+    tail(b, [(0, u(.350), -.200), (0, u(.300), -.260), (0, u(.220), -.315), (0, u(.140), -.345), (0, u(.100), -.355)], (.022, .032, .036, .026, .004))
+    b.hair = .021
+    return b
+
+
 def genet():
     b = hunter(long=1.10, leg=.66, stout=.72, neck=.92, muzzle=.86, paw=.80)
     at, u = b.head, b.up
@@ -292,6 +321,15 @@ def coypu():
     return b
 
 
+def marmot():
+    """Broad and low, with small ears and a short bushy tail."""
+    b = hopper(long=1.10, leg=.90, stout=1.22, head=1.16)
+    b.add(leaf(moved(b.head(.026, .018, -.006), .003, .004, 0), (.5, 1, -.1), (.6, .1, 1.), (.0095, .0035, .0090), .005))
+    tail(b, [(0, .075, -.165), (0, .055, -.215), (0, .040, -.275), (0, .034, -.315)], (.022, .024, .020, .004), .010)
+    b.hair = .015
+    return b
+
+
 # --- warthog
 
 def warthog():
@@ -313,7 +351,7 @@ def warthog():
     b.part(4, cone((.038, .222, .415), .0070, (.060, .240, .425), .0022, .002))
     b.add(cone((0, .350, -.270), .012, (0, .300, -.300), .0070, .012), cone((0, .300, -.300), .0068, (0, .185, -.308), .0055, .006), cone((0, .185, -.308), .0060, (0, .140, -.306), .0110, .006), cone((0, .140, -.306), .0110, (0, .095, -.304), .0025, .006))
     b.bones = {"front": (.275, .135), "hind": (.270, -.165), "knee": (.135, .143), "hock": (.135, -.193), "belly": .200, "neck": (.335, .215), "reach": .10, "tail": (.345, -.285)}
-    b.hair, b.mane = .009, True
+    b.hair, b.mane = .009, lambda x, y, z: 1. if y > .36 and -.2 < z < .3 else 0.
     return b
 
 
@@ -358,6 +396,32 @@ BIRDS = {"thrush": {}, "jay": {"beak": 1.05, "thin": 1.25, "plump": 1.06, "long_
          "weaver": {"beak": .72, "thin": 1.45, "plump": 1.04, "long_tail": .72}, "hoopoe": {"beak": 2.5, "thin": .80, "plump": .92, "crest": True, "long_tail": 1.1, "curve": .007}}
 
 
+def stork(flies):
+    """High on its legs; flying, the neck ahead and the legs behind."""
+    b, y = Body((-.26, .52), None, .0075, .0030), .205
+    b.add(cone((0, y + .004, .030), .0330, (0, y, -.020), .0335, .015), cone((0, y, -.020), .0325, (0, y - .004, -.072), .0170, .015))
+    neck = [(0, y + .010, .052), (0, y + .012, .095), (0, y + .014, .135)] if flies else [(0, y + .014, .050), (0, y + .052, .072), (0, y + .098, .070), (0, y + .128, .076)]
+    b.add(*(cone(p, .0225 - .0045 * n, q, .0180 - .0035 * n, .014) for n, (p, q) in enumerate(zip(neck, neck[1:]))))
+    hy, hz = neck[-1][1] + .004, neck[-1][2] + .006
+    b.add(cone((0, hy, hz), .0155, (0, hy - .001, hz + .012), .0125, .008))
+    b.eye((.0120, hy + .003, hz + .0085), .0030)
+    b.part(5, cone((0, hy - .001, hz + .018), .0066, (0, hy - .006, hz + .062), .0038, .002), cone((0, hy - .006, hz + .062), .0038, (0, hy - .013, hz + .112), .0008, .002))
+    b.add(leaf((0, y - .004, -.095), (0, -.10, -1), (0, 1, 0), (.030, .0042, .0190), .006))
+    if flies:
+        b.add(leaf((.062, y + .016, .012), (1, .05, .05), (0, 1, 0), (.058, .0052, .0370), .008), leaf((.130, y + .018, .004), (1, .02, -.10), (0, 1, 0), (.058, .0034, .0330), .006), leaf((.172, y + .018, -.004), (1, 0, -.25), (0, 1, 0), (.040, .0024, .0230), .005))
+        for n in range(7):              # the fingers of the wing
+            a = -.10 - .17 * n
+            b.add(leaf((.204 - .008 * n, y + .0175, .012 - .0090 * n), (1, 0, 1.3 * a), (0, 1, 0), (.036, .0015, .0046), .002))
+        b.part(5, *(cone((.008, y - .010, -.075), .0036, (.008, y - .012, -.165), .0026, .002) for _ in (0,)), cone((.008, y - .012, -.165), .0026, (.008, y - .014, -.225), .0020, .002))
+        b.bones = {"front": (y + .016, .012), "hind": (y, 0), "knee": (0, 0), "hock": (0, 0), "belly": -1., "neck": (hy, .05), "reach": .06, "tail": (y, -.09)}
+    else:
+        b.add(leaf((.0300, y + .006, -.022), (-.10, -.16, -1), (1, .12, 0), (.0680, .0060, .0270), .006), leaf((.0200, y - .006, -.082), (-.14, -.20, -1), (1, .25, 0), (.0340, .0040, .0130), .004))
+        b.part(5, cone((.0130, y - .026, -.006), .0050, (.0135, .105, -.012), .0030, .003), cone((.0135, .105, -.012), .0036, (.0140, .100, -.011), .0036, .002), cone((.0140, .100, -.011), .0028, (.0145, .005, -.004), .0023, .002),
+               *(cone((.0145, .0045, -.004), .0022, (.0145 + .012 * math.sin(a), .0022, -.004 + .026 * math.cos(a)), .0011, .001) for a in (-.45, 0., .45, math.pi)))
+        b.bones = {"front": (0, 0), "hind": (0, 0), "knee": (0, 0), "hock": (0, 0), "belly": -1., "neck": (y + .030, .055), "reach": .05, "tail": (y, -.09)}
+    return b
+
+
 # --- frog and fish
 
 def frog():
@@ -387,4 +451,6 @@ def fish():
 
 ALL = {"deer": deer, "stag": stag, "gazelle": gazelle, "goat": goat, "fox": fox, "lynx": lynx, "jackal": jackal, "genet": genet, "rabbit": rabbit, "hare": hare, "coypu": coypu, "warthog": warthog,
        **{name: lambda name=name: bird(False, **BIRDS[name]) for name in BIRDS}, **{name + "_fly": lambda name=name: bird(True, **BIRDS[name]) for name in BIRDS},
-       "frog": frog, "trout": fish, "tilapia": fish, "carp": fish}
+       "frog": frog, "trout": fish, "tilapia": fish, "carp": fish,
+       # the numbers of the shader follow this order: what is new comes last
+       "horse": horse, "wolf": wolf, "marmot": marmot, "stork": lambda: stork(False), "stork_fly": lambda: stork(True)}

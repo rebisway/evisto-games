@@ -114,5 +114,6 @@ def new_place(kind, *values):
     from .herds import Pen
     from .mill import Bakery, Mill
     from .nursery import Nursery
+    from .washer import Washer
     from .waste_places import Composter, Vault
-    return {"craft_shop": Workshop, "mechanic": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "pen": Pen, "nursery": Nursery, "composter": Composter, "vault": Vault, "field": Field, "mill": Mill, "bakery": Bakery, "market": Market}.get(kind, Place)(kind, *values)
+    return {"craft_shop": Workshop, "mechanic": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "pen": Pen, "nursery": Nursery, "composter": Composter, "vault": Vault, "field": Field, "mill": Mill, "bakery": Bakery, "washer": Washer, "market": Market}.get(kind, Place)(kind, *values)

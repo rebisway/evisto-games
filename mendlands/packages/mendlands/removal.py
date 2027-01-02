@@ -1,6 +1,8 @@
 """Taking down what the camp does not need any more: a site on the building itself, which gives back half of its materials."""
-from .halls import HALLS
+import math
+
 from .improvements import IMPROVEMENTS, Works
+from .land import here
 from .places import Place, Plan
 from .workshop import Workshop
 
@@ -18,7 +20,7 @@ class Removal(Place):
 
 def refusal(town, place):
     """Why a building cannot be taken down, or None."""
-    if not place.built or place is town.depot or isinstance(place, (Works, Removal)) or place.kind in HALLS.values():
+    if not place.built or place is town.depot or isinstance(place, (Works, Removal)) or any(math.dist((place.x, place.z), annex[:2]) < 1 for annex in here.ANNEXES.values()):
         return "not_removable"
     if town.works_on(place):
         return "being_improved"

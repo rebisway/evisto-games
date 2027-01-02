@@ -11,7 +11,7 @@ ui.register("probe_fauna_shown", "out", kind="number")
 game = Game()
 game.quality.choose("high")
 shown, close = 1, False
-SPOTS = {"quarry": (262., 262.), "forest": (196., 262.), "works": (170., 262.), "landfill": (150., 262.), "vale": (226., 262.)}
+SPOTS = {"quarry": (262., 262.), "forest": (196., 262.), "works": (170., 262.), "landfill": (150., 262.), "vale": (226., 262.), "scars": (172., 300.)}
 
 
 def begin():

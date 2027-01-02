@@ -3,10 +3,10 @@ enter() changes it, always before the world is made: nothing keeps a copy of the
 from importlib import import_module
 import math
 
-LANDS = "quarry", "forest", "works", "landfill", "vale"      # in the order of the campaign
+LANDS = "quarry", "forest", "works", "landfill", "vale", "scars"      # in the order of the campaign
 PIECE = 4.                      # metres of a piece of a road or of a stream
 
-KITS = {"workshop": 2, "office": 0, "truck": 0, "wagon": 0, "foundry": 1, "machine_hall": 1, "sorting_hall": 1, "lodging_hall": 0}     # ruins with something left in them: mechanical kits
+KITS = {"workshop": 2, "office": 0, "truck": 0, "wagon": 0, "foundry": 1, "machine_hall": 1, "sorting_hall": 1, "lodging_hall": 0, "old_barn": 0, "forge": 1, "school": 0}     # ruins with something left in them: mechanical kits
 
 
 class Land:

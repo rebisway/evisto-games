@@ -9,10 +9,10 @@
   "widget": 1,
   "checks": [
     {
-      "snapshot": "v10",
+      "snapshot": "v12",
       "channel": "probe_flora_shown",
       "op": "eq",
-      "value": 10
+      "value": 12
     }
   ],
   "artifacts": [
@@ -26,7 +26,9 @@
     "v7.png",
     "v8.png",
     "v9.png",
-    "v10.png"
+    "v10.png",
+    "v11.png",
+    "v12.png"
   ],
   "visual_review": true
 }

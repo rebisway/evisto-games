@@ -30,6 +30,7 @@ MOUNTAIN_KG = 12000         # of waste in it
 # where the black water comes out of its foot, then the way of the ditch which leads it to the basin
 DITCHES = ((244., 262.), (262., 282.), (284., 310.)), ((318., 258.), (326., 284.), (322., 312.))
 WILD = GAUGES = ()         # no wild cereals, no sluices, see cereals.py and river.py
+ZONES, MEMORIAL, CRATERS, TRAIL_WAY = (), None, (), ()     # no closed zone, see zones.py, craters.py and trail.py
 START_STOCK = {"scrap_wood": 40, "scrap_metal": 30, "gravel": 40}       # kg
 START_PLACES = ("storage", 184., 268., math.pi),        # what already stands: kind, x, z, turn
 START_KITS = 5              # mechanical kits

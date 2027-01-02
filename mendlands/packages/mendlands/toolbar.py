@@ -5,7 +5,7 @@ import time
 from .flora import pictured
 
 SHEET = "assets/icons.png"
-COLUMNS, ROWS = 10, 15
+COLUMNS, ROWS = 10, 16
 # places in the picture, row by row, made by probes/icons.py then tools/make_icons.py
 ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", "view_behind", "view_fly", "who",
          "menu", "collect", "plant", "build", "craft_shop", "take_apart", "give_up", "turn_place", "birch", "bush",
@@ -16,7 +16,8 @@ ICONS = ("pause", "play", "speed", "day", "quality", "view_above", "view_eyes", 
          "market", "road", "soil", "soiled_earth", "meals", "animals", "priorities", "up", "down", "journal", "lake", "filter_bed", "fish", "sound", "sound_off", "kit", "search", "papers", "mound", "garage", "loader", "tank", "commands", "pen", "rabbits", "birds", "deer", "energy", "solar", "gather", "valve", "reserve", "nursery", "slopes", "battery", "wheel", "belt", "compost", "composter", "vault", "lookout", "mountain", "ditches", "pickaxe",
          "grain", "flour", "bread", "mill", "bakery", "field", "seed_bank", "river", "stands", "lentils",
          "beech", "larch", "juniper", "willow", "robinia", "poplar", "elder", "baobab", "fever_tree", "acacia", "palm", "thorn", "olive", "almond", "umbrella_pine", "cypress", "cistus",
-         "jay", "stag", "hare", "kingfisher", "coypu", "weaver", "warthog", "gazelle", "hoopoe", "goat")
+         "jay", "stag", "hare", "kingfisher", "coypu", "weaver", "warthog", "gazelle", "hoopoe", "goat",
+         "lime", "apple", "aspen", "hornbeam", "wild_rose", "horse", "marmot", "stork", "zones", "trail", "washer")
 PAINTED = COLUMNS * max(0, ROWS - 10)      # first icon probes/icons.py paints: the window only holds the last ten rows
 PLATE, OVER, CHOSEN, EDGE = "#2C363C", "#3D4B53", "#5E4A26", "#FFC84A"
 TEXT, PALE, GOOD, SHORT = "#F0F0EC", "#9BB0B4", "#9BC48A", "#E8A33D"

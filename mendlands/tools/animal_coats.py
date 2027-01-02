@@ -403,7 +403,63 @@ def carp(p):
     return swimmer(p, (104, 78, 36), (196, 148, 66), (238, 212, 156), .0078, .60)
 
 
-PAINTERS = {"deer": deer, "stag": stag, "gazelle": gazelle, "goat": goat, "fox": fox, "lynx": lynx, "jackal": jackal, "genet": genet, "rabbit": rabbit, "hare": hare, "coypu": coypu, "warthog": warthog,
+def horse(p):
+    """Dun, with a dark stripe along the back, dark legs and a pale muzzle."""
+    wave = .14 * (cloud(9 * p.z, 9 * p.b, 3) - .5)
+    color = mix((214, 184, 142), (186, 142, 92), step(-.10, .35, p.high + wave))
+    color = mix(color, (168, 124, 78), step(.5, 1.05, p.high + wave))
+    if p.top:
+        color = mix(color, (58, 40, 30), .92 * step(.020, .010, p.x + .006 * noise(40 * p.z, 1)) * step(p.neck[1] + .30, p.neck[1] + .2, p.z))
+    if p.y < p.belly:
+        color = mix((56, 42, 34), mix((178, 136, 90), color, step(.92, 1.08, p.y / p.belly)), step(.48, .86, p.y / p.belly + .10 * (noise(30 * p.z, 30 * p.y) - .5)))
+        if .30 < p.y / p.belly < .8:        # a few bars, as on the oldest horses
+            color = mix(color, (70, 52, 40), .45 * step(.3, .6, math.sin(150 * p.y)))
+    ahead = p.z - p.neck[1]
+    if ahead > .12 and p.y > p.neck[0]:
+        color = mix(color, (226, 206, 176), .9 * step(p.nose[1] - .085, p.nose[1] - .035, p.z))
+        color = mix(color, (92, 74, 64), .8 * step(p.nose[1] - .022, p.nose[1] - .006, p.z))
+        d = math.hypot(p.z - p.eye[1], p.y - p.eye[0])
+        color = mix(color, (84, 62, 46), .6 * step(.030, .016, d))
+    hangs = step(-.425, -.450, p.z - .10 * step(p.back - .04, p.back - .16, p.y)) if p.y < p.back + .02 and p.y > p.belly * .5 or p.z < -.44 else 0.
+    color = mix(color, mix((38, 28, 24), (70, 52, 42), noise(300 * p.z, 9 * p.y)), hangs * (p.z < -.36))
+    if p.y < .050:
+        color = mix((46, 39, 34), color, step(.038, .048, p.y))
+    return color
+
+
+def wolf(p):
+    color = hunter(p, (74, 68, 62), (146, 130, 110), (222, 212, 196), (176, 152, 122), (142, 126, 106), (236, 230, 218))
+    hairs = .5 * noise(70 * p.z, 560 * p.b, 12) + .5 * cloud(24 * p.z, 34 * p.b, 13)
+    color = mix(color, mix((46, 42, 40), (196, 186, 170), step(.35, .75, hairs)), .34 * step(.45, .9, p.high) * step(p.belly * .9, p.belly * 1.1, p.y))
+    if p.z < -.20 and p.y < p.belly * .6:
+        color = mix((32, 29, 28), color, step(.095, .17, p.y))
+    return color
+
+
+def marmot(p):
+    color = hopper(p, (116, 92, 66), (160, 128, 88), (196, 150, 96), (126, 98, 70), (46, 37, 30))
+    if p.z < -.235:
+        color = mix((40, 32, 27), color, step(-.275, -.235, p.z))
+    if p.z > p.nose[1] - .055:          # a dark crown, a pale muzzle
+        color = mix((214, 198, 172), (60, 46, 38), step(p.eye[0] - .004, p.eye[0] + .010, p.y)) if not p.top else (66, 50, 41)
+        color = mix(color, (28, 24, 23), step(p.nose[1] - .008, p.nose[1] - .002, p.z))
+    return color
+
+
+def stork(p, flies):
+    """White, the long feathers black."""
+    line, tone = feathers(p, .0085, 6)
+    color = mix((246, 243, 236), (204, 200, 192), .35 * line + .12 * tone)
+    dark = (p.x > .050 and p.z < .012 - .25 * max(0., .11 - p.x)) or p.x > .168 if flies and p.top else (not flies and p.z < -.052 and .150 < p.y < .215)
+    if dark:
+        line, tone = quills(p, flies)
+        color = mix((34, 32, 36), (12, 12, 14), .7 * line + .2 * tone)
+    if p.z > .07 and math.hypot(p.z - p.eye[1], p.y - p.eye[0]) < .0062:
+        color = (30, 27, 28)
+    return color
+
+
+PAINTERS = {"horse": horse, "wolf": wolf, "marmot": marmot, "stork": stork,"deer": deer, "stag": stag, "gazelle": gazelle, "goat": goat, "fox": fox, "lynx": lynx, "jackal": jackal, "genet": genet, "rabbit": rabbit, "hare": hare, "coypu": coypu, "warthog": warthog,
             "frog": frog, "trout": trout, "tilapia": tilapia, "carp": carp, "thrush": thrush, "jay": jay, "kingfisher": kingfisher, "weaver": weaver, "hoopoe": hoopoe}
 
 
@@ -427,7 +483,7 @@ def painted(name):
                 x, y = .0, long * (1 - (row + .5) / SIDE)
             p = Place(body.bones, body.span, x, y, z, top)
             p.eye, p.nose = (eye[1], eye[2]), (nose[1], nose[2])
-            color = PAINTERS[kind](p, name != kind) if kind in shapes.BIRDS else PAINTERS[kind](p)
+            color = PAINTERS[kind](p, name != kind) if kind in (*shapes.BIRDS, "stork") else PAINTERS[kind](p)
             data += bytes(min(255, max(0, round(v))) for v in color)
     return name, bytes(data)
 

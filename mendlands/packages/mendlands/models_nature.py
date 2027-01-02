@@ -9,7 +9,7 @@ from random import Random
 from .terrain import SUN
 
 (OAK, BIRCH, PINE, BUSH, GRASS, REED, PURPLE, WHITE, YELLOW, PINK, BARK, WHITE_BARK, RED_BARK, PAD, HEAD, STONE, STRAW,
- SILVER, CYPRESS, WILLOW, ACACIA, LARCH, PALE_BARK, GOLD, POPPY, ORANGE) = range(26)
+ SILVER, CYPRESS, WILLOW, ACACIA, LARCH, PALE_BARK, GOLD, POPPY, ORANGE, BLUE) = range(27)
 PAUSE = 64                  # leaves made between two yields
 # for each fineness, from the nearest: leaves of a tree, against the 1st, and their size
 LEAVES = (1., 1.), (.21, 2.05), (.115, 2.65), (.043, 4.15), (.016, 6.4)
@@ -122,10 +122,10 @@ def leafy(made, rng, puffs, count, size, matter, fine, thin=.55, droop=0., needl
     for n in range(twigs):
         if n % (PAUSE // each) == 0:
             yield None
-        for _ in range(4):
+        for left in range(3, -1, -1):
             x, y, z, radius = rng.choices(puffs, chances)[0]
             out = anywhere(rng)
-            if out[1] < -.35 and rng.random() < .6:
+            if out[1] < -.35 and rng.random() < .6 and left:          # the last try is taken as it is
                 continue
             reach = radius * rng.uniform(.55, 1.12)
             at = x + out[0] * reach, y + .82 * out[1] * reach, z + out[2] * reach

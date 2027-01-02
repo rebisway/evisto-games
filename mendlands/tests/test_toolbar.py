@@ -34,8 +34,8 @@ class ToolbarTest(unittest.TestCase):
         self.addCleanup(enter, LANDS[0])
         for land in LANDS:
             enter(land)
-            # the first buttons, the families, the places, what turns them, and the gaps
-            self.assertLess(STEP * (7 + len(FAMILIES) + max(len(kinds_of(family)) for family in FAMILIES) + 1) + 4 * 16, FREE - 130, land)
+            # the first buttons, the families, the places, both buttons of a place in the hand, and the gaps
+            self.assertLess(STEP * (7 + len(FAMILIES) + max(len(kinds_of(family)) for family in FAMILIES) + 2) + 4 * 16, FREE - 50, land)
         for texts in TEXTS.values():
             self.assertLessEqual({name for name, _ in FAMILIES.values()}, texts.keys())
 

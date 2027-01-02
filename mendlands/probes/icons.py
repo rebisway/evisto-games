@@ -1,7 +1,7 @@
 """Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
 import math
 
-from mendlands import models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard, models_works, models_landfill, models_vale
+from mendlands import models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard, models_works, models_landfill, models_scars, models_vale
 from mendlands.animals_mesh import unpacked
 from mendlands.flora import CLIMATES
 from mendlands.nature_view import TREES as GROWERS
@@ -525,9 +525,22 @@ def mill_button():
 
 
 # the meshes of the animals, by the name of their button
-ANIMALS = {"animals": "rabbit", "rabbits": "rabbit", "birds": "thrush", "deer": "deer", "fish": "trout", **{name: name for name in ("jay", "stag", "hare", "kingfisher", "coypu", "weaver", "warthog", "gazelle", "hoopoe", "goat")}}
-HEADS = "deer", "stag", "gazelle", "goat"
-PAINT = {"grain": models_vale.grain, "flour": models_vale.flour, "bread": models_vale.bread, "mill": mill_button, "bakery": models_vale.bakery, "field": ploughed, "seed_bank": models_vale.seed_bank,
+ANIMALS = {"animals": "rabbit", "rabbits": "rabbit", "birds": "thrush", "deer": "deer", "fish": "trout", **{name: name for name in ("jay", "stag", "hare", "kingfisher", "coypu", "weaver", "warthog", "gazelle", "hoopoe", "goat", "horse", "marmot", "stork")}}
+HEADS = "deer", "stag", "gazelle", "goat", "horse"
+def zone_button():
+    """A corner of a closed zone: two posts, a cord and a flag."""
+    shape = Shape().sheet(lambda u, v: (1.7 * u - .85, .05 + .02 * math.sin(9 * u + 5 * v), .8 - 1.6 * v), 12, 12, "mud", 1.25)
+    return join((shape, (0, 0, 0), 1, straight), (models_scars.zone_mapped(), (-.62, .05, .15), .34, straight), (models_scars.zone_mapped(), (.62, .05, .15), .34, lambda p: (p[2], p[1], -p[0])))
+
+
+def trail_button():
+    """A bench beside a path of gravel."""
+    shape = Shape().sheet(lambda u, v: (1.7 * u - .85, .05 + .02 * math.sin(9 * u + 5 * v), .8 - 1.6 * v), 12, 12, "olive", 1.2)
+    shape.sheet(lambda u, v: (.55 * u - .1 + .22 * math.sin(3 * v), .09, .8 - 1.6 * v), 6, 14, "gravel", 1.25)
+    return join((shape, (0, 0, 0), 1, straight), (models_scars.bench(), (-.42, .05, .0), .46, lambda p: (p[2], p[1], -p[0])))
+
+
+PAINT = {"zones": zone_button, "trail": trail_button, "washer": models_scars.washer, "grain": models_vale.grain, "flour": models_vale.flour, "bread": models_vale.bread, "mill": mill_button, "bakery": models_vale.bakery, "field": ploughed, "seed_bank": models_vale.seed_bank,
          "river": sluice_button, "stands": models_vale.cereal_gold, "lentils": models_vale.lentils, "pickaxe": pickaxe, "compost": models_landfill.compost, "composter": models_landfill.composter, "vault": models_landfill.vault, "lookout": models_landfill.lookout, "mountain": landfill, "ditches": ditch, "battery": models_works.battery, "wheel": models_works.wheel, "belt": tapis, "nursery": tray, "slopes": bank, "reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "menu": planks, "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
@@ -541,7 +554,7 @@ PAINT = {"grain": models_vale.grain, "flour": models_vale.flour, "bread": models
 TREES = "birch", "bush", "pine", "spruce", "oak", *(name for climate in CLIMATES.values() for name in climate.values())
 # where the eye is, from the front: turn and height in degrees
 VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "menu", "turn_place", "give_up", "build", "take_apart", "knowledge", "improve", "priorities", "up", "down", "journal", "sound", "sound_off", "search", "papers", "commands"), (-14, 10)),
-         **dict.fromkeys(("view_behind", "who", *(f"person{n}" for n in range(MOST)), "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)), **dict.fromkeys(("stag", "gazelle", "goat"), (-42, 16)), **dict.fromkeys(("jay", "kingfisher", "weaver", "hoopoe", "hare", "coypu", "warthog"), (52, 14)),
+         **dict.fromkeys(("view_behind", "who", *(f"person{n}" for n in range(MOST)), "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)), **dict.fromkeys(("stag", "gazelle", "goat", "horse"), (-42, 16)), **dict.fromkeys(("jay", "kingfisher", "weaver", "hoopoe", "hare", "coypu", "warthog", "marmot", "stork"), (52, 14)),
          "pump": (-62, 14), "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "road": (-14, 38), "soil": (-24, 40), "meals": (-20, 32), "animals": (-42, 16), "fish": (14, 12), "mound": (-10, 18), "loader": (-52, 16), "lake": (-20, 36), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
 
 

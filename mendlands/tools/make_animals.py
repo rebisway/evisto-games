@@ -177,12 +177,12 @@ def made(name):
                 at = [points[three[0]][k] + a * (points[three[1]][k] - points[three[0]][k]) + b * (points[three[2]][k] - points[three[0]][k]) for k in range(3)]
                 n = normals[three[0]]
                 x, y, z = at
-                head = z > body.bones["neck"][1] + body.bones["reach"] * .75 and "_fly" not in name
+                head = z > body.bones["neck"][1] + body.bones["reach"] * .75 and "_fly" not in name and name != "stork"
                 low = body.bones["belly"] > 0 and y < body.bones["belly"] * .62
                 if low and y < .05 * (1 if body.fine > .006 else .3):
                     continue
                 way = flow(x, y, z, body.bones)
-                mane = getattr(body, "mane", False) and n[1] > .80 and y > .36 and -.2 < z < .3
+                mane = body.mane(x, y, z) if getattr(body, "mane", None) and n[1] > (.80 if name == "warthog" else .30) else 0.
                 if mane:
                     way = (.15 * rng.uniform(-1, 1), 1.1, -1.)
                 d = sum(p * q for p, q in zip(way, n))
@@ -190,7 +190,7 @@ def made(name):
                 long = math.sqrt(sum(v * v for v in way)) or 1.
                 lift = .95 if mane else .30
                 way = [p / long + lift * q + .16 * rng.uniform(-1, 1) for p, q in zip(way, n)]
-                size = body.hair * rng.uniform(.6, 1.2) * (.38 if head else .5 if low else 1.) * (6.5 if mane else 1.)
+                size = body.hair * rng.uniform(.6, 1.2) * (6.5 * mane if mane else .38 if head else .5 if low else 1.)
                 side = [way[1] * n[2] - way[2] * n[1], way[2] * n[0] - way[0] * n[2], way[0] * n[1] - way[1] * n[0]]
                 long = math.sqrt(sum(v * v for v in side)) or 1.
                 wide = size * (.045 if mane else .085)

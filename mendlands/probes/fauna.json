@@ -9,10 +9,10 @@
   "widget": 1,
   "checks": [
     {
-      "snapshot": "v5",
+      "snapshot": "v6",
       "channel": "probe_fauna_shown",
       "op": "eq",
-      "value": 5
+      "value": 6
     }
   ],
   "artifacts": [
@@ -26,7 +26,9 @@
     "v4.png",
     "n4.png",
     "v5.png",
-    "n5.png"
+    "n5.png",
+    "v6.png",
+    "n6.png"
   ],
   "visual_review": true
 }

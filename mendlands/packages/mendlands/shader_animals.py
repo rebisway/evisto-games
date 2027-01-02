@@ -7,8 +7,9 @@ COLUMNS = 5                 # of the sheet of the coats, see tools/animal_coats.
 MOST_SWING, MOST_BEND, LARGEST = .9, 2.1, 2.5          # radians of a leg and of a neck, and times its size, for 255
 GAITS = WALK, HOP, FLY, SWIM, STILL = range(5)
 # hairs in a metre, across; colour of the beak and claws of each bird
-HAIRS = {"deer": 330., "stag": 260., "gazelle": 380., "goat": 210., "fox": 420., "lynx": 420., "jackal": 420., "genet": 560., "rabbit": 720., "hare": 680., "coypu": 480., "warthog": 130.}
-BEAKS = {"thrush": (.62, .46, .24), "jay": (.10, .09, .10), "kingfisher": (.09, .08, .08), "weaver": (.10, .09, .09), "hoopoe": (.20, .16, .15)}
+HAIRS = {"deer": 330., "stag": 260., "gazelle": 380., "goat": 210., "fox": 420., "lynx": 420., "jackal": 420., "genet": 560., "rabbit": 720., "hare": 680., "coypu": 480., "warthog": 130., "horse": 250., "wolf": 330., "marmot": 540.}
+WET = "frog", "trout", "tilapia", "carp"        # skin or scales instead of feathers
+BEAKS = {"thrush": (.62, .46, .24), "jay": (.10, .09, .10), "kingfisher": (.09, .08, .08), "weaver": (.10, .09, .09), "hoopoe": (.20, .16, .15), "stork": (.72, .20, .10)}
 
 
 def bones():
@@ -16,7 +17,7 @@ def bones():
     made = []
     for n, one in enumerate(TABLE):
         b, kind = one["bones"], one["name"].removesuffix("_fly")
-        rows = (*b["front"], *b["hind"]), (*b["knee"], *b["hock"]), (b["belly"], *b["neck"], b["reach"]), (*b["tail"], *one["span"]), (*BEAKS.get(kind, (.13, .11, .10)), HAIRS.get(kind, 0.))
+        rows = (*b["front"], *b["hind"]), (*b["knee"], *b["hock"]), (b["belly"], *b["neck"], b["reach"]), (*b["tail"], *one["span"]), (*BEAKS.get(kind, (.13, .11, .10)), -1. if kind in WET else HAIRS.get(kind, 0.))
         made.append(f"case {n}: " + " ".join(f"{name} = vec4(%.4f, %.4f, %.4f, %.4f);" % row for name, row in zip(("joints", "low", "neck", "tail", "more"), rows)) + " break;")
     return "\n".join(made)
 
@@ -156,8 +157,8 @@ vec4 animal(vec3 position, vec3 normal, vec2 uv, float deep)
         }}
         else
         {{
-            shine = rest.z < -9.0 ? 0.0 : which > 21 ? 0.55 : 0.16;        // wet skin and scales, then feathers
-            sharp = which > 21 ? 60.0 : 24.0;
+            shine = hairs < 0.0 ? 0.55 : 0.16;        // wet skin and scales, then feathers
+            sharp = hairs < 0.0 ? 60.0 : 24.0;
         }}
         // in the shade of the body: the belly, and the inside of the legs
         float under = 1.0 - 0.42 * smoothstep(0.25, -0.75, still.y) - (leg ? 0.25 * smoothstep(0.6, -0.4, still.x * sign(rest.x)) * smoothstep(0.55, 1.0, rest.y / max(frame.x, 0.01)) : 0.0);
@@ -171,7 +172,7 @@ vec4 animal(vec3 position, vec3 normal, vec2 uv, float deep)
     }}
     else if (matter == 2)           // the eye: dark, wet, with the sky in it
     {{
-        color = mix(vec3(0.020, 0.014, 0.010), vec3(0.16, 0.085, 0.035), 0.35 * smoothstep(0.3, 0.9, abs(still.x)) * (which > 11 ? 0.2 : 1.0));
+        color = mix(vec3(0.020, 0.014, 0.010), vec3(0.16, 0.085, 0.035), 0.35 * smoothstep(0.3, 0.9, abs(still.x)) * (hairs <= 0.0 ? 0.2 : 1.0));
         vec3 back = reflect(way, n);
         color += 0.20 * smoothstep(0.1, 0.9, back.y) * (1.0 - dark);
         shine = 2.4;

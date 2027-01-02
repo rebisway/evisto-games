@@ -199,6 +199,7 @@ class Engine:
         if self.works:
             self.start()
             self.town.open_ground()
+            self.town.free_waste()         # what lay where a place has just opened
 
     def start(self):
         """It has just been repaired."""

@@ -84,6 +84,8 @@ class Machines(Engine):
         town, cell = self.town, self.town.terrain.cell(x, z)
         if not cell or not 15 < x < town.terrain.size_m - 15 or not 15 < z < town.terrain.size_m - 15:
             return "outside"
+        if town.zones.holds(x, z, WIDE) is not None:
+            return "zone_closed"
         if town.terrain.slope(cell) > STEEPEST:
             return "steep_basin"
         if town.soil.soiled(x, z):
