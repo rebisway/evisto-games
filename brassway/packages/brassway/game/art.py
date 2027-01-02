@@ -5,7 +5,7 @@ KEY = "assets/key.png"
 BANNER, NOTEBOOK = "assets/banner.png", "assets/notebook.png"
 ICONS = ("continue", "new", "help", "quit", "resume", "save", "load", "title", "back",
          "place", "next", "turn", "remove", "undo", "more", "less", "close", "brake",
-         "settings", "volume", "mouse", "invert")
+         "settings", "effects", "music", "mouse", "invert")
 
 
 def icon(ui, name, center, side):

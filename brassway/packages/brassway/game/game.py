@@ -124,7 +124,8 @@ class Game:
             if lost:                    # Escape or another window took the mouse back
                 menu.open("pause")
             hud.overlay(ui, tr, simulation, self.captured, self.target, self.building, self)
-        self.sounds.update(ui, self.simulation, self.carting, bool(menu.screen), menu.settings["volume"] / 100)
+        self.sounds.update(ui, self.simulation, self.carting, bool(menu.screen), menu.settings["effects"] / 100,
+                           menu.settings["music"] / 100)
         channels.publish(self, ui)
 
     def choose(self, ui, name):

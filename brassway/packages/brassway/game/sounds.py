@@ -7,6 +7,7 @@ from ..render.winch import X as WINCH_X, Z as WINCH_Z
 from ..sim.tipper import X as TIPPER_X
 
 FOLDER = "assets/sounds/"
+MUSIC_GAIN = 0.35               # the music stays behind the effects
 REACH = 22.                     # metres beyond which a mechanism is not heard
 BOILER = (BOILER_AT[0], BOILER_AT[2])
 WINCH = (WINCH_X, WINCH_Z)
@@ -23,12 +24,14 @@ def heard(player, at):
 
 class Sounds:
     def __init__(self):
-        self.playing = set()        # loops
+        self.playing = set()        # loops of the effects
+        self.music = False
         self.gain = 1.              # the volume setting
         self.before = None          # what the events are read from, on the last frame
 
-    def update(self, ui, simulation, carting=False, muted=False, gain=1.):
+    def update(self, ui, simulation, carting=False, muted=False, gain=1., music=1.):
         self.gain = gain
+        self.play_music(ui, music)
         rail, player = simulation.rail, simulation.player
         lift, boiler = rail.lift, rail.lift.winch.boiler
         now = (boiler.coal, len(lift.winch.fitted), lift.locked, boiler.open, rail.freight.braked,
@@ -58,6 +61,14 @@ class Sounds:
         rolling = abs(rail.speed) > 0.05 or (carting and not rail.freight.braked)
         where = (x, z) if abs(rail.speed) > 0.05 else (player.position[0], player.position[2])
         self.loop(ui, "rolling", rolling, player, where)
+
+    def play_music(self, ui, gain):
+        """Goes on under the menus too."""
+        if gain:
+            ui.sound(FOLDER + "music.wav", volume=MUSIC_GAIN * gain, loop=True)
+        elif self.music:
+            ui.stop_sound(FOLDER + "music.wav")
+        self.music = bool(gain)
 
     def once(self, ui, name, player, at):
         volume, pan = heard(player, at)

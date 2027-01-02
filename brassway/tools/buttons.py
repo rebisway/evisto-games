@@ -13,7 +13,7 @@ CREAM = (255, 240, 206, 255)
 # Order of the icons in their sheet; game/art.py reads the same
 ICONS = ("continue", "new", "help", "quit", "resume", "save", "load", "title", "back",
          "place", "next", "turn", "remove", "undo", "more", "less", "close", "brake",
-         "settings", "volume", "mouse", "invert")
+         "settings", "effects", "music", "mouse", "invert")
 CELL = 96
 
 
@@ -166,11 +166,15 @@ def icon(name):
         for y, x in ((26, 64), (50, 34), (74, 56)):
             line((18, y), (82, y), width=6)
             draw.ellipse(((x - 10) * k, (y - 10) * k, (x + 10) * k, (y + 10) * k), fill=CREAM)
-    elif name == "volume":          # a horn and its waves
+    elif name == "effects":          # a horn and its waves
         poly((16, 38), (32, 38), (52, 20), (52, 80), (32, 62), (16, 62))
         for radius in (14, 28):
             line(*[(54 + radius * math.cos(math.radians(a)), 50 + radius * math.sin(math.radians(a)))
                    for a in range(-55, 56, 11)], width=7)
+    elif name == "music":           # two linked notes
+        line((38, 70), (38, 24), (76, 16), (76, 62), width=7)
+        for x, y in ((28, 72), (66, 64)):
+            draw.ellipse(((x - 12) * k, (y - 9) * k, (x + 12) * k, (y + 9) * k), fill=CREAM)
     elif name == "mouse":
         draw.rounded_rectangle((28 * k, 12 * k, 72 * k, 88 * k), 22 * k, outline=CREAM, width=int(8 * k))
         line((50, 22), (50, 42))

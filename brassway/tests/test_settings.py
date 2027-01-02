@@ -26,13 +26,13 @@ class SettingsTest(unittest.TestCase):
 
     def test_nonsense_is_ignored(self):
         settings = Settings()
-        for kept in ("x", {"volume": 7, "mouse": None}):
+        for kept in ("x", {"effects": 7, "mouse": None}):
             settings.read(Store({KEY: kept}))
-        self.assertEqual((100, "normal", False), (settings["volume"], settings["mouse"], settings["invert"]))
+        self.assertEqual((60, 100, "normal", False), (settings["music"], settings["effects"], settings["mouse"], settings["invert"]))
 
     def test_labels_in_both_languages(self):
         for language in ("fr", "en"):
-            for name in ("volume", "mouse", "invert"):
+            for name in ("music", "effects", "mouse", "invert"):
                 self.assertNotIn("set_", Settings().label(translator(language), name))
 
 

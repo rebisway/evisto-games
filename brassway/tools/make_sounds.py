@@ -68,7 +68,36 @@ def bell():
     return one + np.roll(two * (times(1.6) < 1.3), int(0.2 * RATE))
 
 
-SOUNDS = {"chuff": (chuff, 0.7), "fire": (fire, 0.5), "hiss": (lambda: noise(2., 2500, 9000), 0.45),
+# A slow waltz on a music box: one chord a bar (root, third, fifth), and its melody, as semitones from A4
+BAR, BEAT = 2.4, 0.8
+CHORDS = ((-12, -9, -5), (-16, -12, -9), (-21, -17, -14), (-14, -10, -7),
+          (-12, -9, -5), (-19, -16, -12), (-17, -13, -10), (-12, -9, -5))
+MELODY = ((12, 7, 3), (8, None, 12), (15, 10, 7), (14, None, 10),
+          (12, 15, 19), (17, 12, 8), (11, 14, 17), (12, None, None))
+
+
+def music():
+    """Loops without a seam: the notes ringing past the end come back at the start."""
+    out = np.zeros(int(RATE * BAR * len(CHORDS)))
+
+    def note(semitones, at, gain, decay):
+        f = 440 * 2 ** (semitones / 12)
+        tone = ring(3., ((f, 1.), (2 * f, 0.25), (3 * f, 0.08)), decay) * gain
+        np.add.at(out, (np.arange(len(tone)) + int(at * RATE)) % len(out), tone)
+
+    for bar, (chord, tune) in enumerate(zip(CHORDS, MELODY)):
+        start = bar * BAR
+        note(chord[0] - 12, start, 0.7, 1.2)
+        for beat in (1, 2):
+            for pitch in chord[1:]:
+                note(pitch, start + beat * BEAT, 0.22, 0.5)
+        for beat, pitch in enumerate(tune):
+            if pitch is not None:
+                note(pitch, start + beat * BEAT, 0.6, 0.8)
+    return out
+
+
+SOUNDS = {"music": (music, 0.6), "chuff": (chuff, 0.7), "fire": (fire, 0.5), "hiss": (lambda: noise(2., 2500, 9000), 0.45),
           "gears": (gears, 0.5), "rolling": (rolling, 0.6), "shovel": (shovel, 0.7), "clank": (clank, 0.6),
           "bell": (bell, 0.5)}
 

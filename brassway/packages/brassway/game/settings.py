@@ -1,7 +1,7 @@
 """Comfort settings, kept from one game to the next in `ui.data`."""
 KEY = "brassway_settings"
 # Name -> values offered, the first one by default
-CHOICES = {"volume": (100, 60, 30, 0), "mouse": ("normal", "fast", "slow"), "invert": (False, True)}
+CHOICES = {"music": (60, 30, 0, 100), "effects": (100, 60, 30, 0), "mouse": ("normal", "fast", "slow"), "invert": (False, True)}
 SENSITIVITY = {"slow": 0.6, "normal": 1., "fast": 1.6}
 
 
@@ -27,8 +27,8 @@ class Settings:
 
     def label(self, tr, name):
         value = self.values[name]
-        if name == "volume":
-            return tr("set_volume", value)
+        if name in ("music", "effects"):
+            return tr("set_" + name, value)
         if name == "mouse":
             return tr("set_mouse", tr("speed_" + value))
         return tr("set_invert", tr("yes" if value else "no"))
