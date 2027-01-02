@@ -5,7 +5,7 @@ import unittest
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "packages")]
 
-from brassway import level
+from brassway.sim import level
 
 
 def overlaps(box, low, high):

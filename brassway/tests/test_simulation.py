@@ -7,10 +7,10 @@ import unittest
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "packages"), str(Path(__file__).parent)]
 
-from brassway.clock import STEP
-from brassway.level import SPAWN
-from brassway.player import STEEPEST, WALK, Player
-from brassway.simulation import Simulation
+from brassway.sim.clock import STEP
+from brassway.sim.level import SPAWN
+from brassway.sim.player import STEEPEST, WALK, Player
+from brassway.sim.simulation import Simulation
 from fakes import Body
 
 

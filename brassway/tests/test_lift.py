@@ -6,15 +6,15 @@ import unittest
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "packages"), str(Path(__file__).parent)]
 
-from brassway.aim import CALLS, CONTROLS, aimed
-from brassway.clock import STEP
-from brassway.level import BOXES, HEIGHT, LANDING, LIFT_BAY
-from brassway.lift import GATES, SPEED, Lift
-from brassway.rail import MARGIN, WHEELBASE, Rail
-from brassway.simulation import Simulation
+from brassway.sim.aim import CALLS, CONTROLS, aimed
+from brassway.sim.clock import STEP
+from brassway.sim.level import BOXES, HEIGHT, LANDING, LIFT_BAY
+from brassway.sim.lift import GATES, SPEED, Lift
+from brassway.sim.rail import MARGIN, WHEELBASE, Rail
+from brassway.sim.simulation import Simulation
 from brassway.texts import TEXTS
-from brassway.track import Location
-from brassway.world import platform
+from brassway.sim.track import Location
+from brassway.physics.platform import platform
 from fakes import Body
 
 CLIMB = LANDING / SPEED + 1             # seconds, more than a whole travel

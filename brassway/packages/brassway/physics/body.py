@@ -1,45 +1,19 @@
 """Physics of the district: static colliders, the walker, the wagon and the lift, stepped by the simulation."""
 import math
 
-from .aim import LEVER
-from .level import BOXES, HEIGHT, LIFT_BAY, RADIUS, STEP_UP
-from .lift import GATES, LEVELS
-from .rail import LENGTH, TALL, WIDTH
+from ..sim.aim import LEVER
+from ..sim.level import BOXES, HEIGHT, RADIUS, STEP_UP
+from ..sim.rail import LENGTH, TALL, WIDTH
+from . import props
+from .platform import platform
 
 WORLD, WALKER, WAGON = "brassway", "walker", "wagon"
-THICK = 0.1                     # of the floor of the platform and of the gates
-GATE_HEIGHT, RAISED = 1.1, 2.2  # of a gate, and how high it goes to let a walker under
-_X0, _X1, _Z0, _Z1 = LIFT_BAY
-DECK = (_X1 - _X0, THICK, _Z1 - _Z0)
-GATE = (_X1 - _X0, GATE_HEIGHT, THICK)
-SIDE = (THICK, GATE_HEIGHT, _Z1 - _Z0)          # railing along each side of the platform
-POST = (0.2, 1.1, 1.6)                          # control post of the platform
 
 
 def raised(pose):
     """Centre and quaternion of the collider of the wagon."""
     (x, y, z), yaw = pose
     return (x, y + TALL / 2, z), (0., math.sin(yaw / 2), 0., math.cos(yaw / 2))
-
-
-def platform(lift, height):
-    """Name -> (size, centre) of the moving parts of the lift with its floor at `height`.
-
-    A gate is raised when the platform is locked at its level: the landing gate stays at its level,
-    the gate of the platform travels with it.
-    """
-    middle = (_X0 + _X1) / 2
-    parts = {"deck": (DECK, (middle, height - THICK / 2, (_Z0 + _Z1) / 2)),
-             "post": (POST, (_X0 + 0.15, height + POST[1] / 2, 30.))}
-    for side, x in (("left", _X0 + THICK / 2), ("right", _X1 - THICK / 2)):
-        parts[f"side_{side}"] = (SIDE, (x, height + GATE_HEIGHT / 2, (_Z0 + _Z1) / 2))
-    for level, z in GATES.items():
-        up = RAISED if lift.open(level) else 0.
-        parts[f"gate_{level}"] = (GATE, (middle, LEVELS[level] + up + GATE_HEIGHT / 2, z))
-        # The upper landing gate stands just beyond the platform, whose own gate is inside it
-        end = z if level == "low" else _Z1 - THICK / 2
-        parts[f"end_{level}"] = (GATE, (middle, height + up + GATE_HEIGHT / 2, end))
-    return parts
 
 
 class Body:
@@ -66,6 +40,7 @@ class Body:
         ui.physics_spawn(WORLD, WAGON, ("box", WIDTH, TALL, LENGTH), [(*at, 1, *turn)], motion="kinematic")
         for name, (size, centre) in platform(self.lift, self.lift.height).items():
             ui.physics_spawn(WORLD, name, ("box", *size), [centre], motion="kinematic")
+        props.spawn(ui, WORLD)
         ui.physics_character(WORLD, WALKER, at=position, radius=RADIUS, height=HEIGHT, step=STEP_UP)
 
     def step(self, velocity, dt):

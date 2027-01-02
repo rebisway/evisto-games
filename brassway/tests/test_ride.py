@@ -7,13 +7,13 @@ import unittest
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "packages"), str(Path(__file__).parent)]
 
-from brassway.aim import CONTROLS, aimed
-from brassway.clock import STEP
-from brassway.level import EYE, HEIGHT, LANDING
-from brassway.rail import Rail
-from brassway.ride import DURATION, SEAT
-from brassway.simulation import Simulation
-from brassway.track import Location
+from brassway.sim.aim import CONTROLS, aimed
+from brassway.sim.clock import STEP
+from brassway.sim.level import EYE, HEIGHT, LANDING
+from brassway.sim.rail import Rail
+from brassway.sim.ride import DURATION, SEAT
+from brassway.sim.simulation import Simulation
+from brassway.sim.track import Location
 from fakes import Body
 
 FRAMES = (STEP * 0.4, STEP * 1.3, STEP, STEP * 2.6, STEP * 0.7)    # uneven frame lengths, in turn

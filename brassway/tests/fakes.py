@@ -1,7 +1,7 @@
 """Stand-ins for Evisto: a walker without collisions, and the `ui` object."""
 import json
 
-from brassway.clock import STEP
+from brassway.sim.clock import STEP
 
 
 class Body:
@@ -85,11 +85,15 @@ class Ui:
     def mesh_shape(self, *_):
         return 1
 
+    def mesh_upload(self, vertices, indices=None):
+        return 1
+
     def copies_upload(self, transforms):
         return 1
 
     def __getattr__(self, name):
         # Drawing calls whose result does not matter
-        if name in ("same_line", "scene3d", "begin_canvas", "end_canvas", "polygon", "circle", "physics_spawn"):
+        if name in ("same_line", "scene3d", "begin_canvas", "end_canvas", "polygon", "circle", "physics_spawn",
+                    "physics_cloth", "physics_wind", "gpu_buffer", "gpu_compute"):
             return lambda *_, **__: None
         raise AttributeError(name)

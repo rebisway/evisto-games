@@ -8,15 +8,17 @@ import math
 
 from .clock import FixedClock
 from .level import EYE, HEIGHT, SPAWN
+from .lift_control import LiftControl
 from .player import Player
 from .rail import Rail
-from .ride import BOARD_SPEED, PARK, SEAT, Ride, exit_spot, refusal
+from .ride import PARK, Ride
+from .riding import Riding
 
 SCHEMA = 1              # version of the saved state
 LOWEST = -5.            # a walker below this height fell out of the world
 
 
-class Simulation:
+class Simulation(Riding, LiftControl):
     def __init__(self):
         self.clock = FixedClock()
         self.player = Player()
@@ -44,82 +46,6 @@ class Simulation:
     def target(self, alpha=1.):
         """A point one metre ahead of the eye."""
         return self.player.target(alpha, self.eye(alpha))
-
-    def board(self, alpha=1.):
-        """Gets on the wagon from the eye shown `alpha` of the way through the last step."""
-        rail = self.rail
-        if self.ride:
-            return False
-        if abs(rail.speed) > BOARD_SPEED:
-            rail.say("ride_fast")
-            return False
-        self.ride = Ride("in", rail.to_wagon(self.player.eye(alpha), alpha), SEAT)
-        rail.notice = ""
-        return True
-
-    def exit_offer(self):
-        """(reason of the refusal or "", centre of the walker once off or None)."""
-        why = refusal(self.rail)
-        if why:
-            return why, None
-        # Off on the side the rider looks at
-        side = 1 if math.sin(self.player.yaw - self.rail.pose()[1]) >= 0 else -1
-        spot = exit_spot(self.rail, side)
-        return ("", spot) if spot else ("ride_no_room", None)
-
-    def leave(self):
-        if not (self.ride and self.ride.seated):
-            return False
-        why, spot = self.exit_offer()
-        if why:
-            self.rail.say(why)
-            return False
-        eye = spot[0], spot[1] + EYE, spot[2]
-        self.ride = Ride("out", SEAT, self.rail.to_wagon(eye), spot)
-        self.rail.notice = ""
-        return True
-
-    def lift_action(self):
-        """What a request from the wagon does: "stop", "back", "lock", "up" or "down"; "" off the platform."""
-        lift = self.rail.lift
-        if not self.rail.aboard:
-            return ""
-        if lift.motion:
-            return "stop"
-        if lift.floor == "between":
-            return "back"
-        if not lift.locked:
-            return "lock"
-        return "up" if lift.floor == "low" else "down"
-
-    def request_lift(self):
-        """The single command of the seated rider for the lift. False when refused."""
-        action, lift = self.lift_action(), self.rail.lift
-        if not action:
-            self.rail.say("ride_off_lift")
-            return False
-        if action == "back":
-            return self.operate("up" if lift.last == "high" else "down")
-        if action in ("up", "down"):
-            return self.operate("call_high" if action == "up" else "call_low")
-        return self.operate("lock" if action == "lock" else "up")      # "up" stops a moving platform
-
-    def operate(self, control):
-        """A lift control: "lock", "up", "down", "call_low" or "call_high". False when refused."""
-        # A rider is inside the wagon: never in the way of a gate
-        rail, walker = self.rail, None if self.ride else self.player.position
-        lift, loose = rail.lift, rail.aboard and not rail.braked
-        if control == "lock":
-            why = lift.toggle_lock(walker, rail.straddles)
-        elif control in ("up", "down"):
-            why = lift.drive(1 if control == "up" else -1, loose)
-        else:
-            why = lift.call(control[len("call_"):], walker, rail.straddles, loose)
-        if why:
-            rail.say(why)
-        else:
-            rail.notice = ""
-        return not why
 
     def advance(self, elapsed, body=None, velocity=(0., 0., 0.), push=0):
         """Runs the steps due after `elapsed` seconds and returns their number."""
@@ -156,23 +82,6 @@ class Simulation:
         if self.player.position[1] < LOWEST:
             body.place(SPAWN)
             self.player.place(SPAWN)
-
-    def _carry_rider(self, body, heading):
-        """One step of a rider: the view turns with the wagon, the walking body waits out of the way."""
-        player = self.player
-        off = self.ride.step(self.clock.step)
-        player.yaw = (player.yaw + math.remainder(self.rail.pose()[1] - heading, math.tau)) % math.tau
-        if off:
-            spot, self.ride = self.ride.spot, None
-            player.place(spot)
-            if body is not None:
-                body.place(spot)
-            return
-        x, y, z = self.eye()
-        player.moved((x, y - EYE, z), True)
-        if body is not None:
-            body.place(PARK)
-            body.step((0., 0., 0.), self.clock.step)        # also moves the kinematic colliders
 
     def state(self):
         player = self.player

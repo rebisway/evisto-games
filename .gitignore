@@ -9,4 +9,6 @@
 /mendlands-data
 /.mendlands-dev
 /evo/mendlands.evo
+# Published once the game is ready
+/evo/brassway.evo
 __pycache__/

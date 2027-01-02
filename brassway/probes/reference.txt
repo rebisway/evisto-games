@@ -1,0 +1,22 @@
+# The view of games/brassway-dev/references/gare-du-canal.png. From application\:
+# python tools/bridge.py ../games/brassway/probes/reference.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+set test.player.place "0.9 0.9 13.5 -3 7"
+wait 30
+shot {out}/reference.png
+# The front of the factory, then the airship behind its doorway
+set test.player.place "-3 0.9 10.5 52 10"
+wait 30
+shot {out}/factory_front.png
+# The station and the engine
+set test.player.place "0.6 0.9 10 -38 5"
+wait 30
+shot {out}/station.png
+# The lit hall behind its doorway
+set test.player.place "4.2 0.9 16 70 14"
+wait 30
+shot {out}/hall.png

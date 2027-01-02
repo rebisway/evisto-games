@@ -7,12 +7,12 @@ import unittest
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "packages"), str(Path(__file__).parent)]
 
-from brassway import saving
-from brassway.clock import STEP
-from brassway.level import HEIGHT, LANDING, SPAWN
-from brassway.rail import Rail
-from brassway.simulation import Simulation
-from brassway.track import Location
+from brassway.sim import saving
+from brassway.sim.clock import STEP
+from brassway.sim.level import HEIGHT, LANDING, SPAWN
+from brassway.sim.rail import Rail
+from brassway.sim.simulation import Simulation
+from brassway.sim.track import Location
 from fakes import Body, Ui
 
 ON_DECK = Location("deck", 2.)

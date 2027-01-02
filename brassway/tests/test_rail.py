@@ -7,11 +7,11 @@ import unittest
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "packages")]
 
-from brassway.aim import LEVER, aimed
-from brassway.clock import STEP
-from brassway.level import LANDING
-from brassway.rail import LENGTH, MARGIN, PUSH, WHEELBASE, Rail
-from brassway.track import CANAL, CLEAR, Location, Track, straight
+from brassway.sim.aim import LEVER, aimed
+from brassway.sim.clock import STEP
+from brassway.sim.level import LANDING
+from brassway.sim.rail import LENGTH, MARGIN, PUSH, WHEELBASE, Rail
+from brassway.sim.track import CANAL, CLEAR, Location, Track, straight
 
 
 def roll(rail, push, seconds, walker=None):

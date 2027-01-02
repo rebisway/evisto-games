@@ -1,5 +1,5 @@
 """What is written on screen. Reads the simulation and never changes it."""
-from .level import zone
+from ..sim.level import zone
 
 SHAPE = 0.53            # height of the overlay for a width of 1, the shape of the view
 INK, SHADE = "#FFF6E2", "#11171AC0"

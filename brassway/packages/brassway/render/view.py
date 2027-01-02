@@ -1,0 +1,45 @@
+"""The district seen through the eyes of the walker. Reads the simulation and never changes it."""
+import math
+
+from .effects import Steam
+from .shader import IMAGES, SHADER, SUN
+from .props import Props
+from .railway import RailView
+from ..scenery import build
+from ..physics.body import WORLD
+
+FINE = 45.                  # metres: small parts of the sectors further than this are not drawn
+FOV = 65                    # degrees, from bottom to top
+SKY = "#B9CBD4"
+SHADOWS = 30.               # radius of the shadowed ball around the walker, in metres
+
+
+class View:
+    def __init__(self):
+        self.draws = self.yard = None
+
+    def build(self, ui):
+        """The static district as one mesh per material, colour and zone, then what moves."""
+        self.draws = build().upload(ui)
+        for draw, _ in self.draws:
+            if draw["color"][7:]:           # see-through: drawn last and casts no shadow
+                draw["blend"] = True
+        self.props, self.steam = Props(ui, WORLD), Steam(ui)
+
+    def district(self, eye):
+        """The static draws seen from `eye`, which the shader also needs for its level of detail."""
+        for draw, sector in self.draws:
+            if sector is None or math.dist(sector, (eye[0], eye[2])) < FINE:
+                draw["params"] = (draw["params"][0], *eye)
+                yield draw
+
+    def draw(self, ui, simulation, target, height):
+        if self.draws is None:
+            self.build(ui)
+            self.yard = RailView(ui, simulation.rail.track)
+        rail, alpha = simulation.rail, simulation.alpha
+        eye = simulation.eye(alpha)
+        # hover=True makes the view the area a click captures the mouse on
+        ui.scene3d([*self.district(eye), *self.yard.draws(rail, target, alpha), *self.props.draws,
+                    *self.steam.draws(ui)], eye=eye, target=simulation.target(alpha), fov=FOV, near=0.08, far=200, height=height,
+                   background=SKY, shader=SHADER, images=IMAGES, repeat=True, light=SUN, shadow=(eye[0], 0, eye[2], SHADOWS), samples=4, hover=True)

@@ -5,7 +5,7 @@ import unittest
 
 sys.path[:0] = [str(Path(__file__).parents[1] / "packages")]
 
-from brassway.clock import MOST, STEP, FixedClock
+from brassway.sim.clock import MOST, STEP, FixedClock
 
 
 class ClockTest(unittest.TestCase):

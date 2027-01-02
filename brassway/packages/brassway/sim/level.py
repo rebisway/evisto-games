@@ -124,7 +124,12 @@ def _lift_bay():
     yield box("lift_beam", "iron", (x0 - 0.25, x1 + 0.25), (6.5, 6.8), (31.6, 32.05))
 
 
-BOXES = tuple(b for part in (_ground, _station, _factory, _stairs, _landing, _lift_bay) for b in part())
+def _train():
+    yield box("locomotive", "iron", (-4.45, -3.25), (0, 2.3), (15.6, 19.7))
+    yield box("locomotive_wagons", "wood", (-4.45, -3.25), (0, 1.55), (20.1, 25.3))
+
+
+BOXES = tuple(b for part in (_ground, _station, _factory, _stairs, _landing, _lift_bay, _train) for b in part())
 
 
 def zone(position):
