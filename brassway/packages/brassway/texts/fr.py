@@ -137,6 +137,7 @@ TEXTS = {
     "valve_open": "ouvert", "valve_shut": "fermé", "notice_firebox_full": "Le foyer est plein",
     "notice_no_steam": "Pas de vapeur : chauffer la chaudière et ouvrir le régulateur",
     "step_01_04_steam": "Chauffer la chaudière et ouvrir le régulateur",
+    "notice_in_the_air": "La nacelle est en cours de levage",
     "help_walk": "Marcher : ZQSD, WASD ou flèches",
     "help_run": "Courir : Maj",
     "help_look": "Regarder : souris (cliquer dans la vue)",

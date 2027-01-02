@@ -2,7 +2,6 @@
 the physics. The motor of the hinge stands for the steam: the linkage does the rest."""
 from ..render.engine import CENTRE, CRANK, PIN, PISTON, PISTON_END, ROD, ROD_TILT, WHEEL
 
-IDLE, WORKING = 2.5, 6.             # rad/s of the flywheel, alone and driving the winch
 TORQUE = 250.                       # N·m: what gives the wheel its slow start
 _UPRIGHT = (0., 0., 0.7071, 0.7071)     # lays the upright cylinder of the engine along x
 
@@ -24,8 +23,4 @@ def _middle():
 
 def follow(ui, world, lift):
     """One step: the wheel turns as long as the regulator and the pressure let it."""
-    boiler = lift.winch.boiler
-    speed = 0.
-    if boiler.running and lift.winch.complete:
-        speed = (WORKING if lift.motion > 0 else -WORKING) if lift.motion else IDLE
-    ui.physics_motor(world, "flywheel", speed=speed, limit=TORQUE)
+    ui.physics_motor(world, "flywheel", speed=lift.winch.engine_speed(lift.motion), limit=TORQUE)

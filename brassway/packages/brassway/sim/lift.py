@@ -17,6 +17,9 @@ EDGES = {"low": LIFT_BAY[2], "high": LIFT_BAY[3]}
 GATES = {level: edge + 0.05 for level, edge in EDGES.items()}      # centre of the landing gate
 
 
+GATE_TIME = 0.9               # seconds a gate takes to go up or down
+
+
 class Lift:
     def __init__(self):
         self.height = self.previous = 0.        # of the floor of the platform, last two steps
@@ -25,6 +28,7 @@ class Lift:
         self.last = "low"                       # landing it left last
         self.winch, self.laden = Winch(), False  # what drives it, whether the wagon is aboard
         self.hold = ""                          # why what is aboard is not ready to be lifted
+        self.settle_gates()
 
     @property
     def floor(self):
@@ -43,6 +47,17 @@ class Lift:
     def open(self, level):
         """Whether the platform may be entered and left at that level."""
         return self.locked and self.floor == level
+
+    def settle_gates(self):
+        """Puts the gates where they belong, without moving them there."""
+        # How far up each gate is, from 0 to 1, at the last two steps
+        self.raised = {level: float(self.open(level)) for level in LEVELS}
+        self.raised_before = dict(self.raised)
+
+    def gate(self, level, alpha=1.):
+        """How far up the gates of a level are between the last two steps, easing at both ends."""
+        t = self.raised_before[level] + (self.raised[level] - self.raised_before[level]) * alpha
+        return t * t * (3. - 2. * t)
 
     def joints(self):
         """Rail joint -> whether rails run through it."""
@@ -127,9 +142,14 @@ class Lift:
     def step(self, dt):
         """Returns how far the platform rose."""
         self.previous = self.height
+        self.raised_before = dict(self.raised)
+        for level, up in self.raised.items():
+            change = dt / GATE_TIME if self.open(level) else -dt / GATE_TIME
+            self.raised[level] = min(1., max(0., up + change))
         self.winch.boiler.step(dt, bool(self.motion))
         if self.motion and not self.winch.boiler.running:
             self.motion = 0             # out of steam
+        self.winch.shaft += self.winch.engine_speed(self.motion) * dt
         if self.motion:
             self.height = min(LANDING, max(0., self.height + self.motion * self.winch.speed * dt))
             end = LEVELS["high" if self.motion > 0 else "low"]
@@ -154,3 +174,4 @@ class Lift:
         if "winch" in state:                    # older saves keep the complete winch
             self.winch.restore(state["winch"])
         self.locked, self.motion, self.last = locked, motion, last
+        self.settle_gates()

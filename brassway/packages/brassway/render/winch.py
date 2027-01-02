@@ -150,8 +150,10 @@ class WinchView:
             if winch.ratio not in self.trains:
                 self.trains[winch.ratio] = _train(self.ui, winch.ratio)
             yield draw(self.arbors, DARK, IRON)
+            # The train turns with the engine, slower at each stage
+            last = winch.shaft / (math.tau * winch.ratio)
             for gear, at, turns in self.trains[winch.ratio]:
-                yield draw(gear, GOLD, BRASS, at, (0, spin * turns % 1, 0))
+                yield draw(gear, GOLD, BRASS, at, (0, last * turns % 1, 0))
         if "cable" in winch.fitted:
             yield {"mesh": self.drum, "color": DARK, "params": (IRON, 0, 0, 0), "bodies": f"{WORLD}/drum"}
             yield draw(self.cables[winch.falls], ROPE, PAINT)

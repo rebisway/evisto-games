@@ -1,4 +1,6 @@
 """Chock, nacelle and its cradle, buffer area with its lamp, hand cart and crate."""
+import math
+
 from ..physics.cart import AXLES, BODY, CART, CRATE, RADIUS, SIDE, WHEELS
 from ..sim.freight import BUFFER, STAND
 from .geometry import BRASS, CANVAS, IRON, LAMP, PAINT, PLANKS, Builder
@@ -88,6 +90,9 @@ def _crate(ui):
     return _mesh(ui, b)
 
 
+HANGAR = (-9.5, 7.95, 38.)       # on the roof of the high shed
+
+
 class FreightView:
     def __init__(self, ui):
         self.chock, self.nacelle, self.ribs = _chock(ui), _nacelle(ui), _ribs(ui)
@@ -105,15 +110,25 @@ class FreightView:
         yield draw(self.chock, YELLOW, PAINT, rail.to_world((0.3, 0.02, -0.99) if freight.chocked
                                                             else (-0.38, 0.42, -0.98), alpha), yaw)
         yield draw(self.cradles, WOOD, PLANKS, (STAND[0], 0., STAND[1]))
-        if freight.nacelle != "hangar":
-            if freight.nacelle == "stand":
-                at, turn = (STAND[0], 0.13, STAND[1]), 0.
-            else:
-                at, turn = rail.to_world((0., 0.6, 0.47), alpha), yaw
-            yield draw(self.nacelle, SKIN, CANVAS, at, turn)
-            yield draw(self.ribs, GOLD, BRASS, at, turn)
-            if freight.strapped:
-                yield draw(self.straps, DARK, IRON, at, turn)
+        # The nacelle swings from where it was to where it goes, and stays on the hangar once delivered
+        def place(name):
+            if name == "stand":
+                return (STAND[0], 0.13, STAND[1]), 0.
+            if name == "wagon":
+                return rail.to_world((0., 0.6, 0.47), alpha), yaw
+            return HANGAR, 0.
+
+        at, turn = place(freight.nacelle)
+        if freight.travel < 1.:
+            start, before = place(freight.origin)
+            t = freight.travel * freight.travel * (3. - 2. * freight.travel)
+            arc = math.sin(math.pi * t) * (3.5 if freight.nacelle == "hangar" else 0.8)
+            at = tuple(p + (q - p) * t + (arc if i == 1 else 0.) for i, (p, q) in enumerate(zip(start, at)))
+            turn = before + (turn - before) * t
+        yield draw(self.nacelle, SKIN, CANVAS, at, turn)
+        yield draw(self.ribs, GOLD, BRASS, at, turn)
+        if freight.strapped:
+            yield draw(self.straps, DARK, IRON, at, turn)
         x0, x1, z0, z1 = BUFFER
         yield {"mesh": self.area, "color": YELLOW, "params": (PAINT, 0, 0, 0), "shadow": False}
         yield draw(self.post, DARK, IRON, (x0 - 0.2, 0., z1))

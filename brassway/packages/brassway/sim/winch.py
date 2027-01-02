@@ -15,6 +15,7 @@ DRUM = 0.25                         # radius of the drum, metres
 MOTOR_SPEED = 96.                   # rad/s
 MOTOR_TORQUE = 40.                  # N·m
 EFFICIENCY = 0.8
+IDLE, WORKING = 2.5, 6.             # shown speed of the engine shaft, rad/s: alone and driving the drum
 GRAVITY = 9.81
 # kg: the platform less its counterweight, and the loaded wagon
 BARE, WAGON = 100., 300.
@@ -26,11 +27,18 @@ class Winch:
         self.fitted = list(PARTS)
         self.ratio, self.falls = 32, 1
         self.boiler = Boiler()     # of the engine which turns it
+        self.shaft = 0.            # angle of the engine shaft, rad; the drum is clutched to it to move
 
     @property
     def complete(self):
         """Whether it can drive the platform; the brake only holds it."""
         return all(part in self.fitted for part in PARTS[:3])
+
+    def engine_speed(self, motion):
+        """Of its shaft, rad/s, while the platform goes up (1), down (-1) or stands (0)."""
+        if not (self.complete and self.boiler.running):
+            return 0.
+        return WORKING * motion if motion else IDLE
 
     @property
     def braked(self):

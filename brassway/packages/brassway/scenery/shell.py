@@ -1,5 +1,5 @@
 """The boxes of the level drawn with their materials."""
-from ..render.geometry import ASHLAR, BRICK, COBBLES, IRON, LAMP, PAVING, PLANKS, SLATE
+from ..render.geometry import ASHLAR, BRICK, COBBLES, IRON, PAVING, PLANKS, SLATE
 from ..sim.level import BOXES
 from .palette import DARK, BLUE, RED_BRICK, PALE_STONE, WOOD
 
@@ -16,7 +16,8 @@ SKIN = {
     "chimney": (BRICK, "#9A5238"), "stair": (ASHLAR, PALE_STONE), "stair_left": (IRON, DARK),
     "stair_right": (IRON, DARK), "landing": (PAVING, "#9E9280"), "pillar": (IRON, BLUE),
     "rail": (IRON, DARK), "high_shed": (BRICK, RED_BRICK), "high_shed_roof": (SLATE, "#454B55"),
-    "lantern_post": (IRON, DARK), "lantern": (LAMP, "#FFC766"), "pit": (IRON, "#8F7334"),
+    "lantern_post": None, "lantern": None,     # a street lamp stands there (town.py)
+    "pit": (IRON, "#8F7334"),
     "call_post": (IRON, DARK), "lift_guide": (IRON, BLUE), "lift_beam": (IRON, BLUE),
     "locomotive": None,
 }

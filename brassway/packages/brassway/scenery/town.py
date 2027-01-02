@@ -30,6 +30,7 @@ def town(b):
     b.zone = ""
     street_lamp(b, 4.6, 6.4)
     street_lamp(b, -3., 38.5, LANDING)
+    street_lamp(b, 7.975, 38.075, LANDING)
     # Curb stones along the walls
     for x in (-11.95, 11.75):
         b.box((x, 0, -5), (x + 0.2, 0.14, 7.5), ASHLAR, "#B3A48C")

@@ -47,7 +47,7 @@ class Game:
         self.reading, self.refusal = None, ""    # part of the gauge aimed at, why it does not move
         self.pushing = None                     # part the gauge is pushed by
         self.winching = set()                   # keys of the winch held on the last frame
-        self.guided = None                      # point the guide hangs over
+        self.guided = None                      # top of the guide pennant
         self.strapping = self.carting = False   # strap key held, cart being pushed
         self.shoeing = False                    # brake key of the cart held
         self.asked = False          # whether a saved game was looked for since the title opened
@@ -100,7 +100,7 @@ class Game:
         simulation.advance(dt, body, velocity, push)
 
         step = simulation.campaign.next
-        self.guided = guide.move(ui, WORLD, step and step.goal, self.guided)
+        self.guided = guide.move(ui, WORLD, step and step.goal, self.guided, dt)
         if simulation.completed:
             simulation.rail.say("done_" + simulation.completed, 600)
             simulation.completed = ""

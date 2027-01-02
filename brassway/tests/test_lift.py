@@ -90,10 +90,12 @@ class LiftTest(unittest.TestCase):
         self.assertTrue(raised("gate_low") and raised("end_low"))
         self.assertFalse(raised("end_high"))
         lift.toggle_lock()
+        run(lift, 1.)                               # the time to come down
         self.assertFalse(raised("gate_low") or raised("end_low"))
         lift.drive(1)
         run(lift, CLIMB)
         lift.toggle_lock()
+        run(lift, 1.)
         parts = platform(lift, lift.height)
         self.assertGreater(parts["gate_high"][1][1], LANDING + 2)
         self.assertLess(parts["gate_low"][1][1], 1)     # the empty pit stays closed
@@ -230,6 +232,16 @@ class RiderTest(unittest.TestCase):
                 eye = (centre[0], centre[1] + 0.4, centre[2] + (-1 if name == "call_low" else 1))
             self.assertEqual(name, aimed(eye, towards(eye, centre), rail), name)
 
+
+class GateTest(unittest.TestCase):
+    def test_gates_move_instead_of_jumping(self):
+        lift = Lift()
+        self.assertEqual((1., 0.), (lift.gate("low"), lift.gate("high")))
+        lift.locked = False
+        lift.step(0.45)
+        self.assertAlmostEqual(0.5, lift.gate("low"))
+        lift.step(0.45)
+        self.assertEqual(0., lift.gate("low"))
 
 if __name__ == "__main__":
     unittest.main()

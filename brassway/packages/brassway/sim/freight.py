@@ -8,6 +8,7 @@ STAND_REACH = 2.0               # metres from the stand at which the wagon can t
 BUFFER = (-4.1, -2.5, 6.0, 7.6)  # x0, x1, z0, z1 of the waiting area of the crates
 CART_START = (-3.0, 3.0, 0.)    # (x, z, yaw)
 PLACES = ("stand", "wagon", "hangar")
+TRAVEL = 2.5                    # seconds the nacelle takes from one place to another
 
 
 class Freight:
@@ -15,6 +16,7 @@ class Freight:
         self.required = False           # whether the lift asks for a chocked and strapped load
         self.chocked = self.strapped = False
         self.nacelle = "stand"
+        self.origin, self.travel = "stand", 1.     # where the nacelle comes from, how far it has come
         self.cart = CART_START          # pose of the hand cart, as the physics left it
         self.crate = None               # (x, y, z) of its crate, None: on the cart
         self.tied = True                # the crate is strapped to the cart
@@ -36,18 +38,26 @@ class Freight:
             return "delivered"
         if speed:
             return "ride_rolling"
+        if self.travel < 1.:
+            return "in_the_air"
         if self.nacelle == "wagon" and self.strapped:
             return "strapped"
         if self.nacelle == "wagon" and cargo == "high":
-            self.nacelle = "hangar"
+            self._send("hangar")
         elif math.hypot(wagon[0] - STAND[0], wagon[2] - STAND[1]) > STAND_REACH or cargo != "low":
             return "wagon_away"
         else:
-            self.nacelle = "wagon" if self.nacelle == "stand" else "stand"
+            self._send("wagon" if self.nacelle == "stand" else "stand")
         return ""
 
+    def _send(self, place):
+        self.origin, self.nacelle, self.travel = self.nacelle, place, 0.
+
+    def step(self, dt):
+        self.travel = min(1., self.travel + dt / TRAVEL)
+
     def strap(self):
-        if self.nacelle != "wagon":
+        if self.nacelle != "wagon" or self.travel < 1.:
             return "not_loaded"
         self.strapped = not self.strapped
         return ""

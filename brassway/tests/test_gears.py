@@ -8,6 +8,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "packages")]
 
 from brassway.render.gears import CENTRES, TRAINS, module, outline, phases
 from brassway.render.winch import AXIS
+from brassway.sim.lift import Lift
 from brassway.sim.winch import RATIOS
 
 
@@ -30,6 +31,15 @@ class GearTest(unittest.TestCase):
         for train in TRAINS.values():
             for stage in train:
                 self.assertLess(module(stage) * (stage[1] / 2 + 1), AXIS - 0.3)
+
+    def test_the_train_turns_with_the_engine(self):
+        lift = Lift()
+        lift.step(1.)
+        idle = lift.winch.shaft
+        self.assertGreater(idle, 0.)                    # even with the platform standing
+        lift.winch.boiler.required = True               # cold: nothing moves
+        lift.step(1.)
+        self.assertEqual(idle, lift.winch.shaft)
 
     def test_teeth_do_not_cross(self):
         for stage in {s for train in TRAINS.values() for s in train}:

@@ -31,7 +31,7 @@ class PlatformView:
 
     def draws(self, lift, target, alpha):
         height = lift.at(alpha)
-        for name, (_, (x, y, z)) in platform(lift, height).items():
+        for name, (_, (x, y, z)) in platform(lift, height, alpha).items():
             if name in self.parts:
                 # The floor stands a hair above the ground, to stay visible at the low landing
                 rise, color = (0.012, "wood") if name == "deck" else (0., "iron")

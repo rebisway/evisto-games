@@ -34,6 +34,8 @@ LOOK = "test.player.look"
 FIT = "test.winch.fit"
 # Written by test scripts to do without firing the boiler
 STEAM = "test.steam.ready"
+# The same, to lift a wagon which is neither chocked nor strapped
+FREIGHT = "test.freight.ready"
 
 
 def register(ui):
@@ -43,6 +45,7 @@ def register(ui):
     ui.register(LOOK, "in", kind="note")
     ui.register(FIT, "in", kind="note")
     ui.register(STEAM, "in", kind="note")
+    ui.register(FREIGHT, "in", kind="note")
 
 
 def obey(game, ui, body):
@@ -54,6 +57,9 @@ def obey(game, ui, body):
     if ui.shared.get(STEAM):
         ui.shared[STEAM] = ""
         game.simulation.rail.lift.winch.boiler.required = False
+    if ui.shared.get(FREIGHT):
+        ui.shared[FREIGHT] = ""
+        game.simulation.rail.freight.required = False
     turn = ui.shared.get(LOOK)
     if turn:
         ui.shared[LOOK] = ""

@@ -11,7 +11,7 @@ SIDE = (THICK, GATE_HEIGHT, _Z1 - _Z0)          # railing along each side of the
 POST = (0.2, 1.1, 1.6)                          # control post of the platform
 
 
-def platform(lift, height):
+def platform(lift, height, alpha=1.):
     """Name -> (size, centre) of the moving parts of the lift with its floor at `height`.
 
     A gate is raised when the platform is locked at its level: the landing gate stays at its level,
@@ -23,7 +23,7 @@ def platform(lift, height):
     for side, x in (("left", _X0 + THICK / 2), ("right", _X1 - THICK / 2)):
         parts[f"side_{side}"] = (SIDE, (x, height + GATE_HEIGHT / 2, (_Z0 + _Z1) / 2))
     for level, z in GATES.items():
-        up = RAISED if lift.open(level) else 0.
+        up = RAISED * lift.gate(level, alpha)
         parts[f"gate_{level}"] = (GATE, (middle, LEVELS[level] + up + GATE_HEIGHT / 2, z))
         # The upper landing gate stands just beyond the platform, whose own gate is inside it
         end = z if level == "low" else _Z1 + 0.4

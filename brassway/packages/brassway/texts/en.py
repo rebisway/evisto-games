@@ -135,6 +135,7 @@ TEXTS = {
     "valve_open": "open", "valve_shut": "shut", "notice_firebox_full": "The firebox is full",
     "notice_no_steam": "No steam: fire the boiler and open the regulator",
     "step_01_04_steam": "Fire the boiler and open the regulator",
+    "notice_in_the_air": "The gondola is still being hoisted",
     "help_walk": "Walk: WASD, ZQSD or arrows",
     "help_run": "Run: Shift",
     "help_look": "Look: mouse (click in the view)",

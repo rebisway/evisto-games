@@ -27,6 +27,8 @@ class FreightTest(unittest.TestCase):
         freight = Freight()
         self.assertEqual("wagon_away", freight.handle_nacelle((0, 0, 20), 0., "low"))
         self.assertEqual("", freight.handle_nacelle((0, 0, 4.8), 0., "low"))
+        self.assertEqual("not_loaded", freight.strap())        # still swinging
+        freight.step(3.)
         freight.strap()
         self.assertEqual("strapped", freight.handle_nacelle((0, 4, 34), 0., "high"))
         freight.strap()
