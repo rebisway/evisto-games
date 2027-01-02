@@ -5,36 +5,36 @@ scripts allow
 lang fr-fr
 present
 wait 120
-set test.player.place "2.5 0.9 3 0 -38"
+set test.game.player.place "2.5 0.9 3 0 -38"
 wait 20
 holdkeys b
 wait 4
 holdkeys
 wait 4
-expect test.build.on true
+expect test.s1.build.on true
 shot {out}/build_ghost.png
 holdkeys e
 wait 4
 holdkeys
 wait 4
-expect test.build.count 1
+expect test.s1.build.count 1
 holdkeys n
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3 0 -46"
+set test.game.player.place "2.5 0.9 3 0 -46"
 wait 10
 shot {out}/build_axle.png
 holdkeys e
 wait 4
 holdkeys
 wait 4
-expect test.build.count 2
+expect test.s1.build.count 2
 holdkeys n
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 4 0 -36"
+set test.game.player.place "2.5 0.9 4 0 -36"
 wait 10
 holdkeys e
 wait 4
@@ -46,7 +46,7 @@ holdkeys u
 wait 4
 holdkeys
 wait 4
-expect test.build.count 2
+expect test.s1.build.count 2
 holdkeys e
 wait 4
 holdkeys

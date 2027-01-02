@@ -136,6 +136,7 @@ TEXTS = {
     "notice_no_steam": "No steam: fire the boiler and open the regulator",
     "step_01_04_steam": "Fire the boiler and open the regulator",
     "notice_in_the_air": "The gondola is still being hoisted",
+    "tip_skip": "Tip the skip", "lift_balls": "Hoist the balls back",
     "help_walk": "Walk: WASD, ZQSD or arrows",
     "help_run": "Run: Shift",
     "help_look": "Look: mouse (click in the view)",

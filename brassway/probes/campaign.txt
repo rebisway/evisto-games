@@ -5,9 +5,9 @@ scripts allow
 lang fr-fr
 present
 wait 120
-set test.player.place "0.5 0.9 0.5 20 5"
+set test.game.player.place "0.5 0.9 0.5 20 5"
 wait 90
-expect test.mission 01_01
+expect test.s1.mission 01_01
 shot {out}/cp_guide.png
 holdkeys c
 wait 4

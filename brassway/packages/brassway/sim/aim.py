@@ -4,6 +4,7 @@ import math
 from .freight import STAND
 from .level import BOXES, LANDING
 from .rail import LENGTH, TALL, WIDTH
+from .tipper import TIPPER_BOX
 
 REACH = 2.5                     # metres from the eye
 LEVER = (-1.3, 0., 8.)          # foot of the switch lever
@@ -74,6 +75,8 @@ def aimed(eye, target, rail, riding=False):
         hits += [(ray_box(local_eye, local_way, *box), "step") for box in STEP_BOXES]
     hits.append((ray_box(eye, direction, *WINCH_BOX), "winch"))
     hits.append((ray_box(eye, direction, *BOILER_BOX), "boiler"))
+    if not freight.tipper.busy:
+        hits.append((ray_box(eye, direction, *TIPPER_BOX), "tipper"))
     on_deck = eye[0], eye[1] - rail.lift.height, eye[2]
     hits += [(ray_box(on_deck, direction, *box), name) for name, box in CONTROLS.items()]
     hits += [(ray_box(eye, direction, *box), name) for name, box in CALLS.items()]

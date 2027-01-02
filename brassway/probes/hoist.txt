@@ -5,21 +5,21 @@ scripts allow
 lang fr-fr
 present
 wait 120
-set test.player.place "0.5 0.9 18 -2 24"
+set test.game.player.place "0.5 0.9 18 -2 24"
 wait 60
 shot {out}/hoist_low.png
 # Unlock, then ask for the ride from the post and watch from the street
-set test.player.place "-1.1 0.9 29.4 -90 -32"
+set test.game.player.place "-1.1 0.9 29.4 -90 -32"
 wait 10
 holdkeys e
 wait 5
 holdkeys
 wait 10
-set test.player.place "-1.1 0.9 30 -90 -32"
+set test.game.player.place "-1.1 0.9 30 -90 -32"
 wait 10
 holdkeys e
 wait 5
 holdkeys
-set test.player.place "0.5 0.9 18 -2 24"
+set test.game.player.place "0.5 0.9 18 -2 24"
 wait 60
 shot {out}/hoist_moving.png

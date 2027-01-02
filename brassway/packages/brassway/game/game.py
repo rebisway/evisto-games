@@ -1,7 +1,7 @@
 """One frame of the game: player commands, simulation steps, then what is shown."""
 import math
 
-from ..physics import guide
+from ..physics import guide, tipper
 from ..physics.body import WORLD, Body
 from ..render.view import View
 from ..sim.level import SPAWN
@@ -97,6 +97,7 @@ class Game:
             share = min(3., 2.4 / math.hypot(dx, dz)) if dx or dz else 0.
             velocity = dx * share, 0., dz * share
         body.built(simulation.assembly)
+        tipper.follow(ui, WORLD, simulation.rail.freight.tipper)
         simulation.advance(dt, body, velocity, push)
 
         step = simulation.campaign.next

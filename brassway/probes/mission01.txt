@@ -5,7 +5,7 @@ scripts allow
 lang fr-fr
 present
 wait 120
-set test.player.place "2.5 0.9 3.2 0.0 -30.5"
+set test.game.player.place "2.5 0.9 3.2 0.0 -30.5"
 wait 8
 holdkeys b
 wait 4
@@ -15,18 +15,18 @@ holdkeys e
 wait 4
 holdkeys
 wait 4
-expect test.build.count 1
+expect test.s1.build.count 1
 holdkeys n
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 0.0 -35.1"
+set test.game.player.place "2.5 0.9 3.2 0.0 -35.1"
 wait 8
 holdkeys e
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 0.0 -26.9"
+set test.game.player.place "2.5 0.9 3.2 0.0 -26.9"
 wait 8
 holdkeys e
 wait 4
@@ -36,20 +36,20 @@ holdkeys n
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 0.0 -30.7"
+set test.game.player.place "2.5 0.9 3.2 0.0 -30.7"
 wait 8
 holdkeys e
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 0.0 -20.2"
+set test.game.player.place "2.5 0.9 3.2 0.0 -20.2"
 wait 8
 holdkeys e
 wait 4
 holdkeys
 wait 4
-expect test.build.count 5
-set test.player.place "2.5 0.9 3.2 10.6 -29.1"
+expect test.s1.build.count 5
+set test.game.player.place "2.5 0.9 3.2 10.6 -29.1"
 wait 8
 holdkeys t
 wait 4
@@ -67,7 +67,7 @@ holdkeys t
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 6.6 -19.2"
+set test.game.player.place "2.5 0.9 3.2 6.6 -19.2"
 wait 8
 holdkeys t
 wait 4
@@ -85,26 +85,26 @@ holdkeys t
 wait 4
 holdkeys
 wait 4
-expect test.gauge.missing parts
+expect test.s1.gauge.missing parts
 holdkeys n
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 -15.7 -28.2"
+set test.game.player.place "2.5 0.9 3.2 -15.7 -28.2"
 wait 8
 holdkeys e
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 -9.8 -18.7"
+set test.game.player.place "2.5 0.9 3.2 -9.8 -18.7"
 wait 8
 holdkeys e
 wait 4
 holdkeys
 wait 4
-expect test.build.count 7
-expect test.gauge.missing height
-set test.player.place "2.5 0.9 3.2 -15.7 -18.6"
+expect test.s1.build.count 7
+expect test.s1.gauge.missing height
+set test.game.player.place "2.5 0.9 3.2 -15.7 -18.6"
 wait 8
 holdkeys t
 wait 4
@@ -138,7 +138,7 @@ holdkeys t
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 -9.8 -12.1"
+set test.game.player.place "2.5 0.9 3.2 -9.8 -12.1"
 wait 8
 holdkeys t
 wait 4
@@ -172,13 +172,13 @@ holdkeys t
 wait 4
 holdkeys
 wait 4
-expect test.gauge.missing ""
+expect test.s1.gauge.missing ""
 shot {out}/gauge_built.png
 holdkeys b
 wait 4
 holdkeys
 wait 4
-set test.player.place "2.5 0.9 3.2 0.0 -28.4"
+set test.game.player.place "2.5 0.9 3.2 0.0 -28.4"
 wait 8
 holdkeys c
 wait 4
@@ -190,16 +190,16 @@ wait 4
 holdkeys
 wait 4
 holdkeys e
-waitfor test.notes 3 3000
+waitfor test.s1.notes 3 3000
 holdkeys
-expect test.gauge.z 26.5
+expect test.s1.gauge.z 26.5
 shot {out}/gauge_lift.png
-set test.player.place "4.5 0.9 23.6 0 0"
+set test.game.player.place "4.5 0.9 23.6 0 0"
 wait 10
 holdkeys w
-waitfor test.player.zone stairs 900
+waitfor test.game.player.zone stairs 900
 holdkeys
-expect test.notes 4
+expect test.s1.notes 4
 holdkeys c
 wait 4
 holdkeys

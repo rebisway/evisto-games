@@ -5,11 +5,11 @@ scripts allow
 lang fr-fr
 present
 wait 120
-set test.winch.fit 1
-set test.steam.ready 1
-set test.player.place "-4.4 0.9 26.0 -3.6 -30.7"
+set test.s1.winch.fit 1
+set test.s1.steam.ready 1
+set test.game.player.place "-4.4 0.9 26.0 -3.6 -30.7"
 wait 60
 shot {out}/st_front.png
-set test.player.place "-3.0 0.9 26.4 -51.3 -25.1"
+set test.game.player.place "-3.0 0.9 26.4 -51.3 -25.1"
 wait 60
 shot {out}/st_side.png

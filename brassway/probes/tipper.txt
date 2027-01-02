@@ -1,0 +1,33 @@
+# The skip: dump the balls, hoist them back. From application\:
+#   python tools/bridge.py ../games/brassway/probes/steam.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+set test.game.player.place "2.2 0.9 11.4 95.7 -20.5"
+wait 40
+expect test.game.target tipper
+shot {out}/st_k0.png
+holdkeys e
+wait 4
+holdkeys
+wait 8
+wait 20
+shot {out}/st_k1.png
+wait 90
+shot {out}/st_k2.png
+wait 60
+holdkeys e
+wait 4
+holdkeys
+wait 8
+wait 50
+shot {out}/st_k3.png
+wait 45
+shot {out}/st_k4.png
+wait 120
+shot {out}/st_k5.png
+set test.game.player.place "3.3 0.9 10.5 90.0 -35.8"
+wait 60
+shot {out}/st_k6.png

@@ -5,10 +5,10 @@ lang fr-fr
 present
 wait 120
 # Leave the title screen
-set test.player.place "0 0.9 0 0 0"
+set test.game.player.place "0 0.9 0 0 0"
 wait 10
-expect test.player.zone street
-expect test.player.grounded true
+expect test.game.player.zone street
+expect test.game.player.grounded true
 shot {out}/start.png
 # Walk: the right strafe key moves the walker (distance depends on the frame rate)
 holdkeys d
@@ -17,29 +17,29 @@ holdkeys
 wait 10
 channels {out}/channels.csv strafe
 # From the foot of the stairs, walk up to the landing
-set test.player.place "4.5 0.9 22 0 0"
+set test.game.player.place "4.5 0.9 22 0 0"
 wait 10
 shot {out}/foot.png
 holdkeys w
-waitfor test.player.zone stairs 600
+waitfor test.game.player.zone stairs 600
 wait 40
 shot {out}/stairs.png
-waitfor test.player.zone landing 900
+waitfor test.game.player.zone landing 900
 wait 40
 holdkeys
 wait 30
 channels {out}/channels.csv landing
-expect test.player.grounded true
+expect test.game.player.grounded true
 shot {out}/landing.png
 # Views of the district from above and from the far end
-set test.player.place "1 5.4 35 180 -14"
+set test.game.player.place "1 5.4 35 180 -14"
 wait 30
 shot {out}/overlook.png
-set test.player.place "7 0.9 17 -75 0"
+set test.game.player.place "7 0.9 17 -75 0"
 wait 30
-expect test.player.zone factory
+expect test.game.player.zone factory
 shot {out}/factory.png
-set test.player.place "-2 0.9 12 10 4"
+set test.game.player.place "-2 0.9 12 10 4"
 wait 30
 shot {out}/street.png
 benchmark 300
@@ -51,7 +51,7 @@ shot {out}/captured.png
 key escape
 wait 10
 shot {out}/released.png
-expect test.sim.paused true
+expect test.game.sim.paused true
 channels {out}/channels.csv paused
 holdkeys s
 wait 60

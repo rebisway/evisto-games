@@ -6,36 +6,36 @@ from ..sim.mission import gauge
 
 # Channels read by the bridge test scripts
 CHANNELS = {
-    "test.sim.ticks": "number", "test.sim.paused": "switch",
-    "test.player.x": "number", "test.player.y": "number", "test.player.z": "number", "test.player.yaw": "number",
-    "test.player.grounded": "switch", "test.player.zone": "note",
-    "test.switch.position": "note", "test.target": "note", "test.notice": "note",
-    "test.wagon.x": "number", "test.wagon.y": "number", "test.wagon.z": "number", "test.wagon.speed": "number", "test.wagon.braked": "switch",
-    "test.lift.floor": "note", "test.lift.state": "note", "test.lift.height": "number", "test.lift.locked": "switch",
-    "test.cargo.location": "note",
-    "test.winch.parts": "number",
-    "test.steam.pressure": "number", "test.steam.running": "switch",
-    "test.cart.x": "number", "test.cart.z": "number", "test.nacelle": "note", "test.chocked": "switch", "test.cart.braked": "switch",
-    "test.player.vehicle": "note", "test.player.seat": "note",
-    "test.camera.x": "number", "test.camera.y": "number", "test.camera.z": "number",
-    "test.camera.jump": "number",       # largest move of the eye between two frames since the last placement
-    "test.menu": "note",
-    "test.build.on": "switch", "test.build.part": "note", "test.build.count": "number",
-    "test.build.reason": "note",
-    "test.gauge.z": "number", "test.gauge.missing": "note", "test.notes": "number",
-    "test.mission": "note",
-    "test.save.status": "note", "test.save.version": "number",     # outcome of the last save or load
+    "test.game.sim.ticks": "number", "test.game.sim.paused": "switch",
+    "test.game.player.x": "number", "test.game.player.y": "number", "test.game.player.z": "number", "test.game.player.yaw": "number",
+    "test.game.player.grounded": "switch", "test.game.player.zone": "note",
+    "test.s1.switch.position": "note", "test.game.target": "note", "test.game.notice": "note",
+    "test.s1.wagon.x": "number", "test.s1.wagon.y": "number", "test.s1.wagon.z": "number", "test.s1.wagon.speed": "number", "test.s1.wagon.braked": "switch",
+    "test.s1.lift.floor": "note", "test.s1.lift.state": "note", "test.s1.lift.height": "number", "test.s1.lift.locked": "switch",
+    "test.s1.cargo.location": "note",
+    "test.s1.winch.parts": "number",
+    "test.s1.steam.pressure": "number", "test.s1.steam.running": "switch",
+    "test.s1.cart.x": "number", "test.s1.cart.z": "number", "test.s1.nacelle": "note", "test.s1.chocked": "switch", "test.s1.cart.braked": "switch",
+    "test.game.player.vehicle": "note", "test.game.player.seat": "note",
+    "test.game.camera.x": "number", "test.game.camera.y": "number", "test.game.camera.z": "number",
+    "test.game.camera.jump": "number",       # largest move of the eye between two frames since the last placement
+    "test.game.menu": "note",
+    "test.s1.build.on": "switch", "test.s1.build.part": "note", "test.s1.build.count": "number",
+    "test.s1.build.reason": "note",
+    "test.s1.gauge.z": "number", "test.s1.gauge.missing": "note", "test.s1.notes": "number",
+    "test.s1.mission": "note",
+    "test.game.save.status": "note", "test.game.save.version": "number",     # outcome of the last save or load
 }
 # Written by test scripts to put the walker somewhere: "x y z yaw pitch", angles in degrees
-PLACE = "test.player.place"
+PLACE = "test.game.player.place"
 # Written by test scripts to turn the view without moving, also while riding: "yaw pitch", in degrees
-LOOK = "test.player.look"
+LOOK = "test.game.player.look"
 # Written by test scripts to mount the whole winch
-FIT = "test.winch.fit"
+FIT = "test.s1.winch.fit"
 # Written by test scripts to do without firing the boiler
-STEAM = "test.steam.ready"
+STEAM = "test.s1.steam.ready"
 # The same, to lift a wagon which is neither chocked nor strapped
-FREIGHT = "test.freight.ready"
+FREIGHT = "test.s1.freight.ready"
 
 
 def register(ui):
@@ -87,54 +87,54 @@ def turn_to(game, yaw, pitch):
 
 def publish(game, ui):
     simulation, player = game.simulation, game.simulation.player
-    ui.shared["test.sim.ticks"] = simulation.ticks
-    ui.shared["test.sim.paused"] = simulation.paused
+    ui.shared["test.game.sim.ticks"] = simulation.ticks
+    ui.shared["test.game.sim.paused"] = simulation.paused
     for name, value in zip("xyz", player.position):
-        ui.shared[f"test.player.{name}"] = round(value, 2)
-    ui.shared["test.player.yaw"] = round(player.yaw, 3)
-    ui.shared["test.player.grounded"] = player.grounded
-    ui.shared["test.player.zone"] = zone(player.position)
+        ui.shared[f"test.game.player.{name}"] = round(value, 2)
+    ui.shared["test.game.player.yaw"] = round(player.yaw, 3)
+    ui.shared["test.game.player.grounded"] = player.grounded
+    ui.shared["test.game.player.zone"] = zone(player.position)
     rail = simulation.rail
     centre = rail.pose()[0]
-    ui.shared["test.switch.position"] = rail.switches["points"]
-    ui.shared["test.target"] = game.target
-    ui.shared["test.notice"] = rail.notice
-    ui.shared["test.wagon.x"] = round(centre[0], 2)
-    ui.shared["test.wagon.y"] = round(centre[1], 2)
-    ui.shared["test.wagon.z"] = round(centre[2], 2)
-    ui.shared["test.wagon.speed"] = round(rail.speed, 2)
-    ui.shared["test.wagon.braked"] = rail.braked
-    ui.shared["test.lift.floor"] = rail.lift.floor
-    ui.shared["test.lift.state"] = rail.lift.status
-    ui.shared["test.lift.height"] = round(rail.lift.height, 2)
-    ui.shared["test.lift.locked"] = rail.lift.locked
-    ui.shared["test.cargo.location"] = rail.cargo
-    ui.shared["test.winch.parts"] = len(rail.lift.winch.fitted)
-    ui.shared["test.steam.pressure"] = round(rail.lift.winch.boiler.pressure, 2)
-    ui.shared["test.steam.running"] = rail.lift.winch.boiler.running
-    ui.shared["test.cart.x"], ui.shared["test.cart.z"] = (round(v, 2) for v in rail.freight.cart[:2])
-    ui.shared["test.cart.braked"] = rail.freight.braked
-    ui.shared["test.nacelle"] = rail.freight.nacelle
-    ui.shared["test.chocked"] = rail.freight.chocked
-    ui.shared["test.menu"] = game.menu.screen
-    ui.shared["test.build.on"] = game.building.on
-    ui.shared["test.build.part"] = game.building.part
-    ui.shared["test.build.count"] = len(simulation.assembly.instances)
-    ui.shared["test.gauge.z"] = round(next((i.pose[2] for i in simulation.assembly.instances.values()
+    ui.shared["test.s1.switch.position"] = rail.switches["points"]
+    ui.shared["test.game.target"] = game.target
+    ui.shared["test.game.notice"] = rail.notice
+    ui.shared["test.s1.wagon.x"] = round(centre[0], 2)
+    ui.shared["test.s1.wagon.y"] = round(centre[1], 2)
+    ui.shared["test.s1.wagon.z"] = round(centre[2], 2)
+    ui.shared["test.s1.wagon.speed"] = round(rail.speed, 2)
+    ui.shared["test.s1.wagon.braked"] = rail.braked
+    ui.shared["test.s1.lift.floor"] = rail.lift.floor
+    ui.shared["test.s1.lift.state"] = rail.lift.status
+    ui.shared["test.s1.lift.height"] = round(rail.lift.height, 2)
+    ui.shared["test.s1.lift.locked"] = rail.lift.locked
+    ui.shared["test.s1.cargo.location"] = rail.cargo
+    ui.shared["test.s1.winch.parts"] = len(rail.lift.winch.fitted)
+    ui.shared["test.s1.steam.pressure"] = round(rail.lift.winch.boiler.pressure, 2)
+    ui.shared["test.s1.steam.running"] = rail.lift.winch.boiler.running
+    ui.shared["test.s1.cart.x"], ui.shared["test.s1.cart.z"] = (round(v, 2) for v in rail.freight.cart[:2])
+    ui.shared["test.s1.cart.braked"] = rail.freight.braked
+    ui.shared["test.s1.nacelle"] = rail.freight.nacelle
+    ui.shared["test.s1.chocked"] = rail.freight.chocked
+    ui.shared["test.game.menu"] = game.menu.screen
+    ui.shared["test.s1.build.on"] = game.building.on
+    ui.shared["test.s1.build.part"] = game.building.part
+    ui.shared["test.s1.build.count"] = len(simulation.assembly.instances)
+    ui.shared["test.s1.gauge.z"] = round(next((i.pose[2] for i in simulation.assembly.instances.values()
                                            if i.part == "chassis"), 0.), 2)
-    ui.shared["test.gauge.missing"] = gauge.missing(simulation.assembly)
-    ui.shared["test.notes"] = len(simulation.survey.notes)
-    ui.shared["test.build.reason"] = game.building.ghost.reason if game.building.ghost else ""
-    ui.shared["test.mission"] = simulation.campaign.mission[0]
-    ui.shared["test.save.status"] = game.status
-    ui.shared["test.save.version"] = game.version
+    ui.shared["test.s1.gauge.missing"] = gauge.missing(simulation.assembly)
+    ui.shared["test.s1.notes"] = len(simulation.survey.notes)
+    ui.shared["test.s1.build.reason"] = game.building.ghost.reason if game.building.ghost else ""
+    ui.shared["test.s1.mission"] = simulation.campaign.mission[0]
+    ui.shared["test.game.save.status"] = game.status
+    ui.shared["test.game.save.version"] = game.version
     ride = simulation.ride
-    ui.shared["test.player.vehicle"] = "wagon" if ride else ""
-    ui.shared["test.player.seat"] = ride.phase if ride else ""
+    ui.shared["test.game.player.vehicle"] = "wagon" if ride else ""
+    ui.shared["test.game.player.seat"] = ride.phase if ride else ""
     eye = simulation.eye(simulation.alpha)
     if game.eye:
         game.jump = max(game.jump, math.dist(eye, game.eye))
     game.eye = eye
     for name, value in zip("xyz", eye):
-        ui.shared[f"test.camera.{name}"] = round(value, 3)
-    ui.shared["test.camera.jump"] = round(game.jump, 3)
+        ui.shared[f"test.game.camera.{name}"] = round(value, 3)
+    ui.shared["test.game.camera.jump"] = round(game.jump, 3)

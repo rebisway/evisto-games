@@ -5,25 +5,25 @@ scripts allow
 lang fr-fr
 present
 wait 120
-set test.winch.fit 1
-set test.steam.ready 1
-set test.player.place "-3.0 0.9 26.4 -51.3 -25.1"
+set test.s1.winch.fit 1
+set test.s1.steam.ready 1
+set test.game.player.place "-3.0 0.9 26.4 -51.3 -25.1"
 wait 60
 shot {out}/st_g1.png
 wait 9
 shot {out}/st_g2.png
-set test.player.place "-1.2 0.9 21.5 14.9 -0.6"
+set test.game.player.place "-1.2 0.9 21.5 14.9 -0.6"
 wait 60
 shot {out}/st_gate.png
-set test.player.place "-1.1 0.9 30.6 180.0 -43.8"
+set test.game.player.place "-1.1 0.9 30.6 180.0 -43.8"
 wait 20
 holdkeys e
 wait 5
 holdkeys
 wait 6
-set test.player.place "-1.2 0.9 21.5 14.9 -0.6"
+set test.game.player.place "-1.2 0.9 21.5 14.9 -0.6"
 wait 0
 shot {out}/st_gate2.png
-set test.player.place "4 5.4 34 45 10"
+set test.game.player.place "4 5.4 34 45 10"
 wait 60
 shot {out}/st_lamp.png

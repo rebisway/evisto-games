@@ -111,16 +111,16 @@ class GameSaveTest(unittest.TestCase):
             ui.pressed = ""
 
         press("l")
-        self.assertEqual("no_save", ui.shared["test.save.status"])
-        ui.shared["test.player.place"] = "4.5 0.9 22 90 0"
+        self.assertEqual("no_save", ui.shared["test.game.save.status"])
+        ui.shared["test.game.player.place"] = "4.5 0.9 22 90 0"
         game.draw(ui)
         press("k")
-        self.assertEqual(("saved", 1), (ui.shared["test.save.status"], ui.shared["test.save.version"]))
-        ui.shared["test.player.place"] = "0 0.9 2 0 0"
+        self.assertEqual(("saved", 1), (ui.shared["test.game.save.status"], ui.shared["test.game.save.version"]))
+        ui.shared["test.game.player.place"] = "0 0.9 2 0 0"
         game.draw(ui)
         press("l")
-        self.assertEqual("loaded", ui.shared["test.save.status"])
-        self.assertEqual((4.5, 22.), (ui.shared["test.player.x"], ui.shared["test.player.z"]))
+        self.assertEqual("loaded", ui.shared["test.game.save.status"])
+        self.assertEqual((4.5, 22.), (ui.shared["test.game.player.x"], ui.shared["test.game.player.z"]))
         self.assertEqual((4.5, 0.9, 22.), ui.body.position)
 
 

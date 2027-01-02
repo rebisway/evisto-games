@@ -5,42 +5,42 @@ scripts allow
 lang fr-fr
 present
 wait 120
-set test.player.place "0.9 0.9 13.5 -3 7"
+set test.game.player.place "0.9 0.9 13.5 -3 7"
 wait 30
 shot {out}/reference.png
 # The front of the factory, then the airship behind its doorway
-set test.player.place "-3 0.9 10.5 52 10"
+set test.game.player.place "-3 0.9 10.5 52 10"
 wait 30
 shot {out}/factory_front.png
 # The station and the engine
-set test.player.place "0.6 0.9 10 -38 5"
+set test.game.player.place "0.6 0.9 10 -38 5"
 wait 30
 shot {out}/station.png
 # The lit hall behind its doorway
-set test.player.place "4.2 0.9 16 70 14"
+set test.game.player.place "4.2 0.9 16 70 14"
 wait 30
 shot {out}/hall.png
 # The gondola on the wagon, at its starting place
-set test.player.place "-2 0.9 2 55 -18"
+set test.game.player.place "-2 0.9 2 55 -18"
 wait 30
 shot {out}/gondola.png
 # A boundary wall from near by, the houses over it, and the rails
-set test.player.place "-9.5 0.9 0 -60 14"
+set test.game.player.place "-9.5 0.9 0 -60 14"
 wait 30
 shot {out}/wall.png
-set test.player.place "8 0.9 2 55 24"
+set test.game.player.place "8 0.9 2 55 24"
 wait 30
 shot {out}/houses.png
-set test.player.place "-0.9 0.9 8 25 -38"
+set test.game.player.place "-0.9 0.9 8 25 -38"
 wait 30
 shot {out}/rails.png
 # The moving parts from near by: wagon, lever and lift
-set test.player.place "1.7 0.9 3.3 -49 -33"
+set test.game.player.place "1.7 0.9 3.3 -49 -33"
 wait 30
 shot {out}/wagon.png
-set test.player.place "-0.3 0.9 6.7 -38 -45"
+set test.game.player.place "-0.3 0.9 6.7 -38 -45"
 wait 30
 shot {out}/lever.png
-set test.player.place "1.2 0.9 25.6 -15 -14"
+set test.game.player.place "1.2 0.9 25.6 -15 -14"
 wait 30
 shot {out}/lift.png

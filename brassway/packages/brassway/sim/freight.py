@@ -2,6 +2,8 @@
 No dependency on `ui`."""
 import math
 
+from .tipper import Tipper
+
 # Where the nacelle waits before being loaded: centre of its cradle on the ground
 STAND = (-1.4, 4.85)
 STAND_REACH = 2.0               # metres from the stand at which the wagon can take the nacelle
@@ -22,6 +24,7 @@ class Freight:
         self.tied = True                # the crate is strapped to the cart
         self.braked = False             # the shoe of the cart is set
         self.sensed = None              # what the sensor of the buffer area says, None without physics
+        self.tipper = Tipper()          # the skip of the station and its balls
         self.moved = True               # the physics bodies have to be put back where this says
 
     def why_lift(self, aboard):
@@ -54,6 +57,7 @@ class Freight:
         self.origin, self.nacelle, self.travel = self.nacelle, place, 0.
 
     def step(self, dt):
+        self.tipper.step(dt)
         self.travel = min(1., self.travel + dt / TRAVEL)
 
     def strap(self):
@@ -75,7 +79,7 @@ class Freight:
     def state(self):
         return {"required": self.required, "chocked": self.chocked, "strapped": self.strapped,
                 "nacelle": self.nacelle, "cart": list(self.cart), "crate": self.crate and list(self.crate),
-                "tied": self.tied, "braked": self.braked}
+                "tied": self.tied, "braked": self.braked, "balls_in_skip": self.tipper.loaded}
 
     @classmethod
     def restore(cls, state):
@@ -92,4 +96,6 @@ class Freight:
         freight.strapped = bool(state["strapped"]) and nacelle == "wagon"
         freight.nacelle, freight.cart, freight.crate = nacelle, cart, crate
         freight.tied, freight.braked = bool(state["tied"]), bool(state.get("braked", False))
+        freight.tipper.loaded = bool(state.get("balls_in_skip", True))
+        freight.tipper.moved = True
         return freight

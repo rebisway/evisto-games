@@ -5,13 +5,13 @@ lang fr-fr
 present
 wait 120
 # Leave the title screen
-set test.player.place "0 0.9 0 0 0"
+set test.game.player.place "0 0.9 0 0 0"
 wait 10
-expect test.sim.paused false
+expect test.game.sim.paused false
 shot {out}/running.png
 key p
 wait 10
-expect test.sim.paused true
+expect test.game.sim.paused true
 shot {out}/paused.png
 lang en-us
 wait 10

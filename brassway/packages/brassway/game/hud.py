@@ -29,6 +29,9 @@ def prompt(tr, rail, position, target):
         return tr("cart_braked" if rail.freight.braked else "cart_push")
     if target == "boiler":
         return tr("shovel")
+    if target == "tipper":
+        tipper = rail.freight.tipper
+        return "" if tipper.busy else tr("tip_skip" if tipper.loaded else "lift_balls")
     if target == "lever":
         return tr("lever_" + rail.switches["points"])
     if target == "brake":

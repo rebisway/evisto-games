@@ -5,7 +5,8 @@ from ..sim.aim import BOILER_BOX, LEVER
 from ..sim.build.parts import CHASSIS
 from ..sim.level import BOXES, HEIGHT, RADIUS, STEP_UP
 from ..sim.rail import LENGTH, TALL, WIDTH
-from . import cart, engine, props, winch
+from ..sim.tipper import Tipper
+from . import cart, engine, props, tipper, winch
 from .platform import platform
 
 WORLD, WALKER, WAGON = "brassway", "walker", "wagon"
@@ -51,6 +52,7 @@ class Body:
         winch.spawn(ui, WORLD)
         cart.spawn(ui, WORLD)
         props.spawn(ui, WORLD)
+        tipper.spawn(ui, WORLD, Tipper())
         ui.physics_character(WORLD, WALKER, at=position, radius=RADIUS, height=HEIGHT, step=STEP_UP)
 
     def step(self, velocity, dt):

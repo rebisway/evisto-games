@@ -8,56 +8,56 @@ wait 60
 goto 1
 wait 90
 # Leave the title screen
-set test.player.place "0 0.9 0 0 0"
+set test.game.player.place "0 0.9 0 0 0"
 wait 10
-expect test.lift.floor low
-expect test.cargo.location low
-expect test.player.vehicle ""
+expect test.s1.lift.floor low
+expect test.s1.cargo.location low
+expect test.game.player.vehicle ""
 log fps street
 benchmark 300
 wait 400
 # Get on, release the brake and roll onto the platform
-set test.player.place "-1.3 0.9 4.8 90 -66"
+set test.game.player.place "-1.3 0.9 4.8 90 -66"
 wait 10
-expect test.target step
+expect test.game.target step
 holdkeys e
 wait 5
 holdkeys
 wait 90
-expect test.player.vehicle wagon
-expect test.player.seat seat
-set test.player.look "206 -26"
+expect test.game.player.vehicle wagon
+expect test.game.player.seat seat
+set test.game.player.look "206 -26"
 wait 10
-expect test.target brake
+expect test.game.target brake
 holdkeys e
 wait 5
 holdkeys
-expect test.wagon.braked false
-set test.player.look "0 -10"
+expect test.s1.wagon.braked false
+set test.game.player.look "0 -10"
 wait 5
 holdkeys w
-waitfor test.notice bay_end 2400
+waitfor test.game.notice bay_end 2400
 holdkeys
-expect test.cargo.location lift
-set test.player.look "206 -26"
+expect test.s1.cargo.location lift
+set test.game.player.look "206 -26"
 wait 10
-expect test.target brake
+expect test.game.target brake
 holdkeys e
 wait 5
 holdkeys
-expect test.wagon.braked true
+expect test.s1.wagon.braked true
 # Ride up and save on the way
-set test.player.look "20 -4"
+set test.game.player.look "20 -4"
 wait 10
 holdkeys f
 wait 5
 holdkeys
-expect test.lift.state up
+expect test.s1.lift.state up
 wait 120
 holdkeys k
 wait 5
 holdkeys
-expect test.save.status saved
+expect test.game.save.status saved
 channels {out}/channels.csv saved_in_transit
 shot {out}/saved.png
 log fps lift
@@ -72,130 +72,130 @@ wait 60
 goto 1
 wait 90
 # Leave the title screen
-set test.player.place "0 0.9 0 0 0"
+set test.game.player.place "0 0.9 0 0 0"
 wait 10
-expect test.cargo.location low
-expect test.player.vehicle ""
+expect test.s1.cargo.location low
+expect test.game.player.vehicle ""
 holdkeys l
 wait 5
 holdkeys
-expect test.save.status loaded
-expect test.player.vehicle wagon
-expect test.player.seat seat
-expect test.cargo.location lift
-expect test.lift.state up
+expect test.game.save.status loaded
+expect test.game.player.vehicle wagon
+expect test.game.player.seat seat
+expect test.s1.cargo.location lift
+expect test.s1.lift.state up
 channels {out}/channels.csv resumed
 shot {out}/resumed.png
-waitfor test.lift.floor high 600
+waitfor test.s1.lift.floor high 600
 wait 20
 # Lock, roll to the buffer and get off on the high landing
 holdkeys f
 wait 5
 holdkeys
-expect test.lift.locked true
-set test.player.look "206 -26"
+expect test.s1.lift.locked true
+set test.game.player.look "206 -26"
 wait 10
-expect test.target brake
+expect test.game.target brake
 holdkeys e
 wait 5
 holdkeys
-set test.player.look "0 -10"
+set test.game.player.look "0 -10"
 wait 5
 holdkeys w
-waitfor test.notice buffer 900
+waitfor test.game.notice buffer 900
 holdkeys
-expect test.cargo.location high
-set test.player.look "206 -26"
+expect test.s1.cargo.location high
+set test.game.player.look "206 -26"
 wait 10
-expect test.target brake
+expect test.game.target brake
 holdkeys e
 wait 5
 holdkeys
-set test.player.look "90 -10"
+set test.game.player.look "90 -10"
 wait 30
 holdkeys e
 wait 5
 holdkeys
 wait 90
-expect test.player.vehicle ""
-expect test.player.grounded true
+expect test.game.player.vehicle ""
+expect test.game.player.grounded true
 holdkeys k
 wait 5
 holdkeys
-expect test.save.status saved
+expect test.game.save.status saved
 shot {out}/off_high.png
 # Back on board and down
-set test.player.place "-1.3 5.4 36.95 90 -66"
+set test.game.player.place "-1.3 5.4 36.95 90 -66"
 wait 10
-expect test.target step
+expect test.game.target step
 holdkeys e
 wait 5
 holdkeys
 wait 90
-expect test.player.vehicle wagon
-expect test.player.seat seat
-set test.player.look "206 -26"
+expect test.game.player.vehicle wagon
+expect test.game.player.seat seat
+set test.game.player.look "206 -26"
 wait 10
-expect test.target brake
+expect test.game.target brake
 holdkeys e
 wait 5
 holdkeys
-set test.player.look "0 -10"
+set test.game.player.look "0 -10"
 wait 5
 holdkeys s
-waitfor test.cargo.location lift 900
+waitfor test.s1.cargo.location lift 900
 wait 220
 holdkeys
-set test.player.look "206 -26"
+set test.game.player.look "206 -26"
 wait 10
-expect test.target brake
+expect test.game.target brake
 holdkeys e
 wait 5
 holdkeys
-set test.player.look "0 -6"
+set test.game.player.look "0 -6"
 wait 5
 holdkeys f
 wait 5
 holdkeys
-expect test.lift.state down
-waitfor test.lift.floor low 600
+expect test.s1.lift.state down
+waitfor test.s1.lift.floor low 600
 wait 20
 holdkeys f
 wait 5
 holdkeys
-expect test.lift.locked true
-set test.player.look "206 -26"
+expect test.s1.lift.locked true
+set test.game.player.look "206 -26"
 wait 10
-expect test.target brake
+expect test.game.target brake
 holdkeys e
 wait 5
 holdkeys
-set test.player.look "0 -10"
+set test.game.player.look "0 -10"
 wait 5
 holdkeys s
-waitfor test.cargo.location low 900
+waitfor test.s1.cargo.location low 900
 wait 90
 holdkeys
-set test.player.look "206 -26"
+set test.game.player.look "206 -26"
 wait 10
-expect test.target brake
+expect test.game.target brake
 holdkeys e
 wait 5
 holdkeys
-set test.player.look "-90 -4"
+set test.game.player.look "-90 -4"
 wait 40
 holdkeys e
 wait 5
 holdkeys
 wait 90
-expect test.player.vehicle ""
-expect test.player.grounded true
+expect test.game.player.vehicle ""
+expect test.game.player.grounded true
 channels {out}/channels.csv back
 shot {out}/back.png
 # The factory hall
-set test.player.place "9 0.9 20 220 -8"
+set test.game.player.place "9 0.9 20 220 -8"
 wait 30
-expect test.player.zone factory
+expect test.game.player.zone factory
 shot {out}/factory.png
 log fps factory
 benchmark 300
@@ -207,14 +207,14 @@ key down
 wait 5
 key enter
 wait 10
-expect test.save.status saved
+expect test.game.save.status saved
 key down
 wait 5
 key enter
 wait 10
-expect test.save.status loaded
-expect test.menu ""
-expect test.player.zone factory
+expect test.game.save.status loaded
+expect test.game.menu ""
+expect test.game.player.zone factory
 shot {out}/buttons.png
 lang en-us
 wait 10

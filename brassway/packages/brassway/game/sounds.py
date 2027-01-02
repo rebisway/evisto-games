@@ -4,11 +4,13 @@ import math
 
 from ..render.engine import BOILER_AT
 from ..render.winch import X as WINCH_X, Z as WINCH_Z
+from ..sim.tipper import X as TIPPER_X
 
 FOLDER = "assets/sounds/"
 REACH = 22.                     # metres beyond which a mechanism is not heard
 BOILER = (BOILER_AT[0], BOILER_AT[2])
 WINCH = (WINCH_X, WINCH_Z)
+TIPPER = (TIPPER_X, 11.5)
 
 
 def heard(player, at):
@@ -28,7 +30,7 @@ class Sounds:
         rail, player = simulation.rail, simulation.player
         lift, boiler = rail.lift, rail.lift.winch.boiler
         now = (boiler.coal, len(lift.winch.fitted), lift.locked, boiler.open, rail.freight.braked,
-               simulation.campaign.index)
+               simulation.campaign.index, rail.freight.tipper.busy)
         before, self.before = self.before, now
         if muted:
             for name in sorted(self.playing):
@@ -40,6 +42,8 @@ class Sounds:
                 self.once(ui, "shovel", player, BOILER)
             if now[1:5] != before[1:5]:
                 self.once(ui, "clank", player, BOILER if now[3] != before[3] else WINCH)
+            if now[6] and not before[6]:
+                self.once(ui, "clank", player, TIPPER)
             if now[5] > before[5]:
                 ui.sound(FOLDER + "bell.wav")
         turning = boiler.required and boiler.running and lift.winch.complete

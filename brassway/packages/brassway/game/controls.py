@@ -49,6 +49,8 @@ def interact(game, ui):
     elif pressed and game.target == "nacelle":
         why = rail.freight.handle_nacelle(rail.pose()[0], rail.speed, rail.cargo)
         rail.say(why) if why else None
+    elif pressed and game.target == "tipper":
+        rail.freight.tipper.start()
     elif pressed and game.target == "boiler":
         if not rail.lift.winch.boiler.shovel():
             rail.say("firebox_full")
