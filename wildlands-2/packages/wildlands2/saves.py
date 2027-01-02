@@ -7,7 +7,10 @@ import json
 import time
 
 KEEP = 20                    # newest versions kept for each scenario
-ROWS, TOP, PITCH = 7, 610, 66
+ROWS, TOP, PITCH = 5, 595, 94
+PICTURE = "wildlands2.picture"  # pass of the thumbnail
+SMALL = .2, 162              # its size: part of the width of the page, and height
+TRIES = 60                   # frames in which the picture must be drawn
 SHOWN = 3.                   # seconds of the message after a save
 # Parts of a save which tell two games apart: the rest changes at each step of the player.
 MATTERS = ("story", "campaign", "edits", "spans", "cleared", "step")
@@ -24,6 +27,8 @@ class Screen:
         self.games = []
         self.problem = ""
         self.message, self.until = "", 0.
+        self.portrait, self.latest, self.tries = None, None, 0       # names of the thumbnail to take and of the last game
+        self.bare = set()        # games without one
 
     def click(self, pointer):
         """Whether the pointer was just pressed."""
@@ -57,7 +62,36 @@ def write(ui, scenario, key, value, plots, maps):
     from .progress import progress       # which imports the screens
 
     label = progress(Snapshot(key, value), scenario, plots, maps)[0]
-    return attempt(lambda: ui.save(key, value, label=label, keep=KEEP))[1]
+    known = {game["version"] for game in attempt(lambda: ui.saves(key))[0] or ()}
+    version, problem = attempt(lambda: ui.save(key, value, label=label, keep=KEEP))
+    if version:
+        for old in known-{game["version"] for game in ui.saves(key)}:
+            ui.delete_save(portrait(key, old))
+        SCREEN.tries = 0
+        SCREEN.latest = portrait(key, version)
+    return problem
+
+
+def portrait(key, version):
+    """Name of the thumbnail of a game."""
+    return f"{key}.{version}"
+
+
+def portray(ui, draws, kwargs):
+    """Draw the view once more, small and out of sight, until the thumbnail of the last save is kept."""
+    from .view import KEEPER
+
+    if not SCREEN.portrait:
+        return
+    try:
+        done = SCREEN.tries > 1 and ui.save_picture(SCREEN.portrait, PICTURE)
+    except (AttributeError, ValueError):     # an older Evisto, or a full disk: the game itself is saved
+        done = True
+    SCREEN.tries += 1
+    if done or SCREEN.tries > TRIES:
+        SCREEN.portrait = None
+        return
+    KEEPER.draw(ui, draws, **{**kwargs, "hover": False, "name": PICTURE, "shown": False, "width": SMALL[0], "height": SMALL[1]})
 
 
 def save(ui, scenario, session, plots, maps):
@@ -65,6 +99,7 @@ def save(ui, scenario, session, plots, maps):
     problem = write(ui, scenario, session.save_key, ui.data.get(session.save_key), plots, maps)
     show(ui, problem or "Game saved.")
     if not problem:
+        SCREEN.portrait = SCREEN.latest
         session.event = "success"
 
 
@@ -80,6 +115,7 @@ def message(ui):
 def refresh(ui, entries):
     """Read the list again, newest first."""
     SCREEN.games, SCREEN.problem, SCREEN.doomed = [], "", None
+    SCREEN.bare.clear()
     for title, scenario, key in entries:
         found, problem = attempt(lambda: ui.saves(key))
         SCREEN.problem = SCREEN.problem or problem
@@ -141,16 +177,25 @@ def draw(ui, entries, plots, maps):
     for row, game in enumerate(screen.games[first:first+ROWS]):
         moment, title, scenario, key, version, label = game
         y = TOP-row*PITCH
-        here, cross = over(740, y, 580, 29), over(1390, y, 60, 29)
-        panel(ui, 740, y, 580, 29, here, "")
+        here, cross = over(740, y, 580, 43), over(1390, y, 60, 29)
+        panel(ui, 740, y, 580, 43, here, "")
         ui.label(str(row+1), (180,y), "#b9d1d6", .9, "right")
-        ui.label(title, (220,y+11), "#f3edda", 1.1, "right")
-        ui.label(label, (220,y-13), "#9bbab6", .9, "right")
+        picture = portrait(key, version)
+        if picture not in screen.bare:
+            try:
+                ui.sprite("saved:"+picture, (292,y), width=154, height=78)
+            except (RuntimeError, ValueError):
+                screen.bare.add(picture)
+        if picture in screen.bare:           # saved by an older version of the game
+            ui.polygon(((215,y-39), (369,y-39), (369,y+39), (215,y+39)), fill="#16272f", color="#345460")
+        ui.label(title, (392,y+13), "#f3edda", 1.15, "right")
+        ui.label(label, (392,y-15), "#9bbab6", .95, "right")
         ui.label(time.strftime("%Y-%m-%d  %H:%M", time.localtime(moment)), (1090,y), "#d0e7ca", 1., "right")
         panel(ui, 1390, y, 60, 29, cross, "Sure?" if screen.doomed == (key, version) else "Delete", .9)
         if clicked and cross:
             if screen.doomed == (key, version):
                 attempt(lambda: ui.delete_save(key, version))
+                attempt(lambda: ui.delete_save(picture))
                 refresh(ui, entries)
             else:
                 screen.doomed = key, version

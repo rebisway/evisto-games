@@ -2,7 +2,7 @@
 
 import math
 
-from . import lesson
+from . import lesson, levers
 from .campaign import AWAKENING, GROUND, HEIGHT, SIZE, Campaign
 from .controls import EYE, GRAVITY, JUMP_SPEED, Controls
 from .finale import FinaleMeshes
@@ -13,6 +13,7 @@ from .saves import message
 from .sky import sky_draw
 from .surroundings import surroundings
 from .motion import Motion
+from .training import CHOOSE, DEPTH, ENTRY, EXIT, MACHINE, PLACE, READ, SET, Training
 from .valley_decor import LEAVES, MASONRY
 from .world import CHUNK, COPPER, FACES, GRASS, LIT, PLANK, STONE, WATER
 
@@ -35,7 +36,7 @@ TUTORIAL_COMMANDS = (
     ("Click in the picture", "Look with the mouse"), ("Esc", "Release the mouse"),
     ("Shift", "Run"), ("Space", "Jump"),
     ("B", "First / third person"), ("F / E / Left click", "Interact"),
-    ("G / Right click", "Place a torch"), ("U", "Music on / off"), ("M", "Menu"),
+    ("G / Right click", "Place"), ("1-6 / Wheel", "Choose a piece"), ("U", "Music on / off"), ("M", "Menu"),
 )
 # Tutorial steps: one gesture each.
 STEPS = (
@@ -46,32 +47,38 @@ STEPS = (
     "Aim at the green workbench and press F",
     "Press G to place the torch",
     "The door is open: walk through",
+    "Look at the board: its drawing tells what to do",
+    "Choose the bed in the bar below",
+    "Place the bed: it fits where its outline is green",
+    "Turn the needle to the golden mark",
+    "The door is open: walk through",
     "Tutorial complete! Press M for the menu",
 )
 MARKER = (8.5, 1, 7.5)
 LOG, BENCH = (5, 1, 15), (11, 1, 17)
-DOOR = tuple((x, y, 23) for x in (7, 8, 9) for y in (1, 2, 3))
+DOORS = [tuple((x, y, z) for x in (7, 8, 9) for y in (1, 2, 3)) for z in (ENTRY, EXIT)]
 
 
 class Clearing:
     """The tutorial world, with the streaming interface of the campaign map."""
 
     def __init__(self):
-        self.blocks = {(x, 0, z): GRASS for x in range(17) for z in range(30)}
+        self.blocks = {(x, 0, z): GRASS for x in range(17) for z in range(DEPTH)}
         for y in (1, 2, 3):
-            for z in range(30):
+            for z in range(DEPTH):
                 self.blocks[0, y, z] = self.blocks[16, y, z] = STONE
             for x in range(17):
-                self.blocks[x, y, 0] = self.blocks[x, y, 29] = STONE
-                self.blocks[x, y, 23] = MASONRY
+                self.blocks[x, y, 0] = self.blocks[x, y, DEPTH-1] = STONE
+                self.blocks[x, y, ENTRY] = self.blocks[x, y, EXIT] = MASONRY
         for x in range(1, 16):
             self.blocks[x, 1, 10] = PLANK
         for x in (4, 5, 6):
             self.blocks[x, 1, 15] = PLANK
         self.blocks[LOG[0], 2, LOG[2]] = PLANK
         self.blocks[BENCH] = COPPER
+        self.blocks[MACHINE] = self.blocks[MACHINE[0], 2, MACHINE[2]] = MASONRY
         self.spawn = (8.5, 1., 2.5)
-        self.loaded = {(x, z) for x in range(3) for z in range(4)}
+        self.loaded = {(x, z) for x in range(3) for z in range((DEPTH-1)//CHUNK+1)}
         self.dirty = set(self.loaded)
         self.center = (1, 0)
         self.torches = set()
@@ -165,7 +172,8 @@ class Sandbox:
         self.step, self.turned = 0, 0.
         self.has_torch = False
         self.torch = None
-        self.show_help = self.pressed = self.overlook = False
+        self.training = Training() if mode == TUTORIAL else None
+        self.show_help = self.pressed = self.overlook = self.pointed = False
         self.since_save = 0.
         self.event = None        # name of the sound of the last action
 
@@ -184,7 +192,7 @@ class Sandbox:
 
     def collides(self, position):
         x, y, z = position
-        limit = SIZE-1 if self.mode == FREE else 29
+        limit = SIZE-1 if self.mode == FREE else DEPTH-1
         if not (.3 <= x <= limit and .3 <= z <= limit and y >= 0):
             return True
         return any(self.world.block(a, b, c) not in (None, WATER)
@@ -242,6 +250,9 @@ class Sandbox:
             self.hotbar.selection = "torch"
             self.step = 5
             self.event = "touch"
+        elif self.step in (CHOOSE, PLACE) and self.training.site.pieces.pop(cell, None):
+            self.world.change(cell, None)
+            self.event = "remove"
         else:
             return False
         self.hotbar.swing_item, self.hotbar.swing = "hand", .45
@@ -261,24 +272,44 @@ class Sandbox:
                 return False
             self.event = "place"
             return True
+        if self.step in (CHOOSE, PLACE):
+            site = self.training.site
+            if before is None or site.refused(self.world, before, self.position):
+                return False
+            site.pieces[before] = site.piece
+            self.world.change(before, PLANK)
+            self.event = "place"
+            return True
         if self.step != 5:
             return False
         x, y, z = self.position
         self.torch = (x+math.sin(self.yaw)*1.3, math.floor(y+.1)+.34, z+math.cos(self.yaw)*1.3)
         self.has_torch = False
-        for block in DOOR:
-            self.world.change(block, None)
+        self.open(0)
         self.step = 6
         self.event = "place"
         return True
 
-    def progress(self):
-        """Tutorial steps which complete by moving."""
+    def open(self, door):
+        for block in DOORS[door]:
+            self.world.change(block, None)
+
+    def progress(self, dt):
+        """Tutorial steps which complete by themselves."""
+        site = self.training.site
         x, _, z = self.position
         if (self.step == 0 and self.turned > 1.5
                 or self.step == 1 and math.hypot(x-MARKER[0], z-MARKER[2]) < 1.2
                 or self.step == 2 and z > 11.4
-                or self.step == 6 and z > 24.5):
+                or self.step == READ-1 and z > ENTRY+1.5
+                or self.step == READ and self.training.reads(self, dt)
+                or self.step == CHOOSE and site.piece == "bed"
+                or self.step == PLACE and "bed" in site.pieces.values()
+                or self.step == SET and self.training.needle == 0
+                or self.step == SET+1 and z > EXIT+1.5):
+            if self.step == SET:
+                self.open(1)
+                self.event = "place"
             self.step += 1
 
     def update(self, ui, dt):
@@ -305,6 +336,10 @@ class Sandbox:
         self.since_save += dt
         if changed or (self.since_save > 8 and before[0] != self.position):
             self.save(ui)
+
+    def site(self):
+        """The building site at hand, for the wheel and the piece in hand, or None."""
+        return self.training.site if self.training and self.step in (CHOOSE, PLACE) else None
 
     def strip(self, ui, active):
         ui.begin_canvas((0,1600), (0,64), height=.04, equal=False, background="#122427", mouse=True)
@@ -339,6 +374,9 @@ class Sandbox:
         left, right = self.controls.capture(ui, self, active
                                             and (self.controls.captured or not self.show_help and not over))
         ui.end_canvas()
+        if left and levers.AIM.on:           # a control of the machine, used at the next frame
+            self.pointed, left = True, False
+        levers.AIM.on = False
         changed = bool(left and self.use())
         if right and self.place():
             changed = True
@@ -361,7 +399,7 @@ class Sandbox:
             self.update(ui, dt)
             self.turned += abs(math.remainder(self.yaw-yaw, math.tau))
         if self.mode == TUTORIAL:
-            self.progress()
+            self.progress(dt)
             if self.step == len(STEPS)-1 and not ui.data.get(TUTORIAL_SAVE):
                 ui.data[TUTORIAL_SAVE] = True
         eye, focus, shown = self.controls.view(self)
@@ -372,6 +410,8 @@ class Sandbox:
                     ui, (MARKER[0], 1.6+math.sin(ui.time()*2.1)*.12, MARKER[2]), .85))
             if self.torch:
                 draws.append({"mesh": self.hotbar.mesh(ui, "torches"), "at": self.torch, "scale": .39})
+            if self.step >= READ-1:
+                draws.extend(self.training.draws(ui, self))
         draws.extend(self.hotbar.scene(ui, self, eye, dt))
         draws.extend(self.controls.avatar(ui, self) if shown else self.controls.legs(ui, self))
         draws.append(sky_draw(ui, self.finale_meshes, eye))
@@ -389,5 +429,7 @@ class Sandbox:
                 lesson.draw(ui, self.step, STEPS[self.step], len(STEPS)-1)
             self.controls.scene(ui, draws, True, self.mode == TUTORIAL, eye=eye, target=focus, fov=67, near=.1, far=65,
                                 height=690 if self.mode == TUTORIAL else 810, background="#9ec8cf", shader=TOOL_SHADER)
+            if self.mode == TUTORIAL and self.training.controls(ui, self, eye, focus, 690, active):
+                self.event = "touch"
         self.strip(ui, active)
         return self

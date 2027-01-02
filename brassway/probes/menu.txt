@@ -1,0 +1,27 @@
+# Title screen, controls, pause menu. From application\:
+# python tools/bridge.py ../games/brassway/probes/menu.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+expect test.menu title
+shot {out}/title.png
+# "New game" with the mouse, at its place in a 1600 x 900 window without a save
+mouse 800 430
+wait 5
+hold left
+wait 10
+hold
+wait 10
+expect test.menu ""
+set test.player.place "0.9 0.9 13.5 -3 7"
+wait 20
+expect test.menu ""
+shot {out}/play.png
+holdkeys p
+wait 5
+holdkeys
+wait 10
+expect test.menu pause
+shot {out}/pause.png

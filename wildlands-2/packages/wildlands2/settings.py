@@ -7,6 +7,7 @@ from .stored import unpack
 LOW, MEDIUM, HIGH = range(3)
 SAVE_KEY = "wildlands2_settings"
 GRADES = "Low", "Medium", "High"
+AUTOMATIC = "Automatic"
 GUIDED, CLUES, EXPLORATION = range(3)
 GUIDANCE = "Guided", "Clues on request", "Exploration"
 GUIDANCE_NOTES = ("The bottom line gives the objective, the way and the distance.",
@@ -17,7 +18,7 @@ VOLUMES = ("effects", "Effects"), ("score", "Music")     # in percent
 RESOLUTION = .7, .85, 1.
 # Shadows of the sun, by quality: radius around the player, and pixels of their picture.
 SHADOWS = (None, (28., 1024), (46., 2048))
-DEFAULT = {"quality": HIGH, "guidance": CLUES, "effects": 100, "score": 60, "muted": False}
+DEFAULT = {"quality": HIGH, "automatic": True, "guidance": CLUES, "effects": 100, "score": 60, "muted": False}
 FORMER = {"effects": ("sound", (0, 40, 100)), "score": ("music", (0, 30, 60))}   # settings of older versions, by position
 # Valley maps, by quality: chunks drawn around the player, density of the plants and dark corners.
 VALLEY = ((4, 0, False), (5, 1, True), (6, 2, True))
@@ -30,6 +31,7 @@ def read(ui):
     result = dict(DEFAULT)
     if saved.get("quality") in range(len(GRADES)):
         result["quality"] = saved["quality"]
+        result["automatic"] = saved.get("automatic") is True
     if saved.get("guidance") in range(len(GUIDANCE)):
         result["guidance"] = saved["guidance"]
     for name, (former, values) in FORMER.items():
@@ -44,6 +46,51 @@ def read(ui):
 
 def write(ui, current, **changed):
     ui.data[SAVE_KEY] = {**current, **changed}
+
+
+class Gauge:
+    """Follows the time of the graphics card, and sets the quality when the player leaves it automatic.
+
+    The quality only goes down when the picture is slow and the card is the cause. It goes up when there is ample room,
+    but never back to a level which was too slow since the game was opened.
+    """
+    SETTLING, LENGTH = 180, 120              # frames left out after a change, then frames measured
+    SLOW, BUSY = 1/45, .6                    # seconds between two pictures, and share of it which the card works
+    AMPLE = 4.                               # milliseconds
+
+    def __init__(self):
+        self.key, self.ceiling = None, HIGH
+        self.wait, self.steps, self.works = self.SETTLING, [], []
+
+    def watch(self, ui, session, current):
+        """Measure one frame of the game and change the quality after enough of them."""
+        key = id(session), current["quality"]
+        if key != self.key or not ui.active():
+            self.key, self.wait, self.steps, self.works = key, self.SETTLING, [], []
+            return
+        if self.wait:
+            self.wait -= 1
+            return
+        try:
+            work = ui.gpu_time()
+        except AttributeError:               # an older Evisto
+            return
+        if not work:                         # unknown without Vulkan
+            return
+        self.steps.append(ui.dt())
+        self.works.append(work)
+        if len(self.works) < self.LENGTH:
+            return
+        step, work = (sorted(values)[self.LENGTH//2] for values in (self.steps, self.works))
+        self.steps, self.works, quality = [], [], current["quality"]
+        if step > self.SLOW and work > self.BUSY*step*1000 and quality > LOW:
+            self.ceiling = quality-1
+            write(ui, current, quality=quality-1)
+        elif work < self.AMPLE and step < self.SLOW and quality < self.ceiling:
+            write(ui, current, quality=quality+1)
+
+
+GAUGE = Gauge()
 
 
 def mute(ui):
@@ -83,8 +130,10 @@ def buttons(ui):
     from .i18n import tr     # which imports this module
 
     current = read(ui)
-    if ui.button(tr("{0}: {1}", "Graphics", GRADES[current["quality"]])):
-        write(ui, current, quality=(current["quality"]+1) % len(GRADES))
+    if ui.button(tr("{0}: {1}", "Graphics", AUTOMATIC if current["automatic"] else GRADES[current["quality"]])):
+        # Automatic, then each level.
+        last = not current["automatic"] and current["quality"] == HIGH
+        write(ui, current, automatic=last, quality=HIGH if last else 0 if current["automatic"] else current["quality"]+1)
     ui.same_line()
     if ui.button(tr("{0}: {1}", "Guidance", GUIDANCE[current["guidance"]])):
         write(ui, current, guidance=(current["guidance"]+1) % len(GUIDANCE))
@@ -122,16 +171,21 @@ def draw(ui):
 
     free = not WINDOW.unrolled               # the list hides what is under it
     ui.label("Settings", (800,765), "#f3d9a1", 2.2)
-    for y, title, name, choices in ((680, "Graphics", "quality", GRADES), (595, "Guidance", "guidance", GUIDANCE)):
+    for y, title, name, choices in ((680, "Graphics", "quality", (*GRADES, AUTOMATIC)), (595, "Guidance", "guidance", GUIDANCE)):
         ui.label(title, (590,y), "#9bbab6", 1.3, "left")
         for index, choice in enumerate(choices):
-            x = 730+index*220
-            here, chosen = free and over(x, y, 100, 30), index == current[name]
+            x, graded = 730+index*220, name == "quality"
+            here = free and over(x, y, 100, 30)
+            chosen = index == (len(GRADES) if graded and current["automatic"] else current[name])
             panel(ui, x, y, 100, 30, here or chosen, choice, 1.05)
             if here and clicked and not chosen:
-                write(ui, current, **{name: index})
-                current[name] = index
+                changed = {name: index} if not graded else {"automatic": True} if index == len(GRADES) else {"automatic": False, name: index}
+                write(ui, current, **changed)
+                current.update(changed)
                 ui.pressed = True
+    if current["automatic"]:                 # the level at work
+        x = 730+current["quality"]*220
+        ui.polygon(((x-60,643), (x+60,643), (x+60,647), (x-60,647)), fill="#eed39a")
     if free:
         ui.label(GUIDANCE_NOTES[current["guidance"]], (800,200), "#c4d2b8", 1.1)
     if WINDOW.held and not (pointer is not None and pointer[2]):

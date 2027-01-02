@@ -4,6 +4,7 @@ from array import array
 import math
 
 from .awakening import MARKS
+from . import kits
 from .archives import ORDER, SIGNAL, Archives
 from .campaign import (ARCHIVES, AWAKENING, DEPTHS, FORGE, GRID, ISLANDS, OBSERVATORY, SANCTUARY,
                        TEMPLE, VILLAGE)
@@ -78,18 +79,6 @@ def aimed_disk(session):
         facing(session, *places[index])-session.yaw, math.tau)))
 
 
-def frame():
-    """Edges of a block, to show where a piece goes."""
-    for axis in range(3):
-        for a in (-.5, .5):
-            for b in (-.5, .5):
-                center = [a, b]
-                center.insert(axis, 0.)
-                extent = [.04, .04]
-                extent.insert(axis, 1.)
-                yield tuple(center), tuple(extent), LIT
-
-
 def bed():
     """Blanket and pillow over a plank block."""
     yield (0, .06, .12), (1.04, .92, .78), CLOAK
@@ -113,9 +102,9 @@ def draws(ui, session):
     if world.step == 3:
         cell = session.shelter_cell()
         if cell:
-            x, y, z = cell
-            result.append({"mesh": upload(ui, session.finale_meshes, "frame", frame),
-                           "at": district.position((x+.5, y+.5, z+.5))})
+            shelter = world.shelter
+            right = shelter.refusal(cell, shelter.piece, session.solid, session.local_position()) is None
+            result.extend(kits.outline(ui, session.finale_meshes, [tuple(district.position(cell))], right))
     if world.step >= 6:
         for (cx, cy, cz), (symbol, pips) in zip(world.markers, MARKS):
             top = cy
