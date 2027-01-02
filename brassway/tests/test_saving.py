@@ -103,6 +103,7 @@ class GameSaveTest(unittest.TestCase):
         from brassway.game import Game, register
         ui, game = Ui("fr-fr"), Game()
         register(ui)
+        game.menu.open("")
 
         def press(key):
             ui.pressed = key

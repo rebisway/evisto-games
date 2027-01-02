@@ -26,6 +26,6 @@ def platform(lift, height):
         up = RAISED if lift.open(level) else 0.
         parts[f"gate_{level}"] = (GATE, (middle, LEVELS[level] + up + GATE_HEIGHT / 2, z))
         # The upper landing gate stands just beyond the platform, whose own gate is inside it
-        end = z if level == "low" else _Z1 - THICK / 2
+        end = z if level == "low" else _Z1 + 0.4
         parts[f"end_{level}"] = (GATE, (middle, height + up + GATE_HEIGHT / 2, end))
     return parts

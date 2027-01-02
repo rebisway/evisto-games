@@ -4,7 +4,7 @@ import math
 from ...render.geometry import BRASS, PLANKS
 from ..palette import DARK_WOOD, GOLD
 
-X, START, END = 8.9, 14.2, 20.2
+X, START, END = 8.9, 9.9, 15.9     # south of the track that enters the hall
 WOOD = "#B07F44"
 RIBS = 14
 
@@ -37,7 +37,7 @@ def gondola(b):
         for side in (-1, 1):
             b.rod((X + side * 0.85, 0, z), (X + side * 0.45, y - 0.12, z), 0.065, PLANKS, DARK_WOOD, 8)
     for dz in (-0.22, 0.22):                        # ladder against the hull
-        b.rod((6.85, 0, 17.6 + dz), (8.05, 2.35, 17.6 + dz), 0.035, PLANKS, WOOD, 8)
+        b.rod((6.85, 0, 12.6 + dz), (8.05, 2.35, 12.6 + dz), 0.035, PLANKS, WOOD, 8)
     for i in range(1, 9):
         s = i / 9
-        b.rod((6.85 + 1.2 * s, 2.35 * s, 17.38), (6.85 + 1.2 * s, 2.35 * s, 17.82), 0.022, PLANKS, WOOD, 6)
+        b.rod((6.85 + 1.2 * s, 2.35 * s, 12.38), (6.85 + 1.2 * s, 2.35 * s, 12.82), 0.022, PLANKS, WOOD, 6)

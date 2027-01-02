@@ -1,11 +1,7 @@
-"""Lattice, top frame, the great winding wheel and its chains."""
+"""Lattice, top frame and the bearings of the moving wheels."""
 from ...render.geometry import BRASS, IRON
-from ..fine import fine
 from ..palette import BLUE, DARK, GOLD
 from .sizes import BACK, FRONT, SIDE, TOP
-
-WHEEL = (0., TOP + 1.05, FRONT - 0.05)
-
 
 def cross(b, a, c, d, e):
     """An X of flat bars between two columns, with its plate in the middle."""
@@ -15,24 +11,15 @@ def cross(b, a, c, d, e):
     b.ball(middle, 0.12, BRASS, "#8D7440", 8)
 
 
-@fine
-def chain(b, x, z, low, high):
-    y, turned = high, False
-    while y > low:
-        axis = (1, 0, 0) if turned else (0, 0, 1)
-        b.ring((x, y, z), axis, 0.05, 0.016, IRON, "#1B1E21", 8)
-        y, turned = y - 0.08, not turned
-
-
-def wheel(b):
-    x, y, z = WHEEL
-    b.ring(WHEEL, (0, 0, 1), 1.15, 0.17, BRASS, GOLD, 40)
-    b.ring((x, y, z - 0.06), (0, 0, 1), 0.98, 0.07, BRASS, "#8D7440", 40)
-    b.wheel(WHEEL, (0, 0, 1), 0.95, BRASS, GOLD, 8)
-    b.cylinder((x, y, z - 0.28), (0, 0, 1), 0.5, 0.2, BRASS, GOLD, 16)
-    b.cylinder((x, y, z - 0.34), (0, 0, 1), 0.1, 0.09, IRON, DARK, 12)
-    for side in (-1, 1):                    # cheeks carrying the axle
-        b.path([(side * 0.9, TOP, z + 0.18), (side * 0.18, y, z + 0.18)], 0.18, IRON, BLUE)
+def bearings(b):
+    """The cheeks carrying the axle of the winding wheel, and the beam of the cable sheaves."""
+    x, y = 0., TOP + 1.05
+    for side in (-1, 1):
+        b.path([(x + side * 0.9, TOP, 27.96), (side * 0.18, y, 27.96)], 0.14, IRON, BLUE)
+        b.path([(side * 0.9, TOP, 27.96), (side * 0.9, TOP - 0.1, FRONT)], 0.14, IRON, BLUE)
+    b.chamfered((-SIDE, TOP - 0.16, 30.9), (SIDE, TOP, 31.14), IRON, DARK, 0.05)
+    for x in (-1.95, 1.95):
+        b.beam((x, TOP - 0.1, 30.88), (x, TOP - 0.4, 30.76), 0.07, IRON, DARK)
 
 
 def head(b):
@@ -55,6 +42,4 @@ def head(b):
         for i in range(17):
             x = -SIDE - 0.2 + i * (2 * SIDE + 0.4) / 16
             b.rod((x, TOP, z), (x, TOP + 0.75, z), 0.018, BRASS, GOLD, 6)
-    wheel(b)
-    for x in (-1.15, -0.95, 0.95, 1.15):
-        chain(b, x, FRONT - 0.05, 4.6, TOP + 1.0)
+    bearings(b)
