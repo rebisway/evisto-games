@@ -5,8 +5,8 @@ vec3 lit_surface(Surface s, vec3 position, float away_eye, bool fixed_part)
 {
     vec3 sun = param[0].xyz, n = s.normal, glow = vec3(0.0);
     float shadow = sunlight() * s.sun;
-    vec3 light = max(dot(n, sun), 0.0) * shadow * vec3(1.62, 1.14, 0.66)
-               + mix(vec3(0.52, 0.36, 0.24), vec3(0.48, 0.54, 0.74), 0.5 + 0.5 * n.y);
+    vec3 light = max(dot(n, sun), 0.0) * shadow * vec3(1.50, 1.20, 0.86)
+               + mix(vec3(0.46, 0.38, 0.31), vec3(0.52, 0.56, 0.70), 0.5 + 0.5 * n.y);
     // Soot and shade gather at the foot of the walls
     if (abs(n.y) < 0.5)
         light *= 0.70 + 0.30 * smoothstep(0.0, 1.4, position.y);
@@ -39,6 +39,6 @@ vec3 lit_surface(Surface s, vec3 position, float away_eye, bool fixed_part)
     color = mix(color, color * color * (3.0 - 2.0 * color), 0.24);
     // Golden lights against slightly cool shadows
     float bright = dot(color, vec3(0.30, 0.59, 0.11));
-    return color * mix(vec3(0.95, 0.98, 1.06), vec3(1.09, 1.01, 0.87), smoothstep(0.08, 0.75, bright));
+    return color * mix(vec3(0.96, 0.98, 1.05), vec3(1.05, 1.01, 0.93), smoothstep(0.08, 0.75, bright));
 }
 """

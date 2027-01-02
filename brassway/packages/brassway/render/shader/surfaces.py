@@ -42,6 +42,11 @@ float shaded(vec2 q, vec3 sun, vec2 dx, vec2 dy, float depth)
     }
     return 1.0 - clamp(hidden * 2.5, 0.0, 0.5);
 }
+// `color` with `share` of its hue removed
+vec3 greyed(vec3 color, float share)
+{
+    return mix(color, vec3(dot(color, vec3(0.30, 0.59, 0.11))), share);
+}
 Surface surface(int material, vec2 uv, vec3 base, vec3 n, float fine, vec3 position)
 {
     Surface s = Surface(base, n, 0.0, 1.0, 0.0);
@@ -53,7 +58,7 @@ Surface surface(int material, vec2 uv, vec3 base, vec3 n, float fine, vec3 posit
         if (ground)
             q = sunk(q, normalize(param[3].yzw - position), dx, dy, depth);
         vec4 t = textureGrad(image0, q, dx, dy);
-        s.base = t.rgb * mix(vec3(1.0), base * 2.2, 0.35);
+        s.base = greyed(t.rgb * mix(vec3(1.0), base * 2.2, 0.35), 0.72) * vec3(0.90, 0.92, 0.96);
         if (fine > 0.0)
             s.normal = raised(n, t.a, textureGrad(image0, q + d.xy, dx, dy).a,
                               textureGrad(image0, q + d.yx, dx, dy).a, 1.8 * fine);
@@ -65,7 +70,7 @@ Surface surface(int material, vec2 uv, vec3 base, vec3 n, float fine, vec3 posit
     } else if (material == 2) {                 // brick: a tile of 1.9 m
         vec2 q = vec2(uv.x, -uv.y) / 1.9;
         vec4 t = texture(image1, q);
-        s.base = t.rgb * mix(vec3(1.0), base * 1.9, 0.45);
+        s.base = greyed(t.rgb * mix(vec3(1.0), base * 1.9, 0.45), 0.25);
         if (fine > 0.0)
             s.normal = raised(n, t.a, texture(image1, q + vec2(STEP / 1.9, 0)).a,
                               texture(image1, q - vec2(0, STEP / 1.9)).a, 1.3 * fine);
@@ -78,6 +83,8 @@ Surface surface(int material, vec2 uv, vec3 base, vec3 n, float fine, vec3 posit
             s.base = base * (t.rgb * 1.5);
         else
             s.base = t.rgb * mix(vec3(1.0), base * (material == 4 ? 1.9 : 1.5), 0.6);
+        if (material == 4)                      // dark wood is dull, as that of the sleepers
+            s.base = greyed(s.base, 0.65 * (1.0 - smoothstep(0.17, 0.35, dot(base, vec3(0.30, 0.59, 0.11)))));
         if (fine > 0.0)
             s.normal = raised(n, t.a, atlas(quarter, q + vec2(STEP / size, 0)).a,
                               atlas(quarter, q - vec2(0, STEP / size)).a, 0.9 * fine);

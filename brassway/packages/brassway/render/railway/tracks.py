@@ -25,7 +25,7 @@ class TracksView:
         plates = fastenings(ui, GAUGE)
         timber = sleeper(ui)
         self.static = [{"mesh": piece, "color": STEEL, "transforms": copies(ui, steel), "params": (RUST, 0, 0, 0)}]
-        for places, color in ((ties, TIMBER), (worn, "#77583C")):
+        for places, color in ((ties, TIMBER), (worn, "#3D3128")):
             self.static += [{"mesh": timber, "color": color, "transforms": copies(ui, places), "params": (PLANKS, 0, 0, 0)},
                             {"mesh": plates, "color": "#3A3432", "transforms": copies(ui, places), "params": (IRON, 0, 0, 0)}]
 
