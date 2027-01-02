@@ -22,7 +22,9 @@ def _low(s):
 
 
 def _rides(s):
-    return bool(s.ride and s.ride.seated and s.rail.cargo == "high" and s.rail.lift.locked)
+    # Still on the platform: the chock which the ride asks for cannot be taken off from the seat
+    lift = s.rail.lift
+    return bool(s.ride and s.ride.seated and s.rail.aboard and lift.floor == "high" and lift.locked)
 
 
 MISSIONS = (
