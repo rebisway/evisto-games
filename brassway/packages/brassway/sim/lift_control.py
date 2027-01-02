@@ -34,7 +34,7 @@ class LiftControl:
         # A rider is inside the wagon: never in the way of a gate
         rail, walker = self.rail, None if self.ride else self.player.position
         lift, loose = rail.lift, rail.aboard and not rail.braked
-        lift.laden = rail.aboard
+        lift.laden, lift.hold = rail.aboard, rail.freight.why_lift(rail.aboard)
         if control == "lock":
             why = lift.toggle_lock(walker, rail.straddles)
         elif control in ("up", "down"):

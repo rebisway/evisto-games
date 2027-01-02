@@ -21,6 +21,7 @@ def new_game():
     """A new campaign: the goods lift is out of service, its winch is to be fitted."""
     simulation = Simulation()
     simulation.rail.lift.winch.fitted.clear()
+    simulation.rail.freight.required = True
     return simulation
 
 
@@ -42,6 +43,8 @@ class Game:
         self.reading, self.refusal = None, ""    # part of the gauge aimed at, why it does not move
         self.pushing = None                     # part the gauge is pushed by
         self.winching = set()                   # keys of the winch held on the last frame
+        self.strapping = self.carting = False   # strap key held, cart being pushed
+        self.shoeing = False                    # brake key of the cart held
         self.asked = False          # whether a saved game was looked for since the title opened
 
     def draw(self, ui):
@@ -81,6 +84,13 @@ class Game:
         if self.pushing and not self.refusal:
             # The push carries the walker along: no key but the action is needed
             velocity = simulation.survey.follow(simulation.assembly, player.position)
+        if self.carting:
+            # The one pushing keeps behind the handle
+            x, z, yaw = simulation.rail.freight.cart
+            dx = x - 1.15 * math.sin(yaw) - player.position[0]
+            dz = z - 1.15 * math.cos(yaw) - player.position[2]
+            share = min(3., 2.4 / math.hypot(dx, dz)) if dx or dz else 0.
+            velocity = dx * share, 0., dz * share
         body.built(simulation.assembly)
         simulation.advance(dt, body, velocity, push)
 

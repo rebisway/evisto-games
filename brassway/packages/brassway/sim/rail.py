@@ -1,6 +1,7 @@
 """State of the yard: the switch, the lift and the wagon, moved by fixed steps. No dependency on `ui`."""
 import math
 
+from .freight import Freight
 from .level import HEIGHT, RADIUS
 from .lift import Lift
 from .track import CANAL, Location
@@ -20,6 +21,7 @@ class Rail:
         self.track = track
         self.switches = track.initial()
         self.lift = Lift()
+        self.freight = Freight()
         self.front = track.advance(start, WHEELBASE / 2, self.switches)[0]
         self.rear = track.advance(start, -WHEELBASE / 2, self.switches)[0]
         self.speed = 0.             # m/s, positive towards the front
@@ -107,12 +109,15 @@ class Rail:
 
     def step(self, dt, push=0, walker=None):
         """`push` is -1, 0 or 1; `walker` is the position of the centre of the walker."""
-        self.lift.laden = self.aboard
+        self.lift.laden, self.lift.hold = self.aboard, self.freight.why_lift(self.aboard)
         self.last = self._axles(0.)      # the platform has already moved, the axles not yet
         if self.shown:
             self.shown -= 1
             if not self.shown:
                 self.notice = ""
+        if push and self.freight.chocked:
+            self.say("chocked")
+            push, self.speed = 0, 0.
         if push and self.braked:
             self.say("brake_on")
         if push and not self.braked:
@@ -167,6 +172,7 @@ class Rail:
 
     def state(self):
         return {"switches": dict(self.switches), "lift": self.lift.state(), "speed": self.speed, "braked": self.braked,
+                "freight": self.freight.state(),
                 "axles": [[a.edge, a.s, a.sense] for a in (self.front, self.rear)]}
 
     def restore(self, state):
@@ -180,6 +186,8 @@ class Rail:
             raise ValueError("axle off the rails")
         lift = Lift()
         lift.restore(state["lift"])
+        freight = Freight.restore(state.get("freight"))
         self.switches, self.lift, self.front, self.rear = switches, lift, front, rear
+        self.freight = freight
         self.speed, self.braked = float(state["speed"]), bool(state["braked"])
         self.notice, self.shown, self.last = "", 0, None

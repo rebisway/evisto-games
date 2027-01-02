@@ -24,6 +24,7 @@ class Lift:
         self.motion = 0                         # 1 going up, -1 going down
         self.last = "low"                       # landing it left last
         self.winch, self.laden = Winch(), False  # what drives it, whether the wagon is aboard
+        self.hold = ""                          # why what is aboard is not ready to be lifted
 
     @property
     def floor(self):
@@ -115,7 +116,7 @@ class Lift:
             return "there"
         if loose:
             return "loose"
-        why = self.winch.why(way, self.laden)
+        why = self.hold or self.winch.why(way, self.laden)
         if why:
             return why
         if self.floor != "between":

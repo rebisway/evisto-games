@@ -4,7 +4,7 @@ TILE, TILE_LIT = "assets/tile.png", "assets/tile_lit.png"
 KEY = "assets/key.png"
 BANNER, NOTEBOOK = "assets/banner.png", "assets/notebook.png"
 ICONS = ("continue", "new", "help", "quit", "resume", "save", "load", "title", "back",
-         "place", "next", "turn", "remove", "undo", "more", "less", "close")
+         "place", "next", "turn", "remove", "undo", "more", "less", "close", "brake")
 
 
 def icon(ui, name, center, side):

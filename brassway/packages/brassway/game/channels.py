@@ -14,6 +14,7 @@ CHANNELS = {
     "test.lift.floor": "note", "test.lift.state": "note", "test.lift.height": "number", "test.lift.locked": "switch",
     "test.cargo.location": "note",
     "test.winch.parts": "number",
+    "test.cart.x": "number", "test.cart.z": "number", "test.nacelle": "note", "test.chocked": "switch", "test.cart.braked": "switch",
     "test.player.vehicle": "note", "test.player.seat": "note",
     "test.camera.x": "number", "test.camera.y": "number", "test.camera.z": "number",
     "test.camera.jump": "number",       # largest move of the eye between two frames since the last placement
@@ -95,6 +96,10 @@ def publish(game, ui):
     ui.shared["test.lift.locked"] = rail.lift.locked
     ui.shared["test.cargo.location"] = rail.cargo
     ui.shared["test.winch.parts"] = len(rail.lift.winch.fitted)
+    ui.shared["test.cart.x"], ui.shared["test.cart.z"] = (round(v, 2) for v in rail.freight.cart[:2])
+    ui.shared["test.cart.braked"] = rail.freight.braked
+    ui.shared["test.nacelle"] = rail.freight.nacelle
+    ui.shared["test.chocked"] = rail.freight.chocked
     ui.shared["test.menu"] = game.menu.screen
     ui.shared["test.build.on"] = game.building.on
     ui.shared["test.build.part"] = game.building.part

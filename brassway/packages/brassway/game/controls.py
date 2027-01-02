@@ -1,13 +1,16 @@
 """Action on what the reticle points at."""
 import math
 
-from ..sim.aim import CALLS, CONTROLS, aimed
+from ..physics import cart
+from ..physics.body import WORLD
+from ..sim.aim import CALLS, CONTROLS, REACH, aimed, ray_box
 from ..sim.clock import STEP
 from .building import LESS, MORE, REMOVE, TURN
 
 ACT = "e"               # interaction key; the left button does the same while the mouse is captured
 LIFT = "f"              # request of the seated rider to the lift
 NOTEBOOK = "c"
+SHOE = LIFT             # the same key sets the brake of the hand cart, on foot
 HANDS = 3.              # metres from a pushed part within which the push goes on
 
 
@@ -38,6 +41,14 @@ def interact(game, ui):
         simulation.board(simulation.alpha)
     elif pressed and game.target == "winch":
         tend(game, "fit")
+    elif pressed and game.target == "chock":
+        if rail.speed:
+            rail.say("ride_rolling")
+        else:
+            rail.freight.chocked = not rail.freight.chocked
+    elif pressed and game.target == "nacelle":
+        why = rail.freight.handle_nacelle(rail.pose()[0], rail.speed, rail.cargo)
+        rail.say(why) if why else None
     elif pressed and game.target == "lever":
         rail.throw()
     elif pressed and game.target == "brake":
@@ -49,8 +60,14 @@ def interact(game, ui):
     for name in keys - game.winching if game.target == "winch" else ():
         tend(game, name)
     game.winching = keys
+    tie = strapping(game, ui)
+    if game.target == "nacelle" and tie:
+        why = rail.freight.strap()
+        rail.say(why) if why else None
     if not game.target and not ride and not busy:
         push_gauge(game, ui, held)
+    if not simulation.paused:
+        work_cart(game, ui, held, tie)
     return rail.push_side(player.position) if held and game.target == "wagon" and not ride else 0
 
 
@@ -70,6 +87,41 @@ def tend(game, order):
         lift.winch.change_falls()
     else:
         lift.winch.change_ratio(1 if order == "more" else -1)
+
+
+def strapping(game, ui):
+    """The strap key, once per press."""
+    down = ui.key_down(TURN)
+    pressed, game.strapping = down and not game.strapping, down
+    return ("falls",) if pressed else ()
+
+
+def work_cart(game, ui, held, tie):
+    """The hand cart: holding the action pushes it where one looks, the strap key ties or frees its crate."""
+    simulation, freight = game.simulation, game.simulation.rail.freight
+    player, (x, z, yaw) = simulation.player, freight.cart
+    eye = simulation.eye()
+    way = tuple(t - e for e, t in zip(eye, simulation.target()))
+    # A box about the cart and its crate
+    seen = not game.target and not simulation.ride and ray_box((eye[0] - x, eye[1], eye[2] - z), way,
+                                                                (-0.6, 0., -0.75), (0.6, 1.1, 0.75))
+    seen = seen is not None and seen is not False and seen <= REACH
+    if seen:
+        game.target = "cart"
+    down = ui.key_down(SHOE)
+    if down and not game.shoeing and seen:
+        freight.braked = not freight.braked
+    game.shoeing = down
+    if seen and held and freight.braked:
+        simulation.rail.say("cart_braked")
+    game.carting = not freight.braked and held and (seen or game.carting) and math.hypot(player.position[0] - x, player.position[2] - z) < HANDS
+    turn = max(-1., min(1., math.remainder(player.yaw - yaw, math.tau) * 1.5))
+    cart.follow(ui, WORLD, freight, cart.GAS if game.carting else 0., turn if game.carting else 0.)
+    if tie and seen:
+        freight.tied = not freight.tied
+        if freight.tied and freight.crate and math.dist((freight.crate[0], freight.crate[2]), (x, z)) > 0.5:
+            freight.tied = False
+            simulation.rail.say("crate_away")
 
 
 def push_gauge(game, ui, held):

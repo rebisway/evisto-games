@@ -1,0 +1,62 @@
+# Freight: nacelle on the wagon, strap, chock and hand cart. From application\:
+#   python tools/bridge.py ../games/brassway/probes/freight.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+set test.player.place "-1.4 0.9 3.2 0.0 -37.1"
+wait 60
+expect test.target nacelle
+shot {out}/fr_stand.png
+holdkeys e
+wait 4
+holdkeys
+wait 8
+expect test.nacelle wagon
+set test.player.place "1.5 0.9 4.2 -53.7 -19.3"
+wait 20
+expect test.target nacelle
+holdkeys r
+wait 4
+holdkeys
+wait 8
+shot {out}/fr_wagon.png
+set test.player.place "0.0 0.9 2.6 0.0 -50.4"
+wait 20
+expect test.target chock
+holdkeys e
+wait 4
+holdkeys
+wait 8
+expect test.chocked true
+shot {out}/fr_chock.png
+set test.player.place "-3 0.9 1.4 0.0 -33.3"
+wait 60
+expect test.target cart
+shot {out}/fr_cart.png
+holdkeys f
+wait 4
+holdkeys
+wait 8
+expect test.cart.braked true
+holdkeys e
+wait 40
+holdkeys
+expect test.cart.z 3
+shot {out}/fr_brake.png
+holdkeys f
+wait 4
+holdkeys
+wait 8
+channels {out}/c0.csv test
+holdkeys e
+wait 150
+channels {out}/c1.csv test
+shot {out}/fr_push.png
+set test.player.look "30 -25"
+wait 90
+holdkeys
+wait 60
+channels {out}/c2.csv test
+shot {out}/fr_after.png

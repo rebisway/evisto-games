@@ -12,7 +12,7 @@ LEATHER, LIT = (58, 38, 26), (112, 70, 32)
 CREAM = (255, 240, 206, 255)
 # Order of the icons in their sheet; game/art.py reads the same
 ICONS = ("continue", "new", "help", "quit", "resume", "save", "load", "title", "back",
-         "place", "next", "turn", "remove", "undo", "more", "less", "close")
+         "place", "next", "turn", "remove", "undo", "more", "less", "close", "brake")
 CELL = 96
 
 
@@ -156,6 +156,11 @@ def icon(name):
         line((50, 22), (50, 78), width=13)
     elif name == "less":
         line((22, 50), (78, 50), width=13)
+    elif name == "brake":           # a wheel and its shoe
+        draw.ellipse((14 * k, 22 * k, 70 * k, 78 * k), outline=CREAM, width=int(9 * k))
+        draw.ellipse((36 * k, 44 * k, 48 * k, 56 * k), fill=CREAM)
+        arc(-48, 48, 40)
+        line((84, 50), (92, 50))
     elif name == "close":
         line((28, 28), (72, 72), width=12)
         line((72, 28), (28, 72), width=12)

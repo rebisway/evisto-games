@@ -4,7 +4,7 @@ from ..sim.mission import gauge
 from ..sim.winch import MOTOR_TORQUE, PARTS as WINCH_PARTS
 from . import art
 from .building import BUILD, LESS, MORE, NEXT, REMOVE, TURN, UNDO
-from .controls import ACT
+from .controls import ACT, SHOE
 
 SHAPE = 0.55            # height of the overlay for a width of 1, the shape of the view
 INK, SHADE = "#FFF3D6", "#1D1712CC"
@@ -17,6 +17,13 @@ def prompt(tr, rail, position, target):
     if target == "winch":
         missing = WINCH_PARTS[len(rail.lift.winch.fitted):]
         return tr("fit", tr("winch_" + missing[0])) if missing else tr("winch_ready")
+    if target == "chock":
+        return tr("chock_remove" if rail.freight.chocked else "chock_set")
+    if target == "nacelle":
+        return tr("nacelle_" + ("load" if rail.freight.nacelle == "stand" else
+                                "hangar" if rail.cargo == "high" else "unload"))
+    if target == "cart":
+        return tr("cart_braked" if rail.freight.braked else "cart_push")
     if target == "lever":
         return tr("lever_" + rail.switches["points"])
     if target == "brake":
@@ -131,10 +138,16 @@ def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
             ruler = reading(tr, simulation.assembly, game.reading)
             banner(ui, " · ".join(filter(None, (ruler, text))), middle[1] - 5, "" if why else ACT)
         elif target:
+            if target == "cart":
+                tiles(ui, tr, ((TURN, "turn", "untie" if rail.freight.tied else "tie"),
+                               (SHOE, "brake", "release" if rail.freight.braked else "brake")), 6)
+            if target == "nacelle" and rail.freight.nacelle == "wagon":
+                tiles(ui, tr, ((TURN, "turn", "untie" if rail.freight.strapped else "tie"),), 6)
             if target == "winch":
                 winch_panel(ui, tr, rail.lift)
             banner(ui, prompt(tr, rail, simulation.player.position, target), middle[1] - 5,
-                   "" if target == "winch" and len(rail.lift.winch.fitted) == len(WINCH_PARTS) else ACT)
+                   "" if target == "winch" and len(rail.lift.winch.fitted) == len(WINCH_PARTS)
+                   or target == "cart" and rail.freight.braked else ACT)
         if game and game.notebook:
             notebook(ui, tr, simulation, high)
         if building and building.on:

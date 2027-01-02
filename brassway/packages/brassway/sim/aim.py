@@ -1,6 +1,7 @@
 """What the reticle points at. Pure geometry: a ray against the targets and the walls."""
 import math
 
+from .freight import STAND
 from .level import BOXES, LANDING
 from .rail import LENGTH, TALL, WIDTH
 
@@ -23,6 +24,12 @@ CALLS = {f"call_{name}": ((-2.6, y + 1.05, z - 0.15), (-2.3, y + 1.4, z + 0.15))
 
 # The winch beside the lift, on the ground
 WINCH_BOX = ((-5.5, 0., 26.8), (-3.5, 1.1, 28.7))
+
+
+# The chock and the nacelle, in the frame of the wagon
+CHOCK_BOX = ((-0.5, 0., -1.15), (0.5, 0.48, -0.9))
+NACELLE_BOX = ((-0.35, 0.7, 0.15), (0.35, 1.25, 0.9))
+STAND_BOX = ((STAND[0] - 0.35, 0., STAND[1] - 0.4), (STAND[0] + 0.35, 0.75, STAND[1] + 0.4))
 
 
 def ray_box(origin, direction, low, high):
@@ -52,7 +59,13 @@ def aimed(eye, target, rail, riding=False):
 
     hits = [(ray_box(eye, direction, *LEVER_BOX), "lever"),
             (ray_box(local_eye, local_way, *BRAKE_BOX), "brake")]
+    freight = rail.freight
+    if freight.nacelle == "wagon":
+        hits.append((ray_box(local_eye, local_way, *NACELLE_BOX), "nacelle"))
+    elif freight.nacelle == "stand":
+        hits.append((ray_box(eye, direction, *STAND_BOX), "nacelle"))
     if not riding:
+        hits.append((ray_box(local_eye, local_way, *CHOCK_BOX), "chock"))
         hits.append((ray_box(local_eye, local_way, *WAGON_BOX), "wagon"))
         hits += [(ray_box(local_eye, local_way, *box), "step") for box in STEP_BOXES]
     hits.append((ray_box(eye, direction, *WINCH_BOX), "winch"))

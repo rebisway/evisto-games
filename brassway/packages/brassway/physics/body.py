@@ -5,7 +5,7 @@ from ..sim.aim import LEVER, WINCH_BOX
 from ..sim.build.parts import CHASSIS
 from ..sim.level import BOXES, HEIGHT, RADIUS, STEP_UP
 from ..sim.rail import LENGTH, TALL, WIDTH
-from . import props, winch
+from . import cart, props, winch
 from .platform import platform
 
 WORLD, WALKER, WAGON = "brassway", "walker", "wagon"
@@ -49,6 +49,7 @@ class Body:
         ui.physics_spawn(WORLD, "winch", ("box", 1., 0.9, 1.1), [(x - 0.45, 0.45, (low[2] + high[2]) / 2)],
                          motion="static")
         winch.spawn(ui, WORLD)
+        cart.spawn(ui, WORLD)
         props.spawn(ui, WORLD)
         ui.physics_character(WORLD, WALKER, at=position, radius=RADIUS, height=HEIGHT, step=STEP_UP)
 
