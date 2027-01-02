@@ -4,7 +4,7 @@ import math
 from ...render.geometry import BRASS, IRON, PAINT
 from ..palette import DARK, GOLD
 
-X, Y, Z = -4.05, 3.05, 14.6
+X, Y, Z = -4.05, 3.05, 19.0
 INK = "#1C1A18"
 
 
