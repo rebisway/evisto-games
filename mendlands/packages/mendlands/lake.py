@@ -30,6 +30,7 @@ DILUTE = .03, .06           # part of the taint which goes in a day, and what a 
 BED_TAINT, BED_MUD = .16, .06       # the same for each filter bed
 BEDS = 3                    # filter beds which count
 NEAR = 14.                  # metres from the shore to a filter bed
+RUNS, FAR = 2., 600.         # metres the water of an open stream goes on in a tick when it is let out, and where it is surely off the map
 FISH = .65                  # quality the fish need
 
 
@@ -44,6 +45,7 @@ class Lake(Ground):
         self.planted = {}               # days since each piece of the shore was planted, then each one of the stream
         self.mud, self.taint, self.air = MUD, TAINT, STILL
         self.good = self.best = 0.      # days in a row with a good and with a very good water
+        self.ran = 0.                   # metres the water has gone down the open stream
         self.news = None
         rough = noise(nature.seed + 1)
         self.spots = [(here.SPRING[0] + 1.7 * math.sin(a), here.SPRING[1] + 1.7 * math.cos(a)) for a in (.8, 2.4, 3.9, 5.5)]
@@ -163,6 +165,8 @@ class Lake(Ground):
         """One tick, which ends at this minute, `rain` being how heavy it is. True when the water has risen."""
         grew = False
         self.terrain.flowing = bool(here.BROOK) and self.linked and self.full
+        if self.terrain.flowing:
+            self.ran = min(FAR, self.ran + RUNS)
         for n, age in self.planted.items():
             if age < GROWS:
                 self.planted[n] = age + days
@@ -212,10 +216,10 @@ class Lake(Ground):
 
     def pack(self):
         return [self.ordered, sorted(self.opened), sorted(self.dug), sorted(self.firm), sorted(self.planted.items()),
-                self.mud, self.taint, self.air, self.good, self.best]
+                self.mud, self.taint, self.air, self.good, self.best, self.ran]
 
     def restore(self, saved):
-        self.ordered, opened, dug, firm, planted, self.mud, self.taint, self.air, self.good, self.best = saved
+        self.ordered, opened, dug, firm, planted, self.mud, self.taint, self.air, self.good, self.best, *ran = saved
         self.opened, self.dug, self.firm, self.planted = set(opened), set(dug), set(firm), dict(planted)
         if not self.opened <= set(range(SOURCE)) or not self.dug | self.firm <= set(range(len(here.OUTLET))) or not self.planted.keys() <= set(range(BANKS + len(here.OUTLET) * bool(here.BROOK))):
             raise ValueError("Unknown lake")
@@ -223,6 +227,7 @@ class Lake(Ground):
             self.quicken(n)
         self.nature.refresh()
         self.terrain.flowing = bool(here.BROOK) and self.linked and self.full
+        self.ran = ran[0] if ran else FAR * self.terrain.flowing         # older games did not keep it
 
     def grow_old(self):
         """A game saved before the lake had works: its water was clear."""

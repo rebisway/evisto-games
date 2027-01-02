@@ -29,6 +29,7 @@ START_PLACES = ()           # what already stands: kind, x, z, turn
 START_KITS = 0              # mechanical kits
 ANNEXES = {}                # no hall to use again, see halls.py
 STREAM_HELD = "scrap_wood", 4       # what holds the banks of a piece of it, and kg
+MOUNTAIN, MOUNTAIN_KG, DITCHES = None, 0, ()        # no landfill, see mountain.py and leachate.py
 HOIST = False               # no old tank
 # middle of each slope to hold, and the direction which climbs; the last one is a stretch of the stream, which is only studied
 SLOPES = (306., 215., math.pi / 2), (202., 196., -math.pi / 2), (272., 300., math.pi / 2), (246., 232., -1.2)

@@ -14,9 +14,9 @@ move 960 788
 wait 10
 click 960 788
 wait 30
-move 960 708
+move 960 640
 wait 10
-click 960 708
+click 960 640
 wait 60
 channels "{out}/values.txt" asked
 shot {out}/question.png
@@ -25,9 +25,9 @@ channels "{out}/values.txt" waited
 key escape
 wait 60
 channels "{out}/values.txt" kept
-move 960 708
+move 960 640
 wait 10
-click 960 708
+click 960 640
 wait 60
 key enter
 wait 60

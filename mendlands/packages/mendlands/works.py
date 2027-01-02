@@ -52,7 +52,8 @@ class Plain:
         away, _, bed, _ = along(self.points, x, z)
         if away < BANK[1] + 8:          # the cutting of the canal
             top = max(y, bed + .8)
-            y = bed + (top - bed) * smooth(*BANK, away)
+            carved = bed + (top - bed) * smooth(*BANK, away)
+            y = min(y, carved) if math.dist((x, z), here.POND) < 26 else carved         # the basin keeps its depth
             bare = max(bare, 1 - smooth(1.8, 3.6, away))
         return y, bare
 

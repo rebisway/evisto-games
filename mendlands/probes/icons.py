@@ -1,7 +1,7 @@
 """Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
 import math
 
-from mendlands import models_animals, models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard, models_works
+from mendlands import models_animals, models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard, models_works, models_landfill
 from mendlands.agents import MOST
 from mendlands.game import Game, register
 from mendlands.nature_view import PLANT
@@ -196,6 +196,15 @@ def spade():
     shape.bar((-.16, -.72, 0), (.16, -.72, 0), .045, "wood", 12, 1.2)
     blade = slab(((-.22, .15), (.22, .15), (.21, .52), (0, .72), (-.21, .52)), .05, "tin", 1.3)
     return join((shape, (0, 0, 0), 1, rolled(2.5)), (blade, (0, 0, 0), 1, rolled(2.5)))
+
+
+def pickaxe():
+    shape = Shape().bar((0, -.72, 0), (0, .55, 0), .05, "wood", 12, 1.2)
+    shape.box((0, .48, 0), (.18, .20, .16), "steel", tone=1.1)
+    for side in (-1, 1):
+        shape.bar((side * .06, .50, 0), (side * .42, .42, 0), .065, "steel", 10, 1.2, end=.05)
+        shape.bar((side * .42, .42, 0), (side * .68, .24, 0), .05, "steel", 10, 1.2, end=.01)
+    return join((shape, (0, 0, 0), 1, rolled(-.5)))
 
 
 def tools():
@@ -490,7 +499,20 @@ def tapis():
     return join((models_works.belt_piece(), (0, 0, 0), .5, straight), (models_waste.sheets(), (0, .50, -.55), .42, straight), (models_waste.planks(), (0, .50, .2), .40, straight), (models_yard.gravel(), (0, .50, .75), .6, straight))
 
 
-PAINT = {"battery": models_works.battery, "wheel": models_works.wheel, "belt": tapis, "nursery": tray, "slopes": bank, "reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+def landfill():
+    """A mountain of waste."""
+    shape = Shape().loft((0, 0, 0), ((0, .95, .75), (.35, .74, .58), (.75, .40, .32), (1.0, .10, .08)), "mud", sides=18, rough=.10, seed=6, tone=.9)
+    return join((shape, (0, 0, 0), 1, straight), *((make(), at, size, straight) for make, at, size in ((models_waste.sack, (-.45, .30, .42), .55), (models_waste.cartons, (.35, .26, .46), .5), (models_waste.sack, (.10, .62, .28), .5), (models_landfill.junk, (-.05, .05, .68), .42), (models_waste.sheets, (.55, .55, .1), .3))))
+
+
+def ditch():
+    """A ditch lined with gravel, and the black thread which runs in it."""
+    shape = Shape().sheet(lambda u, v: (1.5 * u - .75, .42 - .40 * math.exp(-((u - .5) / .17) ** 2) + .02 * math.sin(9 * v), .8 - 1.6 * v), 20, 12, "mud", 1.2)
+    shape.sheet(lambda u, v: (.44 * u - .22 + .06 * math.sin(5 * v), .09 + .06 * (2 * u - 1) ** 2, .8 - 1.6 * v), 8, 14, "gravel", 1.1)
+    return shape.sheet(lambda u, v: (.16 * u - .08 + .06 * math.sin(5 * v), .135, .8 - 1.6 * v), 4, 14, "oil", 1.)
+
+
+PAINT = {"pickaxe": pickaxe, "compost": models_landfill.compost, "composter": models_landfill.composter, "vault": models_landfill.vault, "lookout": models_landfill.lookout, "mountain": landfill, "ditches": ditch, "battery": models_works.battery, "wheel": models_works.wheel, "belt": tapis, "nursery": tray, "slopes": bank, "reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "menu": planks, "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,

@@ -25,6 +25,7 @@ SOILED_SIZE = 8, 6          # pieces along x and z
 LEAKS = ((-11., -6., 1.05, 7.5), (6., 7., 1., 8.), (13., -7., .95, 6.5), (-13., 9., .8, 5.))    # x, z, strength and reach of the old drums, from its middle
 EARTH = 32                  # kg of soiled earth of a piece
 FUEL_DEPOT = 198., 322., 1.6        # x, z and turn of what has soiled it
+MOUNTAIN, MOUNTAIN_KG, DITCHES = None, 0, ()        # no landfill, see mountain.py and leachate.py
 HOIST = False               # no old tank
 SLOPES = REFUGES = ()       # no slope to hold, no place where the forest is still alive
 START_STOCK = {"scrap_wood": 40, "scrap_metal": 30, "gravel": 40}       # kg

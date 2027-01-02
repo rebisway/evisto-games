@@ -98,31 +98,46 @@ float swell(vec2 p, float time, float size)
     return 0.60 * kept(p * 0.55 + vec2(0.16, 0.10) * time, size * 0.55) + 0.28 * kept(p.yx * 1.7 - vec2(0.21, -0.13) * time, size * 1.7)
          + 0.12 * kept(p * 4.6 + vec2(-0.33, 0.27) * time, size * 4.6);
 }
-// Running water, see lake_view.py: uv holds its side, from 10 to 12, and the metres it has run
-vec4 stream(vec3 position, float full, vec2 uv, float deep)
+// Running water, see lake_view.py: uv holds its side, from 10 to 12, and the seconds it has run, so that it draws out where it is fast
+vec4 stream(vec3 position, float full, float rough, vec2 uv, float deep)
 {
     float side = uv.x - 11.0, time = param[3].w, size = max(length(fwidth(position)), 1e-3);
-    vec2 run = vec2(side * 1.3, uv.y * 0.55 - 2.4 * time);
+    vec2 run = vec2(side * 1.3, 1.4 * (uv.y - time));
     float threads = kept(run * vec2(2.2, 0.8), size), drops = kept(run * vec2(5.0, 2.4) + 7.0, 2.4 * size);
-    float foam = smoothstep(0.42, 0.68, 0.6 * threads + 0.4 * drops);
+    float foam = smoothstep(0.50 - 0.08 * rough, 0.72 - 0.04 * rough, 0.6 * threads + 0.4 * drops);
     float edge = 1.0 - smoothstep(0.55, 1.0, abs(side) + 0.7 * (threads - 0.5));
     vec3 color = mix(vec3(0.10, 0.20, 0.22), vec3(0.95, 0.98, 1.0), 0.25 + 0.75 * foam) * (0.55 + 0.45 * cast_()) * sqrt(SUNLIGHT / vec3(1.56, 1.34, 1.02) * 0.8 + 0.1 * SKYLIGHT);
-    return vec4(hazy(screen(color * color * 1.5), deep).rgb, clamp(full * edge * (0.45 + 0.55 * foam), 0.0, 1.0));
+    return vec4(hazy(screen(color * color * 1.5), deep).rgb, clamp(full * edge * mix(0.08 + 0.55 * foam, 0.45 + 0.55 * foam, rough), 0.0, 1.0));
 }
-// Still water: its bottom through a depth of uv.x metres, the sky and the trees of its banks on it.
+// The swell carried by a current, in m/s: two pictures of it drift in turn, each one starting again while the other is seen
+float ripples(vec2 p, float size)
+{
+    return 0.62 * kept(p, size) + 0.38 * kept(p.yx * 2.9, size * 2.9);
+}
+float carried(vec2 p, vec2 current, float time, float size)
+{
+    float one = fract(time / 2.4), two = fract(time / 2.4 + 0.5), share = abs(2.0 * one - 1.0);
+    return mix(ripples(1.5 * (p - 2.4 * one * current), 1.5 * size), ripples(1.5 * (p - 2.4 * two * current) + 17.0, 1.5 * size), share);
+}
+// Still water, or the one of an open stream, whose normal leans by its current: its bottom through a depth of uv.x metres, the sky and the trees of its banks on it.
 // param[1].y: 1 when image1 holds its mirror; param[1].z: 1 without the reeds of the pond, else how muddy it is, up to 0.447; param[3]: place of the eye, then the time
 vec4 water(vec3 position, vec3 normal, vec2 uv, float deep)
 {
     if (uv.x > 9.0)
-        return stream(position, length(normal), uv, deep);
+        return stream(position, normal.y, normal.x, uv, deep);
     float mud = param[1].z < 0.5 ? param[1].z / 0.447 : 0.0;
     vec3 way = normalize(position - param[3].xyz);
     vec2 place = position.xz;
     float time = param[3].w, size = max(length(fwidth(place)), 1e-4), depth = max(uv.x, 0.0), sun = uv.y * cast_();
-    float step_ = max(0.10, 1.5 * size), here = swell(place, time, size);
-    vec2 climb = vec2(swell(place + vec2(step_, 0.0), time, size), swell(place + vec2(0.0, step_), time, size)) - here;
+    float step_ = max(0.10, 1.5 * size), pace = length(normal.xz);
+    bool runs = pace > 0.02;
+    float here = runs ? carried(place, normal.xz, time, size) : swell(place, time, size);
+    vec2 climb = (runs ? vec2(carried(place + vec2(step_, 0.0), normal.xz, time, size), carried(place + vec2(0.0, step_), normal.xz, time, size))
+                       : vec2(swell(place + vec2(step_, 0.0), time, size), swell(place + vec2(0.0, step_), time, size))) - here;
     // gusts wrinkle some places and leave the others flat
     float calm = (1.0 - 0.75 * smoothstep(0.05, 0.5, size)) * mix(0.25, 1.35, smoothstep(0.38, 0.62, kept(place * 0.09 + 0.02 * time, 0.02)));
+    if (runs)
+        calm = (1.0 - 0.6 * smoothstep(0.05, 0.5, size)) * (1.0 + 1.2 * min(pace, 2.5));
     vec3 n = normalize(vec3(-climb.x / step_ * RIPPLE * calm, 1.0, -climb.y / step_ * RIPPLE * calm));
 
     // the bottom, moved by the waves, then the colour of the water over it

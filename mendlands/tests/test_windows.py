@@ -66,16 +66,16 @@ class WindowsTest(unittest.TestCase):
 
     def test_seed_taken(self):
         self.game.open(self.town.depot)
-        self.click(60, 532)
+        self.click(60, 512)
         self.assertEqual(next(iter(self.town.nature.seeds)), self.game.planting)
         self.assertIsNone(self.game.opened)
 
     def test_tool_followed(self):
         self.game.open(self.town.depot)
-        self.click(50, 342)
+        self.click(50, 322)
         self.assertIs(self.town.depot, self.game.opened)        # nobody has it
         self.town.tools[next(iter(self.town.tools))] = 1
-        self.click(50, 342)
+        self.click(50, 322)
         self.assertEqual(("agent", 1), self.game.chosen)
 
 

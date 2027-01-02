@@ -55,6 +55,7 @@ def look_after():
         x, z = rng.uniform(210, 430), rng.uniform(300, 420)
         if rng.random() < .5 and terrain.cell(x, z) not in town.paths.closed and not town.nature.refusal(kind := rng.choice(("birch", "oak", "pine", "spruce", "bush")), x, z):
             town.nature.plant(kind, x, z, rng, rng.uniform(3, 18))
+    lake.ran = 600.
     lake.changes += 1
     lake.mud = lake.taint = .1
     for tick in range(6 * 720):

@@ -48,6 +48,7 @@ def look_after():
         near = min(math.dist((x, z), point[:2]) for point in here.OUTLET)
         if near < 45 and rng.random() < .8 - near / 70 and not town.nature.refusal(kind := rng.choice(("birch", "oak", "pine", "spruce", "bush")), x, z) and terrain.cell(x, z) not in town.paths.closed:
             town.nature.plant(kind, x, z, rng, rng.uniform(3, 18))
+    lake.ran = 600.
     lake.changes += 1
     slopes.changes += 1
     lake.mud = lake.taint = .1

@@ -6,7 +6,7 @@ from .workshop import Workshop
 
 BACK = .5               # part of the materials which are good again
 PART = .4               # part of the effort of the building
-EQUIPMENT = "storage", "sorting", "craft_shop", "market", "rain_sheet", "water_tower", "filter_bed", "solar", "battery"        # of the works, not of the life of the camp
+EQUIPMENT = "storage", "sorting", "craft_shop", "market", "rain_sheet", "water_tower", "filter_bed", "solar", "battery", "composter"        # of the works, not of the life of the camp
 
 
 class Removal(Place):

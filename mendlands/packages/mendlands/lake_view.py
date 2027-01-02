@@ -3,7 +3,7 @@ from array import array
 import math
 
 from . import models_forest, models_lake, models_market, models_works
-from .lake import SOURCE
+from .lake import FAR, RUNS, SOURCE
 from .land import PIECE, here
 from .shapes import THING
 from .turns import yaw
@@ -16,6 +16,9 @@ LONGEST = 46.               # metres of a stream
 DROP = .9                   # metres under the ground of the end of the outlet
 SPROUTED = 1.5              # days after which the plants hide the mulch
 BED, FULL, DEEP = 2.2, .20, .45     # metres from the middle of an open stream to its banks, of its water over the bed, and of the depth it shows
+SWIFT, SLOW, FAST = 10., .5, 4.4     # m/s of a water for a slope of 1, whose square root counts, the least and the most
+HEAD = 12                   # steps over which the front of a stream thins out
+FLOATS = 8                  # of a vertex
 LIFT = .09                  # metres of a stream above the ground
 
 
@@ -56,15 +59,31 @@ def brook(terrain):
     return [(x, z) for x, z in smooth if terrain.cell(x, z)]
 
 
-def bed_water(terrain, points):
-    """The water of an open stream: a flat band as wide as its bed, which never goes up, as deep as its uv tells."""
-    vertices, rows, y = array("f"), [], math.inf
+def levels(terrain, points):
+    """Altitude of the water of an open stream at each point: it never goes up."""
+    found, y = [], math.inf
+    for n, (x, z) in enumerate(points):
+        y = min(y, max(terrain.height(x, z) + FULL, terrain.water if n < 12 else -math.inf))
+        found.append(y)
+    return found
+
+
+def speeds(heights):
+    """m/s of the water at each point, from the slope a few metres around."""
+    last = len(heights) - 1
+    return [min(FAST, max(SLOW, SWIFT * math.sqrt(max(0., heights[max(0, n - 4)] - heights[min(last, n + 4)]) / (8 * STEP)))) for n in range(last + 1)]
+
+
+def bed_water(points, heights):
+    """The water of an open stream: a flat band as wide as its bed, as deep as its uv tells. Its normal leans by its speed, in m/s, slower along the banks."""
+    vertices, rows = array("f"), []
+    swift = speeds(heights)
     last = len(points) - 1
     for n, (x, z) in enumerate(points):
         (ax, az), (bx, bz) = points[max(0, n - 1)], points[min(last, n + 1)]
         size = math.hypot(bx - ax, bz - az) or 1.
-        y = min(y, max(terrain.height(x, z) + FULL, terrain.water if n < 12 else -math.inf))
-        rows.append([(x + side * BED * (bz - az) / size, y, z - side * BED * (bx - ax) / size, 0, 1, 0, DEEP * (1 - side * side), 1.) for side in (-1, -.5, 0, .5, 1)])
+        dx, dz = (bx - ax) / size, (bz - az) / size
+        rows.append([(x + side * BED * dz, heights[n], z - side * BED * dx, swift[n] * (1 - .7 * side * side) * dx, 1, swift[n] * (1 - .7 * side * side) * dz, DEEP * (1 - side * side), 1.) for side in (-1, -.5, 0, .5, 1)])
     for one, two in zip(rows, rows[1:]):
         for k in range(4):
             for corner in (one[k], two[k], two[k + 1], one[k], two[k + 1], one[k + 1]):
@@ -72,25 +91,42 @@ def bed_water(terrain, points):
     return vertices
 
 
-def ribbon(terrain, points, start=None, wide=(.28, .75), lift=LIFT):
-    """A stream along these points. `start` is the altitude it falls from. The length of the normal is how much water there is."""
+def until(vertices, count, front, sink):
+    """What a front which has reached this many steps has covered of a stream made of `count` vertices for each. It sinks into the ground there."""
+    steps = min(int(front), len(vertices) // (FLOATS * count))
+    shown = vertices[:steps * count * FLOATS]
+    for n in range(max(0, steps - HEAD) * count, steps * count):
+        late = .7 * (1 - shown[n * FLOATS + 6] / DEEP) if sink else 0.        # the sides come after the middle
+        thin = min(1., max(0., (n // count + (0, 1, 1, 0, 1, 0)[n % 6] + HEAD - front) / HEAD + late * (n // count + HEAD > front)))
+        shown[n * FLOATS + 1] -= sink * thin * thin
+        if not sink:
+            shown[n * FLOATS + 4] *= 1 - thin
+    return shown
+
+
+def ribbon(terrain, points, start=None, wide=(.28, .75), heights=None):
+    """The foam of a stream along these points, at these altitudes if they are known. `start` is the altitude it falls from.
+    Its normal tells how rough and how much water there is, its uv the seconds the water has run."""
     vertices, corners, along, y = array("f"), [], 0., start
-    last = len(points) - 1
+    last, pace = len(points) - 1, speeds(heights) if heights else None
     for n, (x, z) in enumerate(points):
         a, b = points[max(0, n - 1)], points[min(last, n + 1)]
         dx, dz = b[0] - a[0], b[1] - a[1]
         size = math.hypot(dx, dz) or 1.
-        ground = terrain.height(x, z) + lift
+        ground = heights[n] + .03 if heights else terrain.height(x, z) + LIFT
         former = y if y is not None else ground
         y = ground if start is None else max(ground, start - .55 * (STEP * n) ** 2)      # it falls freely until it meets the ground
-        along += math.hypot(STEP, former - y)
+        far = math.hypot(STEP, former - y)
+        swift = pace[n] if heights else min(FAST, max(SLOW, SWIFT * math.sqrt(max(0., former - y) / far)))
+        along += far / swift
+        rough = min(1., max(0., (swift - .8) / 1.6))
         half = wide[0] + (wide[1] - wide[0]) * min(1., n * STEP / 9)
         left = min(1., (last - n) * STEP / 6 + .02)
-        corners.append([(x + side * half * dz / size, y - .03 * abs(side), z - side * half * dx / size, side, along, left) for side in (-1, 0, 1)])
+        corners.append([(x + side * half * dz / size, y - .03 * abs(side), z - side * half * dx / size, side, along, left, rough) for side in (-1, 0, 1)])
     for one, two in zip(corners, corners[1:]):
         for k in (0, 1):
-            for x, y, z, side, far, left in (one[k], two[k], two[k + 1], one[k], two[k + 1], one[k + 1]):
-                vertices.extend((x, y, z, 0, left, 0, 11 + side, far))
+            for x, y, z, side, ran, left, rough in (one[k], two[k], two[k + 1], one[k], two[k + 1], one[k + 1]):
+                vertices.extend((x, y, z, rough, left, 0, 11 + side, ran))
     return vertices
 
 
@@ -98,6 +134,7 @@ class LakeView:
     def __init__(self):
         self.streams = {}           # by name: mesh, and the state it was made for
         self.body = None            # mesh of the water of an open stream
+        self.whole, self.front = None, None     # vertices of its water and of its foam, and the steps they are shown to
         self.shown, self.kept = None, []
 
     def forget(self):
@@ -137,8 +174,8 @@ class LakeView:
             self.kept = [({"model": make, "transforms": places, "color": THING, "params": (1, 0, 0, 0), "pick": False}, None) for make, places in groups.items()]
         return self.kept
 
-    def waters(self, ui, town, eye, sees, time):
-        """The elements of the streams, once the water runs."""
+    def waters(self, ui, town, eye, sees, time, part=1.):
+        """The elements of the streams, once the water runs, `part` being how much of the next tick has gone by."""
         terrain, lake, found = town.terrain, town.lake, []
         wanted = []
         if lake.runs:
@@ -152,12 +189,11 @@ class LakeView:
                     made = ribbon(terrain, downhill(terrain.height, x + .3, z + .5, 14., terrain.water - .1), wide=(.22, .4))
                 elif name == "stream":
                     points = brook(terrain)
-                    made = ribbon(terrain, points, wide=(1.1, 1.3), lift=FULL + .03)
-                    body = bed_water(terrain, points)
+                    heights = levels(terrain, points)
+                    made, body = ribbon(terrain, points, wide=(1.1, 1.3), heights=heights), bed_water(points, heights)
+                    self.whole, self.front = (body, made), None
                     if self.body is None:
                         self.body = ui.mesh_upload(body)
-                    else:
-                        ui.mesh_update(self.body, body)
                 else:
                     points = downhill(terrain.height, x + 1.2 * math.sin(ahead()), z + 1.2 * math.cos(ahead()), LONGEST)
                     made = ribbon(terrain, [(x + .5 * math.sin(ahead()), z + .5 * math.cos(ahead())), *points], terrain.height(x, z) - DROP - .1)
@@ -168,9 +204,19 @@ class LakeView:
                 self.streams[name] = mesh, (lake, state)
             if sees(x, terrain.height(x, z) - 6, z, 190. if name == "stream" else 22.):
                 if name == "stream":
+                    self.follow(ui, mesh, lake, part)
                     found.append({"mesh": self.body, "color": WATER.format(0, round(MUDDY * lake.mud)), "params": (*eye, time % 3600), "pick": False, "shadow": False})
                 found.append({"mesh": mesh, "color": FALLING, "params": (*eye, time % 3600), "blend": True, "pick": False, "shadow": False})
         return found
+
+    def follow(self, ui, foam, lake, part):
+        """The meshes of the open stream as far as its water has gone: whole, once and for all, after a while."""
+        front = math.inf if lake.ran >= FAR else max(1., (lake.ran - RUNS * (1 - part)) / STEP)
+        if front != self.front:
+            body, streaks = self.whole
+            ui.mesh_update(self.body, body if front == math.inf else until(body, 24, front, FULL + .1))
+            ui.mesh_update(foam, streaks if front == math.inf else until(streaks, 12, front, 0.))
+            self.front = front
 
 
 def lake_skin(skin, lake):

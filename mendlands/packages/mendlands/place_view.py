@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_energy, models_forest, models_garden, models_lake, models_machine_yard, models_market, models_pen, models_waste, models_water, models_works, models_yard
+from . import models_energy, models_forest, models_garden, models_lake, models_landfill, models_machine_yard, models_market, models_pen, models_waste, models_water, models_works, models_yard
 from .garden import STAGES as GROWN, Garden
 from .herds import BUNDLE, Pen
 from .nursery import STAGES as TRAY_LOOKS, Nursery
@@ -17,13 +17,13 @@ PIECE = 20              # kg shown by a piece in a storage area, 10 in the boxes
 TINT = .55              # of what is pointed at, see things.py
 # model, height of a layer, distance between two pieces of a layer
 PILES = {"mixed_waste": (models_waste.sack, .34, .5), "scrap_wood": (models_waste.planks, .17, .3), "scrap_metal": (models_waste.sheets, .12, .3),
-         "gravel": (models_yard.gravel, .22, .46), "organic_waste": (models_yard.organic, .22, .46), "scrap_glass": (models_yard.glass_crate, .28, .5),
+         "gravel": (models_yard.gravel, .22, .46), "organic_waste": (models_yard.organic, .22, .46), "compost": (models_landfill.compost, .22, .46), "scrap_glass": (models_yard.glass_crate, .28, .5),
          "scrap_plastic": (models_yard.plastic, .36, .5), "scrap_rubber": (models_yard.tyres, .5, .5), "inert_residue": (models_yard.residue, .26, .46),
          "board": (models_yard.board, .11, .34), "sand": (models_yard.sand, .22, .46), "charcoal": (models_yard.charcoal, .22, .46), "vegetables": (models_garden.vegetables, .27, .5),
          "soiled_earth": (models_market.soiled_earth, .45, .55)}
 LONG = "scrap_wood", "scrap_metal", "board"     # laid side by side, by two
 BAY = 12                # pieces of one kind in a bay of a storage area
-MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market, models_lake, models_machine_yard, models_pen, models_energy, models_forest, models_works) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
+MAKERS, STAKES = ({kind: getattr(models, start + kind) for models in (models_yard, models_water, models_garden, models_market, models_lake, models_machine_yard, models_pen, models_energy, models_forest, models_works, models_landfill) for kind in PLANS if hasattr(models, start + kind)} for start in ("", "stakes_"))
 BETTER = {kind: getattr(models, "better_" + kind) for models in (models_yard, models_water) for kind in IMPROVEMENTS if hasattr(models, "better_" + kind)}
 
 
@@ -125,6 +125,22 @@ def hall_pieces(held):
             yield kind, -1.9 + .95 * column, .2 + .8 * PILES[kind][1] * n, 1.75, math.pi / 2 if kind in LONG else n * 1.3, .55
 
 
+def composter_pieces(held):
+    """What rots in the first two bays, and what is ready in the last one."""
+    for n in range(min(8, math.ceil(held.get("organic_waste", 0) / 18))):
+        yield "organic_waste", -1.35 + 1.3 * (n % 2), .12 + .22 * (n // 2), -.1, 1.3 * n, 1.
+    for n in range(min(5, math.ceil(held.get("compost", 0) / 15))):
+        yield "compost", 1.35, .12 + .2 * n, -.1, 1.7 * n, 1.05
+
+
+def vault_pieces(held):
+    """The drums and the bags it keeps, under its roof."""
+    for n in range(min(18, math.ceil(held.get("soiled_earth", 0) / 60))):
+        yield "soiled_earth", -1.9 + .55 * (n % 6), .25 + .45 * (n // 12), -.55 + .6 * (n // 6 % 2), 1.3 * n, .8
+    for n in range(min(8, math.ceil(held.get("inert_residue", 0) / 40))):
+        yield "inert_residue", 1.55 + .45 * (n % 2), .25 + .26 * (n // 4), -.55 + .55 * (n // 2 % 2), n * 1.1, .8
+
+
 def site_pieces(held):
     """The materials brought to a site, in front of it."""
     for column, (kind, kg) in enumerate(held.items()):
@@ -149,7 +165,7 @@ class PlaceView:
             for number, place in enumerate(places[1:], 1):
                 going = next((other for other in places if isinstance(other, Removal) and other.target is place), None)
                 self.add(terrain, place, places.index(place.target) if isinstance(place, (Works, Removal)) else number, going)
-                if place.built and place.kind not in ("works", "removal", "garden", "pen", "filter_bed", "gantry", "nursery", "recycler", "mechanic", "quarters", "battery", "wheel"):
+                if place.built and place.kind not in ("works", "removal", "garden", "pen", "filter_bed", "gantry", "nursery", "recycler", "mechanic", "quarters", "battery", "wheel", "composter", "vault", "lookout"):
                     casters.append((place.kind, place.x, place.z, 1.))
             self.kept += things.shadows(ui, terrain, casters)
         return self.kept
@@ -159,7 +175,7 @@ class PlaceView:
         for name, make, share in looks(place, going):
             self.kept.append((element(name, make, share, place, floor), what))
         groups = {}
-        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces, "recycler": hall_pieces, "mechanic": hall_pieces, "market": market_pieces, "garden": garden_pieces, "pen": pen_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
+        pieces = {"storage": storage_pieces, "sorting": sorting_pieces, "craft_shop": shop_pieces, "recycler": hall_pieces, "mechanic": hall_pieces, "composter": composter_pieces, "vault": vault_pieces, "market": market_pieces, "garden": garden_pieces, "pen": pen_pieces}.get(place.kind, lambda held: ()) if place.built else site_pieces
         for kind, x, y, z, turn, scale in pieces(place.held):
             groups.setdefault(PILES[kind][0], array("f")).extend((*spot(place, x, floor + y, z + (place.plan.front if isinstance(place, Works) else 0)), scale, *yaw(place.turn + turn)))
         for make, x, y, z, turn, scale in crops(place) if place.built and isinstance(place, Garden) else fodder(place) if place.built and isinstance(place, Pen) else trays(place) if place.built and isinstance(place, Nursery) else ():

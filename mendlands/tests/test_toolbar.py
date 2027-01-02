@@ -6,11 +6,12 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
+from mendlands.land import LANDS, enter
 from mendlands.model import World
 from mendlands.places import TO_BUILD
 from mendlands.texts import TEXTS
 from mendlands.toolbar import COLUMNS, FREE, ICONS, ROWS, SHEET, STEP
-from mendlands.town_panel import BASIN, FAMILIES
+from mendlands.town_panel import BASIN, FAMILIES, kinds_of
 from mendlands.visit import VIEWS
 from mendlands.workshop import RECIPES
 
@@ -30,8 +31,11 @@ class ToolbarTest(unittest.TestCase):
         self.assertEqual(len(kinds), len(set(kinds)))
         self.assertLessEqual({*TO_BUILD, BASIN}, set(kinds))
         self.assertLessEqual({*FAMILIES, *kinds}, set(ICONS))
-        # the first buttons, the families, the places, what turns them, and the gaps
-        self.assertLess(STEP * (7 + len(FAMILIES) + max(len(kinds) for _, kinds in FAMILIES.values()) + 1) + 4 * 16, FREE - 130)
+        self.addCleanup(enter, LANDS[0])
+        for land in LANDS:
+            enter(land)
+            # the first buttons, the families, the places, what turns them, and the gaps
+            self.assertLess(STEP * (7 + len(FAMILIES) + max(len(kinds_of(family)) for family in FAMILIES) + 1) + 4 * 16, FREE - 130, land)
         for texts in TEXTS.values():
             self.assertLessEqual({name for name, _ in FAMILIES.values()}, texts.keys())
 

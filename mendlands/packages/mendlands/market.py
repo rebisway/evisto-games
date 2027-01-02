@@ -25,7 +25,7 @@ class Good:
 
 
 GOODS = {"board": Good(10, 5, 2), "scrap_wood": Good(10, 3, 1), "scrap_metal": Good(10, 6, 3), "gravel": Good(20, 2, 0), "charcoal": Good(10, 8, 3),
-         "vegetables": Good(10, 6, 3), "scrap_glass": Good(10, 0, 2), "scrap_plastic": Good(10, 0, 2), "scrap_rubber": Good(10, 4, 2),
+         "vegetables": Good(10, 6, 3), "compost": Good(10, 5, 2), "scrap_glass": Good(10, 0, 2), "scrap_plastic": Good(10, 0, 2), "scrap_rubber": Good(10, 4, 2),
          "meals": Good(10, 30, 0), "seeds": Good(5, 10, 0), "kit": Good(1, 20, 0), "energy": Good(20, 8, 0)}
 AWAY = "meals", "seeds", "kit", "energy"         # which are not kept in the market
 

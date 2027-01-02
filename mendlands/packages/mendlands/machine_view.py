@@ -32,6 +32,13 @@ class MachineView:
             found += self.loader(things, ui, town, machines, eye, sees, part) + self.mounds(things, ui, town, eye, sees)
         if machines.excavator.works:
             found += self.excavator(things, ui, town, machines.excavator, eye, sees, part)
+        if (lorry := machines.hauler).works:
+            at = lorry.place(part)
+            y = town.terrain.height(*at[:2])
+            if math.dist((at[0], y, at[1]), eye) < SEEN and sees(at[0], y, at[1], 6.):
+                rolled = lorry.before + (lorry.along - lorry.before) * part if lorry.route else lorry.along
+                number = machines.engines.index(lorry)
+                found += [({**draw, "pick": True}, ("machine", [number])) for draw, _ in self.lorry(things, ui, town.terrain, *at, rolled)]
         return found
 
     @staticmethod
@@ -152,6 +159,8 @@ class MachineView:
         """(place of who drives, heading), the feet being under the seat."""
         x, z, heading = engine.place(part)
         at, turn = self.stand(terrain, x, z, heading)
+        if engine.name == "hauler":
+            return tuple(a + b for a, b in zip(at, moved(turn, (.45, .55, 1.0)))), heading
         if engine.name == "excavator":
             swing, (side, y, along) = self.arm(engine, part)[0], digger.SEAT
             return tuple(a + b for a, b in zip(at, moved(product(turn, yaw(swing)), (side, digger.SWING + y, along)))), heading + swing

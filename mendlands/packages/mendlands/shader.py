@@ -344,7 +344,26 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
         burnt = mix(burnt, mix(vec3(0.54, 0.52, 0.49), vec3(0.66, 0.64, 0.61), grit), 0.55 * pale);
         grass = mix(grass, burnt * (1.0 - 0.25 * crack), min(ASH, 1.0));
     }
-    if (ASH > 1.5)
+    if (ASH > 2.5)
+    {
+        // a landfill: trodden clay with thin dry grass, and the waste itself: grey earth full of small coloured things
+        vec3 clay_ = mix(vec3(0.46, 0.38, 0.27), vec3(0.58, 0.49, 0.36), grit);
+        grass = mix(clay_, mix(vec3(0.44, 0.42, 0.25), vec3(0.58, 0.54, 0.34), grit), 0.55 * smoothstep(0.40, 0.66, 0.5 * tongues + 0.5 * broad)) * (1.0 - 0.20 * crack);
+        float seen_ = 1.0 - smoothstep(0.25, 1.1, pixel), what_, part_;
+        // scraps of all shapes: cells whose sides are bent, turned another way for the smaller ones
+        vec2 bent = place + 0.55 * vec2(layers(place * 1.9 + 3.0, pixel * 1.9), layers(place.yx * 1.7 + 41.0, pixel * 1.7)) + 0.16 * vec2(grit, fine);
+        vec2 large = mat2(0.8, 0.6, -0.6, 0.8) * bent * vec2(1.7, 2.9), small_ = mat2(0.4, 0.92, -0.92, 0.4) * bent * vec2(5.2, 3.6);
+        bool upper = hash(floor(large) + 2.0) < 0.38;
+        vec2 in_ = abs(fract(upper ? large : small_) - 0.5);
+        what_ = hash(floor(upper ? large : small_) + 11.0);
+        part_ = (1.0 - smoothstep(0.30, 0.46, max(in_.x, in_.y) + 0.22 * (grit - 0.5))) * step(hash(floor(upper ? large : small_) + 29.0), 0.72);
+        vec3 rag = what_ < 0.22 ? vec3(0.74, 0.73, 0.69) : what_ < 0.36 ? vec3(0.24, 0.36, 0.46) : what_ < 0.50 ? vec3(0.55, 0.33, 0.20) : what_ < 0.62 ? vec3(0.16, 0.16, 0.17) : what_ < 0.72 ? vec3(0.60, 0.50, 0.22) : vec3(0.40, 0.36, 0.30);
+        vec3 heap_ = mix(vec3(0.33, 0.30, 0.26), vec3(0.47, 0.43, 0.37), mottled);
+        dust = mix(heap_, rag * (0.65 + 0.5 * grit), 0.70 * part_ * seen_ + 0.30 * (1.0 - seen_) * smoothstep(0.4, 0.7, fine));
+        dust = mix(vec3(0.36, 0.31, 0.24) * (0.75 + 0.5 * mottled), dust, smoothstep(30.3, 30.8, position.y));         // the basin and the brook keep their mud
+        rock = mix(rock, dust, 0.85);       // the steep sides of the heap are waste too
+    }
+    else if (ASH > 1.5)
     {
         // the ground of a plant: cinders and gravel, rust where the iron has lain
         float cinder = smoothstep(0.35, 0.70, 0.5 * tongues + 0.5 * fine), iron = smoothstep(0.58, 0.78, kept(place * 0.11 + 31.0, pixel * 0.11));

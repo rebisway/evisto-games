@@ -54,6 +54,14 @@ def spade():
     return shape
 
 
+def pickaxe():
+    """Its head across the end of the handle, pointed on one side, flat on the other."""
+    shape = Shape().bar((0, 0, -.45), (0, 0, .47), .019, "wood", 10)
+    shape.box((0, 0, .44), (.05, .07, .07), "steel", tone=.9)
+    shape.bar((.02, 0, .44), (.27, 0, .37), .021, "steel", 8, end=.005)
+    return shape.box((-.14, 0, .41), (.26, .022, .055), "steel", (0, 0, 0), 1.)
+
+
 def bucket(full=False):
     """Hung by its handle from the hand."""
     shape = Shape().turned((0, -.46, 0), ((.10, 0), (.14, .27), (.147, .275), (.135, .275), (.10, .03)), "tin", sides=20)

@@ -9,7 +9,7 @@ from .land import here
 # kind: lightest and heaviest piece in kg, number of looks. How much there is comes from the land
 KINDS = {"mixed_waste": (4, 14, 2), "scrap_wood": (8, 18, 2), "scrap_metal": (6, 18, 2)}
 # kinds which come from the sorting or the workshop; they are on the ground only when somebody had to put them down
-LOOSE = "gravel", "organic_waste", "scrap_glass", "scrap_plastic", "scrap_rubber", "inert_residue", "board", "sand", "charcoal", "vegetables", "soiled_earth"
+LOOSE = "gravel", "organic_waste", "scrap_glass", "scrap_plastic", "scrap_rubber", "inert_residue", "board", "sand", "charcoal", "vegetables", "soiled_earth", "compost"
 LOOKS = {**{kind: values[2] for kind, values in KINDS.items()}, **dict.fromkeys(LOOSE, 1)}
 FLAT = .4           # steepest cell where waste stays
 AT_HAND = 40        # kg at least of wood and of metal on the access road, whatever the relief: enough for the first areas

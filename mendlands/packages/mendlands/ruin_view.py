@@ -3,7 +3,7 @@ from array import array
 from functools import lru_cache
 import math
 
-from . import models_camp, models_excavator, models_forest, models_giant, models_machines, models_plant, models_works
+from . import models_camp, models_excavator, models_forest, models_giant, models_landfill, models_machines, models_plant, models_works
 from .land import here
 from .machines import HEAP
 from .ruins import SOLID, TREES
@@ -18,10 +18,10 @@ LIFT = .06          # metres of a shadow above the ground
 SINK = .2           # metres a ruin may go down so that none of its feet hangs in the air
 STAGES = 6          # looks of a ruin while it is taken apart
 STEP, THIN = .8, .3 # metres between the points of a shadow, and of that of a thin thing
-MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant, models_camp, models_excavator, models_forest, models_works) for name in SOLID if hasattr(module, name)}
+MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant, models_camp, models_excavator, models_forest, models_works, models_landfill) for name in SOLID if hasattr(module, name)}
 # parts which make the shadows: two points (x, height, z) and a half width
 HALL = (((-9., 6.6, 0), (9., 6.6, 0), 6.4), ((-9., 0, 0), (9., 0, 0), 6.8))
-CASTERS = {"machine_hall": HALL, "sorting_hall": HALL, "lodging_hall": HALL, "foundry": (((0, 0, 0), (0, 15., 0), 3.6), ((-9.2, 0, -5.), (-9.2, 10., -5.), 1.7), ((-9.2, 0, 5.), (-9.2, 10., 5.), 1.7)), "chimney": (((0, 0, 0), (0, 29., 0), 1.7),),
+CASTERS = {"machine_hall": HALL, "sorting_hall": HALL, "lodging_hall": HALL, "foundry": (((0, 0, 0), (0, 15., 0), 3.6), ((-9.2, 0, -5.), (-9.2, 10., -5.), 1.7), ((-9.2, 0, 5.), (-9.2, 10., 5.), 1.7)), "hauler": (((0, 0, -3.4), (0, 0, 3.), 1.3), ((0, 1.6, -3.2), (0, 1.6, .2), 1.2), ((0, 2.6, .8), (0, 2.6, 1.6), 1.)), "chimney": (((0, 0, 0), (0, 29., 0), 1.7),),
            "gasometer": (((0, 0, 0), (0, 6.5, 0), 6.2),), "portal": (((-10.5, 9., 0), (10.5, 9., 0), .9), ((-9.5, 0, 0), (-9.5, 8.6, 0), .5), ((9.5, 0, 0), (9.5, 8.6, 0), .5)), "old_panels": (((-6., 1.2, -2.), (6., 1.2, -2.), 1.2), ((-6., 1.2, 2.), (6., 1.2, 2.), 1.2)),
            "crusher": (((0, 0, 0), (0, 7, 0), 3.),), "conveyor": (((0, 1, -13), (0, 9, 13), 1.3),), "heap": (((0, 0, 0), (0, 2.2, 0), 3.6),),
            "silos": (((-2.4, 0, -1.5), (-2.4, 9, -1.5), 2.), ((2.4, 0, -1.5), (2.4, 9, -1.5), 2.), ((-6, 1, 3.3), (3, 1, 5), 2.)),

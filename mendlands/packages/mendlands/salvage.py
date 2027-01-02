@@ -10,7 +10,7 @@ from .ruins import SOLID
 # kg of scrap of each kind of ruin, metal unless it is told below; the others stay, with the text which tells why
 YIELD = {"conveyor": 150, "wreck": 110, "truck": 190, "rolls": 60, "wagon": 70, "drums": 120, "silos": 160, "dead_tree": 24, "portal": 210, "burnt_tree": 32}
 MATTER = {"dead_tree": "scrap_wood", "burnt_tree": "scrap_wood"}
-KEPT = {"bucket_wheel": "monument", "loader": "to_repair", "excavator": "to_repair", "old_pump": "to_repair", "sawmill": "to_repair", "machine_hall": "to_repair", "sorting_hall": "to_repair", "lodging_hall": "to_repair", "old_panels": "to_repair", "foundry": "monument", "chimney": "monument", "gasometer": "too_heavy", "crusher": "too_heavy",
+KEPT = {"bucket_wheel": "monument", "loader": "to_repair", "excavator": "to_repair", "old_pump": "to_repair", "sawmill": "to_repair", "machine_hall": "to_repair", "sorting_hall": "to_repair", "lodging_hall": "to_repair", "old_panels": "to_repair", "hauler": "to_repair", "foundry": "monument", "chimney": "monument", "gasometer": "too_heavy", "crusher": "too_heavy",
         "office": "too_heavy", "workshop": "too_heavy", "heap": "gravel_later"}
 LIGHTEST, HEAVIEST = 8, 16  # kg of a piece, which one person carries
 ASIDE = .8, 2.4             # metres between the ruin and its pieces

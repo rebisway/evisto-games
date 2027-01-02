@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "river",
+  "title": "L'eau du ruisseau : son front qui avance, puis son courant",
+  "presentation": "..",
+  "probe": "river.py",
+  "script": "river.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "river_ran",
+      "op": "eq",
+      "value": 600
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "f1.png",
+    "f2.png",
+    "m1.png",
+    "m2.png",
+    "mouth.png"
+  ],
+  "visual_review": true
+}

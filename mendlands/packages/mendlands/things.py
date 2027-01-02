@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_camp, models_garden, models_market, models_waste, models_yard
+from . import models_camp, models_garden, models_landfill, models_market, models_waste, models_yard
 from .animals_view import AnimalsView
 from .forest_view import ForestView
 from .basins import RADIUS
@@ -14,6 +14,7 @@ from .land import here
 from .light import corner_light
 from .machine_view import MachineView
 from .machines import Drive
+from .mountain_view import MountainView
 from .people import draw_person
 from .pipe_view import PipeView
 from .place_view import PlaceView
@@ -32,7 +33,7 @@ FACING = 1.5        # turn of the tap of the cask, away from the fire
 SIMPLER = ((90., .05), (220., .12))
 REACH = 6.          # metres around the place of a thing which hold all of it and its shadow
 WASTE = {"mixed_waste": (models_waste.sack, models_waste.cartons), "scrap_wood": (models_waste.planks, models_waste.pallet),
-         "scrap_metal": (models_waste.sheets, models_waste.iron), "gravel": (models_yard.gravel,), "organic_waste": (models_yard.organic,),
+         "scrap_metal": (models_waste.sheets, models_waste.iron), "gravel": (models_yard.gravel,), "organic_waste": (models_yard.organic,), "compost": (models_landfill.compost,),
          "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,), "board": (models_yard.board,), "sand": (models_yard.sand,), "charcoal": (models_yard.charcoal,), "vegetables": (models_garden.vegetables,),
          "soiled_earth": (models_market.soiled_earth,)}
 # height and width in metres of a piece of each kind in the depot
@@ -70,7 +71,7 @@ class Things:
         self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
         self.ruins, self.places_built, self.pipes = RuinView(), PlaceView(), PipeView()
         self.grounds, self.animals, self.felling = GroundView(), AnimalsView(), ForestView()
-        self.belts = BeltView()
+        self.belts, self.mountain = BeltView(), MountainView()
         self.lake, self.machine, self.hoist = LakeView(), MachineView(), HoistView()
         self.laying = []                    # points of the pipe in the hand
         self.planned = None                 # a place in the hand, and whether it can stand there
@@ -114,15 +115,15 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.belts.draws(self, ui, town) + self.lake.draws(self, ui, town):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.belts.draws(self, ui, town) + self.mountain.draws(self, ui, town) + self.lake.draws(self, ui, town):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
         if self.planned:
             found += self.by_distance(ui, self.places_built.planned(terrain, *self.planned), eye)
         found += self.ruins.visible(self, ui, town, camera, sees)
         found += self.animals.draws(self, ui, town, eye, sees) + self.felling.draws(self, ui, town, eye, sees)
-        found += [(draw, None) for draw in self.lake.waters(ui, town, eye, sees, self.time)]
         part = min(1., world.clock.pending_ticks)
+        found += [(draw, None) for draw in self.lake.waters(ui, town, eye, sees, self.time, part)]
         found += self.machine.draws(self, ui, town, eye, sees, part) + self.hoist.draws(self, ui, town, sees)
         driving = [agent for agent in town.agents if agent.state == "work" and isinstance(agent.item, Drive)]
         people = [(agent, *agent.place(part)) for agent in town.agents if not town.arrivals.indoors(agent) and agent not in driving]

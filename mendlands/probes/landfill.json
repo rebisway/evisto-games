@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "name": "landfill",
+  "title": "La montagne de déchets, au départ, à moitié, puis disparue",
+  "presentation": "..",
+  "probe": "landfill.py",
+  "script": "landfill.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "landfill_shown",
+      "op": "eq",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "v1.png",
+    "v2.png",
+    "v3.png",
+    "v4.png",
+    "v5.png",
+    "v6.png",
+    "v7.png",
+    "v8.png",
+    "v9.png",
+    "v10.png"
+  ],
+  "visual_review": true
+}

@@ -3,8 +3,8 @@ from .place_view import PILES
 from .toolbar import SHORT, TEXT
 from .window import MARGIN, WIDE, Window
 
-ROW = 7                     # pictures in a row of materials
-STOCK, TOOL, SEED = 76., 72., 84.
+ROW = 8                     # pictures in a row of materials
+STOCK, TOOL, SEED = 66., 72., 84.
 
 
 class StoreWindow(Window):
@@ -41,12 +41,12 @@ class StoreWindow(Window):
         return y + (STOCK + 8) * -(-len(PILES) // ROW)
 
     def tools(self, tr, game, town, y):
-        """One of each from the founders, then those of the workshop. A click looks at who has it."""
+        """One of each from the founders, those which must be made being pale until then, then the other ones of the workshop. A click looks at who has it."""
         x = MARGIN
         for name, owner in town.tools.items():
             agent = None if owner is None else town.agents[owner]
             label = tr("tool_used", tr(name), agent.name) if agent else tr("tool_free", tr(name))
-            if self.button(name, label, x, y, TOOL, on=bool(agent), badge=agent.name if agent else "") and agent:
+            if self.button(name, label, x, y, TOOL, on=bool(agent), badge=agent.name if agent else "", dim=not town.owns(name)) and agent:
                 game.follow(agent)
             x += TOOL + 10
         x, y = MARGIN, y + TOOL + 8

@@ -52,7 +52,7 @@ class Ground:
 
 
 # of each task: kg of what hands or the tool collect in the same time, and what its tool is for, see agents.TOOLS
-EFFORT = {"clear": (12, "dig"), "survey": (10, None), "dig_out": (14, "dig")}
+EFFORT = {"clear": (12, "dig"), "survey": (10, None), "dig_out": (14, "dig"), "pick": (30, "mixed_waste")}
 
 
 class Work(Chore):

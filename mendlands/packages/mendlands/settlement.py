@@ -6,7 +6,7 @@ from itertools import chain
 from random import Random
 
 from . import basins, nursery, removal
-from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
+from .agents import CARRY, HANDS, NAMES, TO_MAKE, TOOLS, WALK, Agent
 from .animals import Animals
 from .arrivals import Arrivals
 from .belts import Belts
@@ -27,11 +27,13 @@ from .hoist import Hoist
 from .industry import FASTER, SAWS, Industry
 from .knowledge import Learned
 from .lake import Lake
+from .leachate import Ditches
 from .land import here
 from .machines import Machines
 from .market import Trade
 from .meals import HUNGRY, Meals
 from .missions import green
+from .mountain import Mountain
 from .nature import DAWN, Nature
 from .navigation import Paths
 from .papers import Papers
@@ -82,7 +84,9 @@ class Settlement:
         self.agents = [Agent(n, name, *here.SEATS[n]) for n, name in enumerate(NAMES[:len(here.BEDS)])]
         self.road, self.soil, self.lake = Road(lambda: self.items), Soil(), Lake(terrain, self.nature, self.yard)
         self.slopes = Slopes(terrain, self.nature, self.lake)
-        self.grounds = self.road, self.soil, self.slopes, self.lake
+        self.mountain = Mountain(terrain, self.nature)
+        self.ditches = Ditches(self.mountain, self.lake)
+        self.grounds = self.ditches, self.road, self.soil, self.slopes, self.lake, self.mountain
         self.trade, self.contracts = Trade(self), Contracts(self)
         self.animals = Animals(self)
         self.meals = Meals(self)
@@ -153,6 +157,8 @@ class Settlement:
             return "taken"
         if self.soil.soiled(x, z):
             return "soiled"
+        if self.mountain.holds(x, z):
+            return "under_waste"
         if self.reserve.holds(x, z):
             return "reserved"
         refusal = self.nature.refusal(kind, x, z, [(spot.kind, *spot.place) for spot in self.spots])
@@ -204,6 +210,10 @@ class Settlement:
             return "soiled"
         if any(self.reserve.holds(*point) for point in points):
             return "reserved"
+        if any(self.mountain.holds(*point, 2.) for point in points):
+            return "under_waste"
+        if self.yard.covers(place, [spot[0][:2] for spot in self.ditches.spots], .8):
+            return "taken"
         if self.yard.covers(place, self.lake.undone, .8):
             return "on_shore"
         return (self.yard.refusal(place, self.items, self.plants + self.spots, self.agents)
@@ -245,7 +255,7 @@ class Settlement:
 
     def refuses_basin(self, x, z):
         """Why no basin can be dug there, or None."""
-        return "on_road" if near(x, z, basins.RADIUS) else "reserved" if self.reserve.holds(x, z, basins.RADIUS) else "on_shore" if any(math.dist((x, z), spot) < basins.REACH for spot in self.lake.undone) else "soiled" if self.soil.soiled(x, z) else basins.refusal(self, x, z)
+        return "on_road" if near(x, z, basins.RADIUS) else "reserved" if self.reserve.holds(x, z, basins.RADIUS) else "on_shore" if any(math.dist((x, z), spot) < basins.REACH for spot in self.lake.undone) else "soiled" if self.soil.soiled(x, z) else "under_waste" if self.mountain.holds(x, z, 7.) else basins.refusal(self, x, z)
 
     def dig(self, x, z):
         """Ask for a basin. Why it cannot be dug, or None."""
@@ -302,7 +312,7 @@ class Settlement:
     @property
     def barren(self):
         """Cells where no wild seed comes up."""
-        return self.paths.closed | self.road.cells(self.terrain) | self.soil.cells(self.terrain) | self.reserve.cells()
+        return self.paths.closed | self.road.cells(self.terrain) | self.soil.cells(self.terrain) | self.reserve.cells() | self.mountain.cells()
 
     @property
     def standing(self):
@@ -466,6 +476,11 @@ class Settlement:
         if here.SLOPES:
             self.slopes.step(MINUTES_PER_TICK / 1440)
         nursery.step(self, MINUTES_PER_TICK / 1440)
+        self.mountain.step(self, MINUTES_PER_TICK / 1440)
+        self.ditches.step(MINUTES_PER_TICK / 1440, self.rain)
+        for place in self.yard.places:
+            if place.kind == "composter":
+                place.step(self, MINUTES_PER_TICK / 1440)
         self.contracts.step()
         self.trade.step(minutes)
         self.animals.step(minutes)
@@ -679,18 +694,24 @@ class Settlement:
         return Water(self.watering, *walk) if walk else None
 
     def on_grounds(self, agent):
-        """Something to do on the road, on the terrace, around the lake or for the machines, or None."""
+        """Something to do for the machines, then on the road, on the terrace or around the lake, or None: the grounds would keep everybody for weeks."""
         tools = self.tools_for(agent)
-        return next(filter(None, (ground.next(self, tools) for ground in self.grounds)), None) or self.machines.to_do(agent, tools)
+        if not agent.tool and (drive := self.machines.to_haul(agent)):       # a loaded lorry does the work of ten people
+            return drive
+        return self.machines.to_do(agent, tools) or next(filter(None, (ground.next(self, tools) for ground in self.grounds)), None)
 
     def tools_for(self, agent):
         """The tools somebody can use now, the fastest first, and what for."""
-        names = [agent.tool] if agent.tool else sorted((t for t, owner in self.tools.items() if owner is None), key=lambda t: -TOOLS[t][0])
+        names = [agent.tool] if agent.tool else sorted((t for t, owner in self.tools.items() if owner is None and self.owns(t)), key=lambda t: -TOOLS[t][0])
         return {name: TOOLS[name][1] for name in names}
+
+    def owns(self, tool):
+        """Whether the camp has a tool: some must be made first."""
+        return tool not in TO_MAKE or self.yard.count(tool) > 0
 
     def able(self, chore):
         """The tools for a chore, those nobody has first."""
-        return sorted((t for t, (_, tasks) in TOOLS.items() if chore.tool_for in tasks), key=lambda t: (self.tools[t] is not None, -TOOLS[t][0]))
+        return sorted((t for t, (_, tasks) in TOOLS.items() if chore.tool_for in tasks and self.owns(t)), key=lambda t: (self.tools[t] is not None, -TOOLS[t][0]))
 
     def best(self, agent, kinds=None):
         """The nearest marked waste, piece of a ruin or place to plant this person can take now, with the tool for it. `kinds`: only these ones."""

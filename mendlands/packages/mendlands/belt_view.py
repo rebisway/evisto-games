@@ -2,14 +2,14 @@
 from array import array
 import math
 
-from . import models_market, models_waste, models_works, models_yard
+from . import models_landfill, models_market, models_waste, models_works, models_yard
 from .belts import PIECE
 from .shapes import THING
 from .turns import yaw
 
 SPEED = .9              # metres a second
 APART = 2.2             # metres between two things carried
-CARRIED = {"scrap_metal": models_waste.sheets, "scrap_wood": models_waste.planks, "board": models_yard.board, "gravel": models_yard.gravel, "organic_waste": models_yard.organic, "scrap_glass": models_yard.glass_crate,
+CARRIED = {"scrap_metal": models_waste.sheets, "scrap_wood": models_waste.planks, "board": models_yard.board, "gravel": models_yard.gravel, "organic_waste": models_yard.organic, "compost": models_landfill.compost, "scrap_glass": models_yard.glass_crate,
            "scrap_plastic": models_yard.plastic, "scrap_rubber": models_yard.tyres, "inert_residue": models_yard.residue, "sand": models_yard.sand, "charcoal": models_yard.charcoal}
 
 

@@ -19,6 +19,8 @@ RUBBLE = models_market.rubble0, models_market.rubble1, models_market.rubble2
 class Skin:
     """A thin layer over the ground. The shader gives it a ragged edge where its strength is about a half, see shader.py."""
 
+    lift = 0.               # metres above the other layers
+
     def __init__(self, terrain):
         self.terrain, self.vertices = terrain, array("f")
 
@@ -30,7 +32,7 @@ class Skin:
                 x, z = point(i, j)
                 slope = (height(x - .4, z) - height(x + .4, z)) / .8, (height(x, z - .4) - height(x, z + .4)) / .8
                 size, left = math.hypot(*slope, 1), min(1., max(0., strength(x, z, i, j)))
-                made.append((left, (x, height(x, z) + LIFT, z, slope[0] / size, 1 / size, slope[1] / size, NUMBERS[paint] + .02 + .96 * left, stones)))
+                made.append((left, (x, height(x, z) + LIFT + self.lift, z, slope[0] / size, 1 / size, slope[1] / size, NUMBERS[paint] + .02 + .96 * left, stones)))
         row = columns + 1
         for j in range(rows):
             for i in range(columns):

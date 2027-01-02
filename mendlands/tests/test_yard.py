@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 from mendlands.agents import CARRY
 from mendlands.camera import Camera
 from mendlands.land import here
+from mendlands.land import enter
 from mendlands.model import World
 from mendlands.places import LOT, PLANS, SORTED, Place
 from mendlands.record import pack, unpack
@@ -133,6 +134,27 @@ class YardTest(unittest.TestCase):
             other.settlement.step(other.clock.minutes)
         self.run_ticks(400)
         self.assertEqual(pack(self.world, self.camera), pack(other, self.camera))
+
+    def test_doors_stay_open(self):
+        """Two places back to back never close the door of one of them, nor does a place its own: the whole camp would wait there."""
+        world = World("works")
+        self.addCleanup(enter, "quarry")
+        town, found = world.settlement, set()
+        self.assertIsNone(town.build("craft_shop", 166., 258., math.pi))
+        for kind in ("garden", "shelter"):
+            for z in range(262, 270):
+                for x in (164, 165, 166):
+                    place = town.placed(kind, float(x), float(z), math.pi)
+                    refused = town.refuses(place)
+                    found.add(refused)
+                    if refused:
+                        continue
+                    town.yard.places.append(place)
+                    town.open_ground()
+                    self.assertTrue(all(town.paths.far(other.front) < math.inf for other in town.yard.places), (kind, x, z))
+                    town.yard.places.pop()
+                    town.open_ground()
+        self.assertLessEqual({None, "walled"}, found)
 
 
 if __name__ == "__main__":

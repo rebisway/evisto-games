@@ -1,0 +1,25 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 300
+channels "{out}/values.txt" f1
+shot {out}/f1.png
+wait 500
+channels "{out}/values.txt" f2
+shot {out}/f2.png
+key n
+wait 300
+shot {out}/m1.png
+wait 20
+shot {out}/m2.png
+wait 200
+channels "{out}/values.txt" m2
+key n
+key n
+wait 300
+shot {out}/mouth.png
+channels "{out}/values.txt" end

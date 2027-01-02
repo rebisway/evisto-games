@@ -23,6 +23,7 @@ from .reserve import RADIUS as ROCK_WIDE
 from .market_window import MarketWindow
 from .missions_window import STUCK, Guide, MissionsWindow
 from .model import World
+from .mountain import TILE
 from .nature_view import NatureView
 from .papers_window import PapersWindow
 from .photos import HIGH as TALL, WIDE as LONG, Frame, PhotoCamera, Photos
@@ -44,7 +45,7 @@ from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, HIGH, PALE, LINE, LOWER, SHORT, TEXT, WIDE, Panel, Toolbar
-from .town_panel import BASIN, BELT, FORESTRY, GROUNDS, LAKE, MOUND, PIPE, ROAD, ROCK, SLOPES, amounts, describe, draw_town, growing
+from .town_panel import BASIN, BELT, DITCHES, FORESTRY, GROUNDS, LAKE, MOUND, MOUNTAIN, PIPE, ROAD, ROCK, SLOPES, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
@@ -686,6 +687,7 @@ class Game:
                 self.world.settlement.records["water_found"] = 1
             if self.aim:
                 self.world.settlement.habitat.find(*self.aim)
+                self.world.settlement.ditches.find(*self.aim)
             self.selected = None if self.chosen or self.visit.view else self.hovered
         if right and self.visit.view:
             self.clear()
@@ -812,7 +814,13 @@ class Game:
     def explain_ground(self, message, tr, town):
         """How far the road, the slopes, the terrace or the lake is, and what lies under the pointer."""
         road, soil, lake, slopes = town.road, town.soil, town.lake, town.slopes
-        if self.placing == ROAD:
+        if self.placing == MOUNTAIN:
+            mountain = town.mountain
+            text = tr("mountain_state", mountain.left, mountain.gone, TILE * TILE * sum(map(mountain.free, range(len(mountain.tiles)))), mountain.area) if mountain.ordered or mountain.known else tr("mountain_help")
+        elif self.placing == DITCHES:
+            ditches = town.ditches
+            text = tr("ditches_state", ditches.held, len(ditches.ways), len(ditches.firm), len(ditches.spots), ditches.calm)
+        elif self.placing == ROAD:
             text = tr("road_state", road.metres, PIECE * len(here.ROAD_PIECES), road.firm_metres, PIECE * len(here.ROAD_SOFT))
         elif self.placing == SLOPES:
             text = tr("slopes_state", slopes.studied, len(here.SLOPES), slopes.area, AREA * slopes.steep, slopes.less)

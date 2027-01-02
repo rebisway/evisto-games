@@ -29,6 +29,7 @@ class Recipe:
 
 RECIPES = {"board": Recipe({"scrap_wood": 20}, {"board": 16, "organic_waste": 4}, 60),
            "wheelbarrow": Recipe({"board": 12, "scrap_metal": 8, "scrap_rubber": 2}, {}, 120),
+           "pickaxe": Recipe({"scrap_metal": 8, "scrap_wood": 4}, {}, 80),
            "bucket": Recipe({"scrap_metal": 3}, {}, 40),
            "pipe": Recipe({"scrap_plastic": 4, "scrap_metal": 1}, {}, 30),
            "pump": Recipe({"scrap_metal": 16, "scrap_rubber": 2}, {}, 200),
@@ -108,4 +109,5 @@ def new_place(kind, *values):
     """A place of this kind, with the same values as those of its class."""
     from .herds import Pen
     from .nursery import Nursery
-    return {"craft_shop": Workshop, "mechanic": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "pen": Pen, "nursery": Nursery, "market": Market}.get(kind, Place)(kind, *values)
+    from .waste_places import Composter, Vault
+    return {"craft_shop": Workshop, "mechanic": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "pen": Pen, "nursery": Nursery, "composter": Composter, "vault": Vault, "market": Market}.get(kind, Place)(kind, *values)

@@ -27,6 +27,7 @@ START_PLACES = ()           # what already stands: kind, x, z, turn
 START_KITS = 0              # mechanical kits
 ANNEXES = {}                # no hall to use again, see halls.py
 STREAM_HELD = "gravel", 6   # what holds a piece of the outlet, and kg
+MOUNTAIN, MOUNTAIN_KG, DITCHES = None, 0, ()        # no landfill, see mountain.py and leachate.py
 HOIST = True                # the old tank lies at the foot of the cliff, see hoist.py
 SLOPES = ()                 # slopes to hold, see slopes.py
 REFUGES = ()                # where the forest is still alive

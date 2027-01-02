@@ -38,10 +38,10 @@ BELT = "belt"               # the same when a conveyor is to be laid
 PIPE = "pipe"               # the same when a pipe is to be laid
 ROCK = "reserve"            # the same for the rock which is left bare
 MOUND = "mound"             # the same for the place where the loader takes the rubble
-ROAD, SOIL, SLOPES, LAKE = GROUNDS = "road", "soil", "slopes", "lake"      # the same to ask for the work on the road, on the soiled terrace, on the steep banks or around the lake
+ROAD, SOIL, SLOPES, DITCHES, LAKE, MOUNTAIN = GROUNDS = "road", "soil", "slopes", "ditches", "lake", "mountain"      # the same to ask for the work on the road, on the soiled terrace, on the steep banks, on the ditches, around the lake or on the landfill
 # what is built, by families: the picture and the name of each, then its places in the order of the bar
-FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market")), "energy": ("family_energy", ("solar", "battery", "wheel", BELT, "garage")),
-            "meals": ("family_life", ("shelter", "garden", "pen", "nursery")),
+FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "composter", "vault")), "energy": ("family_energy", ("solar", "battery", "wheel", BELT, "garage")),
+            "meals": ("family_life", ("shelter", "garden", "pen", "nursery", "lookout")),
             "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", (*GROUNDS, ROCK))}
 FORESTRY = "fell", "gather"  # the same as a seed in the hand, to mark the plants which are felled or give their seeds
 EIGHTH = math.tau / 8       # turn of a place in the hand
@@ -49,7 +49,7 @@ EIGHTH = math.tau / 8       # turn of a place in the hand
 
 def kinds_of(family):
     """The places of a family which this land has."""
-    absent = () if here.SOILED else (SOIL,), () if here.SLOPES else (SLOPES,), () if here.BROOK else ("wheel",), (ROCK,) if here.ANNEXES else ()
+    absent = () if here.SOILED else (SOIL,), () if here.SLOPES else (SLOPES,), () if here.BROOK else ("wheel",), (ROCK,) if here.ANNEXES else (), () if here.MOUNTAIN else (MOUNTAIN, DITCHES)
     return tuple(kind for kind in FAMILIES[family][1] if kind not in sum(absent, ()))
 
 
@@ -139,6 +139,8 @@ def draw_town(game, bar, tr):
     if game.chosen and game.chosen[0] == "machine":
         if game.chosen[1] < 2:
             (draw_excavator if game.chosen[1] else draw_loader)(game, bar, tr, town.machines)
+        if town.machines.engines[game.chosen[1]] is town.machines.hauler:
+            draw_hauler(bar, tr, town.machines.hauler)
         draw_care(bar, tr, town.machines, town.machines.engines[game.chosen[1]])
     if game.chosen and game.chosen[0] == "place" and not town.yard.places[game.chosen[1]].built:
         if bar.add("give_up", tr("give_up"), "X"):
@@ -321,6 +323,12 @@ def draw_loader(game, bar, tr, machines):
         machines.digging = False
 
 
+def draw_hauler(bar, tr, lorry):
+    """Whether the lorry goes to the mountain."""
+    if bar.add("give_up" if lorry.hauling else "mixed_waste", tr("stop_hauler" if lorry.hauling else "start_hauler"), "U", on=lorry.hauling):
+        lorry.hauling = not lorry.hauling
+
+
 def draw_excavator(game, bar, tr, machines):
     """Whether the excavator digs, and the basins to order for it."""
     digger = machines.excavator
@@ -350,6 +358,12 @@ def growing(tr, town, x, z):
     if (number := town.slopes.near(x, z)) is not None:
         slopes = town.slopes
         return tr("slope_unknown" if number not in slopes.known else "stream_known" if number >= slopes.steep else "slope_held" if number in slopes.held else "slope_bare")
+    if town.mountain.holds(x, z):
+        return tr("mountain_there", max(1., town.mountain.over(x, z)))
+    if any(math.dist(way[0], (x, z)) < 6 for way in here.DITCHES) and town.mountain.left:
+        return tr("source_there")
+    if any(math.dist(piece[:2], (x, z)) < 2.2 for piece, _ in town.ditches.spots):
+        return tr("ditch_there")
     for basin in town.terrain.basins:
         if math.dist((basin.x, basin.z), (x, z)) < RADIUS:
             return tr("basin_holds", basin.volume, basin.most) if basin.dug else tr("basin_rises", 100 * basin.done / basin.effort)
@@ -372,6 +386,9 @@ def growing(tr, town, x, z):
 
 def describe_engine(tr, town, machines, digger, number):
     """What an engine does."""
+    if machines.engines[number] is machines.hauler:
+        lorry = machines.hauler
+        return tr("hauler_state", tr("hauler_full" if lorry.held and not lorry.running and not lorry.target else "hauler_" + lorry.phase), lorry.carried)
     if number > 2:
         return tr(machines.engines[number].name + "_state")
     if number == 2:
@@ -506,6 +523,9 @@ def describe_place(tr, town, place):
     if place.built and isinstance(place, Nursery):
         growing = [tray[0] for tray in place.trays if tray]
         return tr("nursery_holds", len(growing), TRAYS, ", ".join(f"{tr(kind)} {growing.count(kind)}" for kind in dict.fromkeys(growing)) or tr("nothing"))
+    if place.built and place.kind in ("composter", "vault", "lookout"):
+        held = place.held.get
+        return tr(place.kind + "_holds", *{"composter": (held("organic_waste", 0), held("compost", 0)), "vault": (held("soiled_earth", 0), held("inert_residue", 0), place.capacity)}.get(place.kind, ()))
     if place.kind == "recycler":
         waste = place.held.get("mixed_waste", 0)
         state = "recycler_runs" if town.industry.running else "recycler_dark" if waste else "recycler_waits"

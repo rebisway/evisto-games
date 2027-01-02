@@ -114,7 +114,7 @@ class ForestLandTest(unittest.TestCase):
         enter("quarry")
         self.assertIn(SOIL, kinds_of("spade"))
         self.assertNotIn(SLOPES, kinds_of("spade"))
-        self.assertEqual({SOIL, SLOPES}, set(FAMILIES["spade"][1]) - (set(kinds_of("spade")) - {SOIL}))
+        self.assertEqual(set(FAMILIES["spade"][1]), {kind for land in LANDS for kind in (enter(land), *kinds_of("spade")) if kind})         # each is of use somewhere
 
     # --- slopes and stream
 

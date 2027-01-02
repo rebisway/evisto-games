@@ -6,6 +6,7 @@ import json
 from .clock import MINUTES_PER_TICK, Clock
 from .journal import EVERY, Journal
 from .land import LANDS, enter, here
+from .landfill import landfill
 from .missions import Missions
 from .opening import Opening
 from .settlement import Settlement
@@ -29,7 +30,7 @@ class Scene:
         return self.size_m / self.cells_per_side
 
 
-RELIEFS = {"quarry": quarry, "forest": valley, "works": works}
+RELIEFS = {"quarry": quarry, "forest": valley, "works": works, "landfill": landfill}
 
 
 def load_scene():

@@ -9,6 +9,7 @@ from .places import Place, first_depot
 from .garden import YIELD, Garden
 from .pond import in_hollow
 from .rainwater import RainSheet, Tower
+from .waste_places import KEPT, VAULTED
 from .workshop import LONGEST, RECIPES, Workshop
 
 STEEP = .22             # steepest ground to build on
@@ -16,6 +17,7 @@ EDGE = 8.               # metres kept from the border of the map
 CROWDED = 100           # kg of room under which a sorting area or a workshop is emptied before anything else
 DIGGING = 3.2           # metres from the middle of a basin to somebody who digs it
 FILTERING = "sand", "charcoal", "filter"        # what a water filter takes, and itself
+NEIGHBOUR = 7.          # metres around a new place where it may close the way to another one
 PASSAGE = 1.6           # metres kept free around a place where people stand
 
 
@@ -103,7 +105,36 @@ class Yard:
             return "person_there"
         if self.paths.far(place.front) == math.inf:
             return "far_away"
-        return None
+        return "walled" if self.walls(place) else None
+
+    def walls(self, place):
+        """Whether nobody could come any more to this place, or to another one near it, once it stands there."""
+        size, side, hard = self.terrain.cell_m, self.paths.side, self.paths.hard
+        circles = place.solid
+        reach = max(place.plan.half) + NEIGHBOUR
+        fronts = [place.front, *(other.front for other in self.places if math.dist(other.front, (place.x, place.z)) < reach)]
+
+        def closed(n):
+            x, z = (n % side - .5) * size, (n // side - .5) * size
+            return not hard[n] or any(math.hypot(x - a, z - b) < radius for a, b, radius in circles)
+        for front in fronts:
+            start = self.paths.number(front)
+            if not hard[start] and front is not place.front:        # it was closed before
+                continue
+            if closed(start):       # its walls may cover the cell of its own door
+                return True
+            left, seen = [start], {start}
+            while left:
+                n = left.pop()
+                if math.hypot((n % side - .5) * size - place.x, (n // side - .5) * size - place.z) > reach + 3:
+                    break
+                for m in (n + 1, n - 1, n + side, n - side):
+                    if m not in seen and not closed(m):
+                        seen.add(m)
+                        left.append(m)
+            else:
+                return True
+        return False
 
     @staticmethod
     def covers(place, points, margin):
@@ -149,7 +180,7 @@ class Yard:
     def rooms(self, kind):
         """[(place, room)] for what is picked up, the best places first: a sorting area, a site or a workshop which needs it, a storage area, the depot."""
         found = [(place, place.room_for(kind)) for place in self.places if place is not self.depot and (place.kind != "storage" or not place.built)]
-        found.sort(key=lambda pair: pair[0].kind != "recycler")        # it sorts by itself
+        found.sort(key=lambda pair: pair[0].kind not in ("recycler", "vault"))         # the one sorts by itself, the other is made for what is dangerous
         return [pair for pair in found if pair[1] > 0] + [(place, place.room_for(kind)) for place in self.stores]
 
     def store(self, kind, kg, point):
@@ -224,6 +255,13 @@ class Yard:
             for kind in market.wanted:
                 if haul := self.source(kind, market, built):
                     return haul
+        for place in built:
+            if place.kind == "vault":
+                for kind in VAULTED:
+                    if haul := self.source(kind, place, [other for other in built if other.kind != "vault"]):
+                        return haul
+            if place.kind == "composter" and sum(other.available("organic_waste") for other in built) > KEPT and (haul := self.source("organic_waste", place, built)):
+                return haul
         areas = [place for place in built if place.kind == "sorting"]
         for area in areas:
             if not area.busy and area.free("mixed_waste") >= LOT:
@@ -257,7 +295,7 @@ class Yard:
                     return haul
                 if area.kind == "sorting" and not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
                     return Sort(area, area.free("mixed_waste"))
-            if area.built and area.kind in ("sorting", "recycler", "craft_shop", "mechanic", "garden", "pen", "market") and not area.belted and (haul := self.empty(area)):
+            if area.built and area.kind in ("sorting", "recycler", "craft_shop", "mechanic", "garden", "pen", "market", "composter") and not area.belted and (haul := self.empty(area)):
                 return haul
         return None
 

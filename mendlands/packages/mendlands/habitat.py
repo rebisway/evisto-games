@@ -3,11 +3,13 @@ import math
 
 from .land import here
 from .nature import LIVING
+from .pond import moisture
 
 SQUARE = 4                  # cells along the side of the squares a way goes through: 8 m
 FULL = .75                  # part of a square which lives for an animal to go through
 BLOOM = .55                 # life of the ground from which flowers come, as in nature_view.clumps()
 FLOWERS = ("purple", 0, .62), ("white", 31, .42), ("yellow", 57, .34), ("pink", 83, .40)      # name, shift of its places, part of the clumps, the same
+SOAKED = .55                # moisture of a wet ground
 SEEN = 40.                  # m² of a flower for it to count
 AWAY = 28.                  # metres from a refuge where the flowers are not new
 NEAR = 18.                  # metres from a refuge where a click finds it
@@ -100,6 +102,17 @@ class Habitat:
     def kinds(self):
         """How many flowers are seen."""
         return sum(area >= SEEN for area in self.flowers.values())
+
+    # --- wet ground
+
+    @property
+    def wet(self):
+        """m² of living ground whose roots are in the water."""
+        return self.kept("wet", self.count_wet)
+
+    def count_wet(self):
+        terrain, size = self.town.terrain, self.town.terrain.cell_m
+        return size * size * sum(alive >= LIVING and moisture(terrain, n % terrain.side * size, n // terrain.side * size) > SOAKED for n, alive in enumerate(self.town.nature.life))
 
     # --- dry spells
 

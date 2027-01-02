@@ -6,6 +6,7 @@ from .energy import LEAST, Supply
 from .engines import EVENING, Care, Drive, Engine, OldPump, Repair, Sawmill
 from .excavator import Excavator
 from .halls import Panels, halls
+from .hauler import Hauler
 from .land import here
 from .road import near
 
@@ -52,7 +53,8 @@ class Machines(Engine):
         super().__init__(town)
         self.excavator, self.pump = Excavator(town), OldPump(town)
         self.sawmill, self.panels, self.halls = Sawmill(town), Panels(town), halls(town)
-        self.engines = self, self.excavator, self.pump, self.sawmill, self.panels, *self.halls
+        self.hauler = Hauler(town)
+        self.engines = self, self.excavator, self.pump, self.sawmill, self.panels, self.hauler, *self.halls
         self.kits = here.START_KITS             # in the camp
         self.wanted = set()         # ruins to be searched
         self.searched = set()
@@ -110,7 +112,7 @@ class Machines(Engine):
     def waits(self):
         """Name, in the texts, of what an engine lacks to do what the player has asked, or None."""
         digger = self.excavator
-        busy = [(self, self.digging and self.heap is not None), (digger, digger.digging and digger.next_basin() is not None)]
+        busy = [(self, self.digging and self.heap is not None), (digger, digger.digging and digger.next_basin() is not None), (self.hauler, self.hauler.hauling and self.town.mountain.ordered and self.town.mountain.left > 0)]
         for engine, wanted in busy:
             if engine.works and wanted and not engine.running and not engine.able:
                 return "engine_worn_out" if engine.state <= 0 else "no_energy" if self.town.energy.stock < LEAST and not engine.supplied else None
@@ -135,6 +137,11 @@ class Machines(Engine):
         if digger.wanted and self.in_reach(agent, self.beside(digger.x, digger.z, 2.4)):
             return Drive(digger)
         return None
+
+    def to_haul(self, agent):
+        """A day at the wheel of the lorry, or None."""
+        lorry = self.hauler
+        return Drive(lorry) if lorry.wanted and self.in_reach(agent, self.beside(lorry.x, lorry.z, 2.4)) else None
 
     def found(self, number):
         self.wanted.discard(number)
@@ -171,6 +178,7 @@ class Machines(Engine):
         """One tick of all those who drive."""
         self.work()
         self.excavator.work()
+        self.hauler.work()
         self.pump.step()
 
     def leave(self):
@@ -258,7 +266,7 @@ class Machines(Engine):
     # --- saved games
 
     def pack(self):
-        return {**super().pack(), "kits": self.kits, "wanted": sorted(self.wanted), "searched": sorted(self.searched), "excavator": self.excavator.pack(), "old_pump": self.pump.pack(), "sawmill": self.sawmill.pack(), **{engine.name: engine.pack() for engine in (self.panels, *self.halls)},
+        return {**super().pack(), "kits": self.kits, "wanted": sorted(self.wanted), "searched": sorted(self.searched), "excavator": self.excavator.pack(), "old_pump": self.pump.pack(), "sawmill": self.sawmill.pack(), **{engine.name: engine.pack() for engine in (self.panels, self.hauler, *self.halls)},
                 "load": self.load, "target": self.target, "digging": self.digging, "heaps": sorted(self.heaps.items()), "moved": self.moved, "mounds": self.mounds, "waiting": self.waiting}
 
     def restore(self, saved):
