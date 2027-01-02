@@ -87,6 +87,11 @@ class Lake(Ground):
     def spot(self, number):
         return self.spots[number]
 
+    @property
+    def undone(self):
+        """Where somebody still has to come and work: nothing may stand there."""
+        return [self.spots[number] for _, number in self.tasks()]
+
     def brings(self, number):
         return ("gravel", GRAVEL) if number < SOURCE + len(OUTLET) else ("organic_waste", MULCH)
 

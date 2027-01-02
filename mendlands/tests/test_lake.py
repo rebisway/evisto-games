@@ -49,6 +49,17 @@ class LakeTest(unittest.TestCase):
         place.done = place.plan.effort
         return place
 
+    def test_nothing_in_the_way(self):
+        """No building nor hollow where the lake still asks for work: the mission could not end."""
+        town, lake = self.town, self.town.lake
+        x, z = lake.spot(SOURCE)
+        self.assertEqual("on_shore", town.refuses(town.placed("filter_bed", x, z, 0.)))
+        self.assertEqual("on_shore", town.refuses_basin(x, z))
+        lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(OUTLET))), set(range(len(OUTLET)))
+        lake.planted = dict.fromkeys(range(BANKS), 9.)
+        self.assertEqual([], lake.undone)
+        self.assertNotEqual("on_shore", town.refuses(town.placed("filter_bed", x, z, 0.)))
+
     def test_reached(self):
         """Every piece can be worked on."""
         self.assertEqual(SOURCE + len(OUTLET) + BANKS, len(self.lake.spots))

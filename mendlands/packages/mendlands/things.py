@@ -16,6 +16,7 @@ from .machines import Drive
 from .people import draw_person
 from .pipe_view import PipeView
 from .place_view import PlaceView
+from .reserve import RADIUS as ROCK_WIDE
 from .ruin_view import RuinView
 from .shadows import SHADOW, ground_color, lean, lean_to_end, patch, shadow_place
 from .shader_fire import MIDDLE
@@ -23,6 +24,7 @@ from .shapes import THING, lowest, ring, simpler
 from .turns import pitch, product, yaw
 
 LIGHTS = 4
+FLAGS = 16          # around the rock which is protected
 FLAME = "#334040FF"  # colour which tells the shader to draw the fire
 FACING = 1.5        # turn of the tap of the cask, away from the fire
 # metres from the eye where a simpler model is enough, and the smallest part it keeps: less than a pixel
@@ -150,6 +152,8 @@ class Things:
             if not basin.stage and sees(basin.x, terrain.height(basin.x, basin.z), basin.z, 5):
                 height = max(terrain.height(*basin.at(a, b)) for a, b in ((0, 4), (4, 0), (0, -4), (-4, 0)))
                 found.append((self.wide_mark(ui, (basin.x, height, basin.z), RADIUS), None))
+        if town.reserve.at:             # little flags around the rock which is protected
+            found += self.flags(ui, terrain, town.reserve.at, eye, sees)
         if chosen and chosen[0] == "place":
             place = town.yard.places[chosen[1]]
             found.append((self.wide_mark(ui, (place.x, max(terrain.height(*point) for point in place.corners), place.z), 1.3 * max(place.plan.half)), None))
@@ -178,6 +182,15 @@ class Things:
             found.append(({**draw, "mesh": self.far_mesh(ui, name, make, away, share), "transforms": some},
                           what and (what[0], [what[1][n] for n in copies])))
         return found
+
+    def flags(self, ui, terrain, middle, eye, sees):
+        places = array("f")
+        for n in range(FLAGS):
+            x, z = middle[0] + ROCK_WIDE * math.sin(n * math.tau / FLAGS), middle[1] + ROCK_WIDE * math.cos(n * math.tau / FLAGS)
+            if terrain.cell(x, z):
+                places.extend((x, terrain.height(x, z), z, 3.2, 0., 0., 0., 1.))
+        group = in_picture(({"model": models_market.flag_rock, "transforms": places, "color": THING, "params": (1, 0, 0, 0), "pick": False}, None), sees)
+        return self.by_distance(ui, group, eye) if group else []
 
     def mark(self, ui, at, size):
         return {"mesh": self.mesh(ui, "ring", ring), "at": (at[0], at[1] + .12, at[2]), "scale": size,

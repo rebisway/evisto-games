@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "name": "reserve",
+  "title": "Rock to protect",
+  "presentation": "..",
+  "probe": "reserve.py",
+  "script": "reserve.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "end",
+      "channel": "mendlands_fps",
+      "op": "gt",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "hand.png",
+    "chosen.png",
+    "missions.png"
+  ],
+  "visual_review": true
+}

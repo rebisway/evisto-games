@@ -17,6 +17,7 @@ from .journal_window import JournalWindow
 from .knowledge_window import KnowledgeWindow
 from .lake import OUTLET, SOURCE
 from .machines import WIDE as MOUND_WIDE
+from .reserve import RADIUS as ROCK_WIDE
 from .market_window import MarketWindow
 from .missions_window import STUCK, Guide, MissionsWindow
 from .model import World
@@ -41,7 +42,7 @@ from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, HIGH, PALE, LINE, LOWER, SHORT, TEXT, WIDE, Panel, Toolbar
-from .town_panel import BASIN, FORESTRY, GROUNDS, LAKE, MOUND, PIPE, ROAD, SOIL, amounts, describe, draw_town, growing
+from .town_panel import BASIN, FORESTRY, GROUNDS, LAKE, MOUND, PIPE, ROAD, ROCK, SOIL, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
@@ -147,6 +148,8 @@ class Game:
         self.world.advance(dt)
         if self.guide.watch(self.world.missions, self.world.settlement, 0. if self.world.clock.paused else dt):
             done = self.guide.news[0] == "mission_done"
+            if done:
+                self.keep_mission(ui)
             self.sounds.sign(ui, "mission" if done else "moment")
             if done:
                 self.due = self.guide.news[1].removeprefix("mission_")
@@ -155,7 +158,7 @@ class Game:
         camera = self.seen_by
         self.quality.watch(dt, ui.gpu_time())
         hovered = self.hovered
-        brush = (BRUSH if self.collecting else WOODCUT if self.planting in FORESTRY else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else MOUND_WIDE if self.placing == MOUND else 0) if self.aim else 0
+        brush = (BRUSH if self.collecting else WOODCUT if self.planting in FORESTRY else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else ROCK_WIDE if self.placing == ROCK else MOUND_WIDE if self.placing == MOUND else 0) if self.aim else 0
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
         self.things.planned = self.plan()
@@ -218,7 +221,7 @@ class Game:
         if self.placing == MOUND:
             self.refused = self.world.settlement.machines.refusal(*self.aim)
             return None
-        if self.placing in (PIPE, *GROUNDS):
+        if self.placing in (PIPE, ROCK, *GROUNDS):
             return None
         place = self.world.settlement.placed(self.placing, *self.aim, self.turn)
         self.refused = self.world.settlement.refuses(place)
@@ -485,6 +488,11 @@ class Game:
         """The camera of the picture."""
         return self.visit.camera if self.visit.view else self.camera
 
+    def keep_mission(self, ui):
+        """The game as it is when a mission ends stays among the saved ones, under its name; it goes on in another version."""
+        tr = translator(ui.lang)
+        self.saving.keep(ui, self.world, self.camera, f"{self.when(tr)} · {tr(self.guide.news[1])}")
+
     def when(self, tr):
         day, minute = divmod(self.world.clock.minutes, 1440)
         return tr("when", day + 1, *divmod(minute, 60)) + self.sky(tr)
@@ -653,6 +661,9 @@ class Game:
                 self.refused = self.world.settlement.machines.dump_at(self.aim)
                 if not self.refused:
                     self.placing, self.chosen = None, ("machine", 0)
+        elif self.placing == ROCK:
+            if left and self.aim and not self.left_down:
+                self.refused = self.world.settlement.reserve.choose(None if ui.key_down("ctrl") else self.aim)
         elif self.placing in GROUNDS:
             pass                # ordered as a whole, with their button
         elif self.placing:
@@ -726,6 +737,8 @@ class Game:
             self.explain_pipe(message, tr, town.pipes)
         elif self.placing == MOUND:
             message.say(tr(self.refused or "mound_help"), bool(self.refused))
+        elif self.placing == ROCK:
+            message.say(tr(self.refused) if self.refused else tr("reserve_help", town.reserve.rock(self.aim) if self.aim else 0, town.reserve.area), bool(self.refused))
         elif self.placing in GROUNDS:
             self.explain_ground(message, tr, town)
         elif self.placing:

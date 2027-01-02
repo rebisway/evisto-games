@@ -5,7 +5,7 @@ from .record import pack, unpack
 NAME = "mendlands"
 EVERY = 10.                     # seconds between two writings of the current version
 VERSION_TICKS = 2 * TICKS_PER_DAY       # time of the game after which a new version begins
-KEPT = 10                       # versions
+KEPT = 14                       # versions
 
 
 class Saving:
@@ -51,6 +51,12 @@ class Saving:
     def begin(self, tick):
         """Leave the current version as it is: the game goes to a new one from its next writing."""
         self.version, self.began, self.waited = None, tick, EVERY
+
+    def keep(self, ui, world, camera, label):
+        """Write the game now, then leave this version as it is."""
+        self.waited = EVERY
+        self.watch(ui, world, camera, 0., label)
+        self.begin(world.clock.tick)
 
     def watch(self, ui, world, camera, dt, label):
         """Write the game from time to time, when something has changed."""

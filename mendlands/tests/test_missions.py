@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 from mendlands.basins import Basin
 from mendlands.chores import Craft, Sort
 from mendlands.game import Game
+from mendlands.missions_window import WALLS
 from mendlands.missions import GOALS, MISSIONS, PLAYABLE
 from mendlands.missions_window import STUCK, amount, show
 from mendlands.model import World
@@ -88,6 +89,7 @@ class MissionsTest(unittest.TestCase):
     def test_nature_goes_back_until_the_mission_is_done(self):
         flourish(self.town)
         self.town.animals.count.update(insects=8, frogs=4, birds=4)
+        self.town.reserve.choose(WALLS)
         self.missions.step()
         self.assertIn("life", [mission.name for mission in PLAYABLE if self.missions.is_done(mission)])
         nature = self.town.nature

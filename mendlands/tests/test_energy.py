@@ -81,6 +81,19 @@ class EnergyTest(unittest.TestCase):
         self.assertGreater(self.digger.moved, moved)
         self.assertLess(self.energy.stock, 60)
 
+    def test_told_why(self):
+        """The player is told when what was asked waits for energy or for a maintenance."""
+        self.basins(1)
+        self.assertIsNone(self.machines.waits)
+        self.digger.energy, self.energy.stock = 5., 0.
+        self.assertEqual("no_energy", self.town.why())
+        self.energy.stock = 30.
+        self.assertIsNone(self.machines.waits)          # somebody will bring it
+        self.digger.state = 0.
+        self.assertEqual("engine_worn_out", self.town.why())
+        self.digger.digging = False
+        self.assertIsNone(self.machines.waits)
+
     def test_nothing_lost(self):
         """What a battery holds is in the camp, on the way or in the engine."""
         self.digger.energy, self.energy.stock = 10., 50.
