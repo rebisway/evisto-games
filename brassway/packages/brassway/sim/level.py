@@ -144,7 +144,8 @@ def _lift_bay():
 
 def _lock_posts():
     # Under the drums of the two locks
-    for name, x, z in (("lever", -2.45, 7.7), ("stop", -1.55, 25.6)):
+    for name, x, z in (("lever", -2.45, 7.7), ("stop", -1.55, 25.6), ("joint", 1.5, 26.8),
+                       ("winch", -3.1, 26.4)):
         yield box(f"lock_post_{name}", "iron", (x - 0.05, x + 0.05), (0, 0.98), (z - 0.05, z + 0.05))
 
 

@@ -103,6 +103,9 @@ def tend(game, order):
     """Work on the winch, refused while the platform moves."""
     rail = game.simulation.rail
     lift = rail.lift
+    if not rail.locks.open("winch"):
+        rail.say("latched")
+        return
     if lift.motion:
         rail.say("winch_moving")
         return

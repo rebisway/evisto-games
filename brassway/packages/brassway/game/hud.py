@@ -18,44 +18,17 @@ TITLE, PEN = "#7A3E12", "#2C1D10"    # written on the paper of the notebook
 CHAR = 0.75             # mean width of a character, in the units of the overlay
 
 
-def prompt(tr, rail, position, target):
-    """What the action would do on the aimed thing."""
-    if target.startswith("drum_"):
-        return tr("turn_drum")
-    if target.startswith("paper_"):
-        return tr("read")
+def acts(rail, position, target):
+    """Whether the action does something on the aimed thing: its key is then shown, without a word."""
     if target == "winch":
-        missing = WINCH_PARTS[len(rail.lift.winch.fitted):]
-        return tr("fit", tr("winch_" + missing[0])) if missing else tr("winch_ready")
-    if target == "chock":
-        return tr("chock_remove" if rail.freight.chocked else "chock_set")
-    if target == "nacelle":
-        return tr("nacelle_" + ("load" if rail.freight.nacelle == "stand" else
-                                "hangar" if rail.cargo == "high" else "unload"))
+        return rail.locks.open("winch") and len(rail.lift.winch.fitted) < len(WINCH_PARTS)
     if target == "cart":
-        return tr("cart_braked" if rail.freight.braked else "cart_push")
-    if target == "boiler":
-        return tr("shovel")
+        return not rail.freight.braked
     if target == "tipper":
-        tipper = rail.freight.tipper
-        return "" if tipper.busy else tr("tip_skip" if tipper.loaded else "lift_balls")
-    if target == "lever":
-        return tr("lever_" + rail.switches["points"])
-    if target == "brake":
-        return tr("release" if rail.braked else "apply")
-    if target == "lock":
-        return tr("unlock" if rail.lift.locked else "lock")
-    if target in ("up", "down"):
-        return tr("stop" if rail.lift.motion else target)
-    if target.startswith("call_"):
-        return tr("call")
-    if target == "step":
-        return tr("board")
+        return not rail.freight.tipper.busy
     if target == "wagon":
-        if rail.braked:
-            return tr("braked")
-        return tr("push" if rail.push_side(position) else "push_end")
-    return ""
+        return not rail.braked and bool(rail.push_side(position))
+    return True
 
 
 def keycap(ui, key, center, side=3.6):
@@ -63,13 +36,15 @@ def keycap(ui, key, center, side=3.6):
     ui.label(key.upper(), center, INK, side / 3.6, "center")
 
 
-def tiles(ui, tr, choices, height):
+def tiles(ui, tr, choices, height, words=True):
     """A row of square buttons: the icon, the key on its corner and the word under it."""
     for i, (key, name, *word) in enumerate(choices):
         x = 50 + 9 * (i - (len(choices) - 1) / 2)
         ui.sprite(art.TILE, (x, height), width=5.6, height=5.6)
         art.icon(ui, name, (x, height), 3.6)
         keycap(ui, key, (x - 2.6, height + 2.6), 2.8)
+        if not words:
+            continue
         for shift, color in ((0.14, "#000000"), (0., INK)):       # a shadow keeps the word readable
             ui.label(tr("key_" + (word[0] if word else name)), (x + shift, height - 4 - shift), color, 0.95, "center")
 
@@ -112,7 +87,7 @@ def winch_panel(ui, tr, lift):
     winch = lift.winch
     banner(ui, tr("winch_figures", winch.ratio, winch.falls, f"{winch.speed:.2f}", round(winch.torque(True)),
                   round(winch.torque(False)), round(MOTOR_TORQUE)), 12.6)
-    tiles(ui, tr, ((MORE, "more"), (LESS, "less"), (TURN, "turn", "falls"), (REMOVE, "remove")), 6)
+    tiles(ui, tr, ((MORE, "more"), (LESS, "less"), (TURN, "turn", "falls"), (REMOVE, "remove")), 6, False)
 
 
 def sight(simulation):
@@ -176,26 +151,26 @@ def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
         ui.circle(middle, 0.45, INK, 1.5)
         if target == "gauge" and game and game.reading in simulation.assembly.instances:
             why = game.refusal or gauge.missing(simulation.assembly)
-            text = tr("gauge_" + why) if why else tr("gauge_push")
             ruler = reading(tr, simulation.assembly, game.reading)
-            banner(ui, " · ".join(filter(None, (ruler, text))), middle[1] - 5, "" if why else ACT)
+            banner(ui, " · ".join(filter(None, (ruler, why and tr("gauge_" + why)))), middle[1] - 5)
+            if not why:
+                keycap(ui, ACT, (middle[0], middle[1] - 9))
         elif target:
             if target == "boiler":
                 boiler = rail.lift.winch.boiler
                 banner(ui, tr("boiler_figures", f"{boiler.pressure:.1f}", round(WORKING), math.ceil(boiler.coal),
                               tr("valve_open" if boiler.open else "valve_shut")), 12.6)
-                tiles(ui, tr, ((TURN, "turn", "shut" if boiler.open else "open"),), 6)
+                tiles(ui, tr, ((TURN, "turn", "shut" if boiler.open else "open"),), 6, False)
             if target == "cart":
                 tiles(ui, tr, ((TURN, "turn", "untie" if rail.freight.tied else "tie"),
-                               (SHOE, "brake", "release" if rail.freight.braked else "brake")), 6)
+                               (SHOE, "brake", "release" if rail.freight.braked else "brake")), 6, False)
             if target == "nacelle" and rail.freight.nacelle == "wagon":
-                tiles(ui, tr, ((TURN, "turn", "untie" if rail.freight.strapped else "tie"),), 6)
-            if target == "winch":
+                tiles(ui, tr, ((TURN, "turn", "untie" if rail.freight.strapped else "tie"),), 6, False)
+            if target == "winch" and rail.locks.open("winch"):
                 winch_panel(ui, tr, rail.lift)
-            banner(ui, prompt(tr, rail, simulation.player.position, target),
-                   7 if target.startswith(("paper_", "drum_")) else middle[1] - 5,        # clear of the drawing
-                   "" if target == "winch" and len(rail.lift.winch.fitted) == len(WINCH_PARTS)
-                   or target == "cart" and rail.freight.braked else ACT)
+            if acts(rail, simulation.player.position, target):
+                # Clear of the drawing or of the drums
+                keycap(ui, ACT, (middle[0], 7 if target.startswith(("paper_", "drum_")) else middle[1] - 5))
         if game and game.notebook:
             notebook(ui, tr, simulation, high)
         elif game and game.paper:

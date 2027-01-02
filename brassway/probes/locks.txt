@@ -80,3 +80,57 @@ wait 20
 set test.game.player.place "-1.2 0.9 24.0 -8 -20"
 wait 60
 shot {out}/stop_open.png
+set test.game.player.place "1.5 0.9 25.7 0 -24"
+wait 60
+shot {out}/joint_shut.png
+set test.s1.aim drum_joint_0
+wait 20
+expect test.game.target drum_joint_0
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_joint_1
+wait 20
+expect test.game.target drum_joint_1
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_joint_1
+wait 20
+expect test.game.target drum_joint_1
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.game.player.place "1.5 0.9 25.7 0 -24"
+wait 60
+shot {out}/joint_open.png
+set test.game.player.place "-3.1 0.9 25.3 0 -24"
+wait 60
+shot {out}/winch_shut.png
+set test.s1.aim drum_winch_0
+wait 20
+expect test.game.target drum_winch_0
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_winch_1
+wait 20
+expect test.game.target drum_winch_1
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.s1.aim drum_winch_2
+wait 20
+expect test.game.target drum_winch_2
+holdkeys e
+wait 5
+holdkeys
+wait 20
+set test.game.player.place "-3.1 0.9 25.3 0 -24"
+wait 60
+shot {out}/winch_open.png

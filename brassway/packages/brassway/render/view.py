@@ -75,6 +75,6 @@ class View:
                     *self.winch.draws(rail.lift, alpha), *self.engine.draws(rail.lift), *self.tipper.draws(rail.freight.tipper),
                     *self.freight.draws(rail.freight, rail, alpha),
                     *self.landing.draws(rail), *self.disc.draws(rail, ui.time()), *self.locks.draws(rail, ui.time()), *self.papers.draws(eye),
-                    {"soft": f"{WORLD}/guide", "color": "#F2B632", "params": (0, 0, 0, 0)}, *self.props.draws,
+                    *self.props.draws,
                     *self.steam.draws(ui)], eye=eye, target=look, fov=FOV, near=0.08, far=200, **where,
                    background=SKY, shader=SHADER, images=IMAGES, repeat=True, light=SUN, shadow=(eye[0], 0, eye[2], SHADOWS), samples=4)

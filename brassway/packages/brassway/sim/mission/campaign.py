@@ -2,17 +2,8 @@
 from collections import namedtuple
 
 from ..documents import PAPERS
-from ..freight import STAND
-from ..level import LEVELS_HIGH
-from ..locks import STOP
 
-# `goal` is the point (x, y, z) where the guide stands while the step is the next one
-Step = namedtuple("Step", "id done goal")
-
-SITE, LEVER, WAGON = (2.5, 0., 4.), (-1.3, 0., 8.), (0., 0., 4.8)
-BOILER = (-5.95, 0., 27.75)
-WINCH, PIT, HEAD = (-4.5, 0., 27.75), (0., 0., 27.), (0., LEVELS_HIGH, 33.)
-CRADLE, BUFFER, CART = (STAND[0], 0., STAND[1]), (-3.3, 0., 6.8), (-3., 0., 3.)
+Step = namedtuple("Step", "id done")
 
 
 def _fitted(*parts):
@@ -30,31 +21,33 @@ def _rides(s):
 
 
 MISSIONS = (
-    ("01_01", (Step("survey", lambda s: s.survey.done, SITE),
-               Step("lever", lambda s: s.rail.locks.open("lever"), LEVER))),
-    ("01_02", (Step("factory", lambda s: s.rail.front.edge == "factory", LEVER),
-               Step("north", lambda s: s.rail.front.edge == "north", LEVER),
-               Step("stop", lambda s: s.rail.locks.open("stop"), (0., 0., STOP)))),
-    ("01_03", (Step("deck", lambda s: s.rail.aboard and s.rail.lift.floor == "low", PIT),
-               Step("off", lambda s: _low(s), PIT))),
-    ("01_04", (Step("transmission", _fitted("coupling", "reducer", "cable"), WINCH),
-               Step("steam", lambda s: s.rail.lift.winch.boiler.running, BOILER),
-               Step("raise", lambda s: s.rail.lift.height >= 1. and not s.rail.aboard, WINCH))),
-    ("01_05", (Step("brake", _fitted("brake"), WINCH),
+    ("01_01", (Step("survey", lambda s: s.survey.done),
+               Step("lever", lambda s: s.rail.locks.open("lever")))),
+    ("01_02", (Step("factory", lambda s: s.rail.front.edge == "factory"),
+               Step("north", lambda s: s.rail.front.edge == "north"),
+               Step("stop", lambda s: s.rail.locks.open("stop")))),
+    ("01_03", (Step("joint", lambda s: s.rail.locks.open("joint")),
+               Step("deck", lambda s: s.rail.aboard and s.rail.lift.floor == "low"),
+               Step("off", lambda s: _low(s)))),
+    ("01_04", (Step("cage", lambda s: s.rail.locks.open("winch")),
+               Step("transmission", _fitted("coupling", "reducer", "cable")),
+               Step("steam", lambda s: s.rail.lift.winch.boiler.running),
+               Step("raise", lambda s: s.rail.lift.height >= 1. and not s.rail.aboard))),
+    ("01_05", (Step("brake", _fitted("brake")),
                Step("hold", lambda s: s.rail.lift.floor == "between" and not s.rail.lift.motion
-                    and s.rail.lift.winch.braked, WINCH),
-               Step("level", lambda s: s.rail.lift.floor == "high" and s.rail.lift.locked, HEAD))),
-    ("01_06", (Step("chock", lambda s: s.rail.aboard and s.rail.freight.chocked, WAGON),
-               Step("lifted", lambda s: s.rail.aboard and s.rail.freight.chocked and s.rail.lift.motion != 0, PIT))),
-    ("01_07", (Step("loaded", lambda s: s.rail.freight.nacelle == "wagon" and s.rail.freight.strapped, CRADLE),
-               Step("rides", _rides, PIT))),
-    ("01_08", (Step("hangar", lambda s: s.rail.freight.nacelle == "hangar", HEAD),
-               Step("back", _low, PIT))),
-    ("01_09", (Step("crate", lambda s: s.rail.freight.received, BUFFER),
-               Step("parked", lambda s: s.rail.freight.received and s.rail.freight.braked, BUFFER))),
-    ("01_10", (Step("waiting", lambda s: s.rail.freight.received, BUFFER),
-               Step("empty", lambda s: _low(s) and s.rail.freight.nacelle == "hangar" and s.rail.speed != 0., WAGON),
-               Step("leaves", lambda s: s.rail.freight.tied and s.rail.freight.cart[1] < 5., CART))),
+                    and s.rail.lift.winch.braked),
+               Step("level", lambda s: s.rail.lift.floor == "high" and s.rail.lift.locked))),
+    ("01_06", (Step("chock", lambda s: s.rail.aboard and s.rail.freight.chocked),
+               Step("lifted", lambda s: s.rail.aboard and s.rail.freight.chocked and s.rail.lift.motion != 0))),
+    ("01_07", (Step("loaded", lambda s: s.rail.freight.nacelle == "wagon" and s.rail.freight.strapped),
+               Step("rides", _rides))),
+    ("01_08", (Step("hangar", lambda s: s.rail.freight.nacelle == "hangar"),
+               Step("back", _low))),
+    ("01_09", (Step("crate", lambda s: s.rail.freight.received),
+               Step("parked", lambda s: s.rail.freight.received and s.rail.freight.braked))),
+    ("01_10", (Step("waiting", lambda s: s.rail.freight.received),
+               Step("empty", lambda s: _low(s) and s.rail.freight.nacelle == "hangar" and s.rail.speed != 0.),
+               Step("leaves", lambda s: s.rail.freight.tied and s.rail.freight.cart[1] < 5.))),
 )
 
 

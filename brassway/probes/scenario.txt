@@ -314,6 +314,27 @@ wait 8
 wait 10
 expect test.s1.mission 01_03
 shot {out}/m02.png
+set test.s1.aim drum_joint_0
+wait 15
+expect test.game.target drum_joint_0
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_joint_1
+wait 15
+expect test.game.target drum_joint_1
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_joint_1
+wait 15
+expect test.game.target drum_joint_1
+holdkeys e
+wait 4
+holdkeys
+wait 8
 set test.s1.push aboard
 wait 5
 holdkeys e
@@ -329,6 +350,27 @@ wait 60
 wait 10
 expect test.s1.mission 01_04
 shot {out}/m03.png
+set test.s1.aim drum_winch_0
+wait 15
+expect test.game.target drum_winch_0
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_winch_1
+wait 15
+expect test.game.target drum_winch_1
+holdkeys e
+wait 4
+holdkeys
+wait 8
+set test.s1.aim drum_winch_2
+wait 15
+expect test.game.target drum_winch_2
+holdkeys e
+wait 4
+holdkeys
+wait 8
 set test.s1.aim winch
 wait 15
 expect test.game.target winch

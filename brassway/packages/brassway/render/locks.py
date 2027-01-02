@@ -1,6 +1,7 @@
-"""The two drum locks: posts, drums which roll to their value, the sign above each and the bolt they hold."""
+"""The drum locks: posts, drums which roll to their value, the sign above each and what they hold."""
 import math
 
+from ..sim.level import LIFT_BAY
 from ..sim.locks import DRUMS, PITCH, POSTS, STOP, TOP
 from .geometry import BRASS, IRON, PAINT, Builder
 
@@ -14,7 +15,17 @@ SEGMENTS = {"a": ((0, 4), (2, 4)), "b": ((2, 4), (2, 2)), "c": ((2, 2), (2, 0)),
 DIGITS = ("abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcfgd")
 SYMBOLS = {"wagon": (((-3, -1), (3, -1), (3, 1), (-3, 1), (-3, -1)), ((-2, -1), (-2, -2.4)), ((2, -1), (2, -2.4))),
            "works": (((-3, -2), (-3, 2), (-1, 0.5), (-1, 2), (1, 0.5), (1, 2), (3, 0.5), (3, -2), (-3, -2)),),
-           "lift": (((0, -2.5), (0, 2.5)), ((-2, 0.5), (0, 2.5), (2, 0.5)))}
+           "lift": (((0, -2.5), (0, 2.5)), ((-2, 0.5), (0, 2.5), (2, 0.5))),
+           # a rail head against the level of the other: under it, on it, above it
+           "low": (((-3, 2), (3, 2)), ((-2, -1), (2, -1), (2, -2), (-2, -2), (-2, -1))),
+           "level": (((-3, 0.5), (3, 0.5)), ((-2, 0.5), (2, 0.5), (2, -0.5), (-2, -0.5), (-2, 0.5))),
+           "high": (((-3, -2), (3, -2)), ((-2, 2), (2, 2), (2, 1), (-2, 1), (-2, 2))),
+           # the parts of the winch, as on its plan
+           "coupling": (((-3, 0), (-1, 0)), ((-1, -2), (-1, 2)), ((1, -2), (1, 2)), ((1, 0), (3, 0))),
+           "reducer": (((-3, 0), (-2, 1.4), (-0.6, 1.4), (0.4, 0), (-0.6, -1.4), (-2, -1.4), (-3, 0)),
+                       ((0.4, 0), (1.2, 2), (2.6, 2), (3.4, 0), (2.6, -2), (1.2, -2), (0.4, 0))),
+           "cable": (((-2.5, -2), (2.5, -2), (2.5, 2), (-2.5, 2), (-2.5, -2)), ((-1.5, -2), (-0.5, 2)),
+                     ((0, -2), (1, 2)), ((1.5, -2), (2.5, 2)))}
 
 
 def _strokes(value):
@@ -79,7 +90,12 @@ def _sign(b, x, z, name, drum):
     def line(*points):
         _line(b, [(u * 0.02, v * 0.02) for u, v in points], place, lambda v: (0., 0., -1.), 0.009, "")
 
-    if name == "stop":
+    if name == "joint":         # the rail of that side
+        side = -1 if drum == 0 else 1
+        line((-3, -2), (3, -2))
+        line((side * 1.5, -2), (side * 1.5, 1.5))
+        line((side * 0.5, 1.5), (side * 2.5, 1.5))
+    elif name in ("stop", "winch"):
         for i in range(drum + 1):
             u = 2.4 * i - 1.2 * drum
             line((u - 0.7, 0), (u, 0.7), (u + 0.7, 0), (u, -0.7), (u - 0.7, 0))
@@ -109,6 +125,7 @@ def _mesh(ui, b):
 class LocksView:
     def __init__(self, ui):
         iron, plate, signs, bolt, block = Builder(), Builder(), Builder(), Builder(), Builder()
+        coupon, guard = Builder(), Builder()
         for name, drums in DRUMS.items():
             x, z = POSTS[name]
             half = PITCH * len(drums) / 2
@@ -126,6 +143,12 @@ class LocksView:
         bolt.rod((-0.4, 0., 0.), (0.4, 0., 0.), 0.035, 0, "", 8)
         bolt.ball((-0.4, 0., 0.), 0.06, 0, "", 8)
         block.box((-0.75, 0., -0.09), (0.75, 0.16, 0.09), 0, "")
+        # The two lengths of rail before the sill, and the bar in front of the winch
+        coupon.box((-0.05, -0.05, -0.35), (0.05, 0.05, 0.35), 0, "")
+        guard.rod((-1.1, 0., 0.), (1.1, 0., 0.), 0.04, 0, "", 8)
+        for x in (-1.1, 1.1):
+            guard.ball((x, 0., 0.), 0.065, 0, "", 8)
+        self.coupon, self.guard = _mesh(ui, coupon), _mesh(ui, guard)
         self.iron, self.plate, self.signs = _mesh(ui, iron), _mesh(ui, plate), _mesh(ui, signs)
         self.bolt, self.block = _mesh(ui, bolt), _mesh(ui, block)
         self.drums = {}
@@ -133,7 +156,8 @@ class LocksView:
             for i, values in enumerate(drums):
                 shell, ink = _drum(values)
                 self.drums[name, i] = _mesh(ui, shell), _mesh(ui, ink)
-        self.turns, self.slid, self.time = {}, {"lever": None, "stop": None}, None
+        self.turns, self.slid, self.time = {}, {"lever": None, "stop": None, "winch": None}, None
+        self.raised = [None, None]
 
     def draws(self, rail, time):
         dt = 0. if self.time is None else max(0., time - self.time)
@@ -149,7 +173,7 @@ class LocksView:
             shown = self.turns.get((name, i), wanted)
             shown = (shown + min((wanted - shown) % 1., SPEED * dt)) % 1.
             self.turns[name, i] = shown
-            yield {"mesh": shell, "at": at, "turn": (0., -shown, 0.), "color": GOLD, "params": (BRASS, 0, 0, 0)}
+            yield {"mesh": shell, "at": at, "turn": (0., -shown, 0.), "color": SHELL, "params": (PAINT, 0, 0, 0)}
             yield {"mesh": ink, "at": at, "turn": (0., -shown, 0.), "color": INK, "params": (PAINT, 0, 0, 0),
                    "shadow": False}
         # Both slide aside once their lock is open, and shake when something runs against them
@@ -161,6 +185,16 @@ class LocksView:
         aside = self.slid["lever"]
         yield {"mesh": self.bolt, "at": (-1.3 - 0.85 * aside + (shake if not aside else 0.), 0.62, 7.72),
                "color": RED, "params": (PAINT, 0, 0, 0)}
+        aside = self.slid["winch"]
+        yield {"mesh": self.guard, "at": (-4.5 - 2.3 * aside + (shake if not aside else 0.), 0.75, 26.7),
+               "color": RED, "params": (PAINT, 0, 0, 0)}
+        # Each rail length rises or sinks with its drum
+        for side, place in enumerate(rail.locks.places["joint"]):
+            wanted = (-0.08, 0.06, 0.2)[place]
+            shown = wanted if self.raised[side] is None else self.raised[side]
+            self.raised[side] = shown + max(-0.25 * dt, min(0.25 * dt, wanted - shown))
+            yield {"mesh": self.coupon, "at": (-0.4 + 0.8 * side, self.raised[side], LIFT_BAY[2] - 0.4),
+                   "color": GOLD, "params": (BRASS, 0, 0, 0)}
         aside = self.slid["stop"]
         yield {"mesh": self.block, "at": (1.75 * aside + (shake if not aside else 0.), 0.02, STOP + 0.65),
                "color": RED, "params": (PAINT, 0, 0, 0)}

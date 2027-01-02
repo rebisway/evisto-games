@@ -36,6 +36,12 @@ class LocksTest(unittest.TestCase):
         solve(self.rail.locks, "stop")
         self.assertGreater(self.push(), STOP)
 
+    def test_each_code_opens_its_lock(self):
+        for name in CODES:
+            self.assertFalse(self.rail.locks.open(name))
+            solve(self.rail.locks, name)
+            self.assertTrue(self.rail.locks.open(name))
+
     def test_the_drums_are_saved(self):
         self.rail.locks.turn("stop", 1)
         again = Locks.restore(self.rail.locks.state())

@@ -1,7 +1,7 @@
 """One frame of the game: player commands, simulation steps, then what is shown."""
 import math
 
-from ..physics import guide, tipper
+from ..physics import tipper
 from ..physics.body import WORLD, Body
 from ..render.view import View
 from ..sim.level import SPAWN
@@ -52,7 +52,6 @@ class Game:
         self.pushing = None                     # part the gauge is pushed by
         self.winching = set()                   # keys of the winch held on the last frame
         self.goal = ""                           # of the push a test script asked for
-        self.guided = None                      # top of the guide pennant
         self.strapping = self.carting = False   # strap key held, cart being pushed
         self.shoeing = False                    # brake key of the cart held
         self.asked = False          # whether a saved game was looked for since the title opened
@@ -106,8 +105,6 @@ class Game:
         tipper.follow(ui, WORLD, simulation.rail.freight.tipper)
         simulation.advance(dt, body, velocity, push)
 
-        step = simulation.campaign.next
-        self.guided = guide.move(ui, WORLD, step and step.goal, self.guided, dt)
         if simulation.completed:
             simulation.rail.say("done_" + simulation.completed, 600)
             simulation.completed = ""

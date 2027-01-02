@@ -73,10 +73,20 @@ class ScenarioTest(unittest.TestCase):
                 p.rail.locks.turn("stop", drum)
         p.finish("01_02")
         # 01.03 onto the platform and off again
+        for _ in range(1):
+            p.rail.locks.turn("joint", 0)
+        for _ in range(2):
+            p.rail.locks.turn("joint", 1)
         p.push(1, lambda: p.rail.aboard, "onto the platform")
         p.push(-1, lambda: p.rail.cargo == "low", "off the platform")
         p.finish("01_03")
         # 01.04 the winch, the steam, a first lift of the empty platform
+        for _ in range(1):
+            p.rail.locks.turn("winch", 0)
+        for _ in range(1):
+            p.rail.locks.turn("winch", 1)
+        for _ in range(1):
+            p.rail.locks.turn("winch", 2)
         winch = p.lift.winch
         while len(winch.fitted) < 3:
             winch.fit()

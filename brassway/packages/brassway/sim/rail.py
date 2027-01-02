@@ -136,7 +136,7 @@ class Rail:
             self._move(self.speed * dt, walker)
 
     def _move(self, distance, walker):
-        settings = {**self.switches, **self.lift.joints()}
+        settings = {**self.switches, **self._joints()}
         moves = [self.track.advance(a, distance, settings, MARGIN) for a in (self.front, self.rear)]
         why = None
         for location, moved, blocked in moves:
@@ -154,6 +154,12 @@ class Rail:
         if why:
             self.speed = 0.
             self.say(why)
+
+    def _joints(self):
+        """Rail joint -> whether rails run through it. The sill also waits for its lock."""
+        joints = self.lift.joints()
+        joints["sill"] = joints["sill"] and self.locks.open("joint")
+        return joints
 
     def _past_stop(self, before):
         """Whether an axle has just run into the block of the freight line."""

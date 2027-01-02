@@ -171,20 +171,15 @@ def _sketch():
 
 
 def _note():
-    """The yard from above: the points, their lever, the goods lift and the works."""
-    strokes = track(((-16, -4), (-4, -4), (16, -4)), 1.4) + track(((-4, -4), (1, -2.6), (5, 1.6), (9, 3)), 1.4)
-    strokes += arc(-6, -8.6, 0.9) + line((-6, -7.7), (-3.6, -5), w=STRESS) + arc(-3.4, -4.8, 0.5)
-    strokes += arrow((-10, -8.4), (-7.6, -8.6))
-    strokes += box(12.5, -7, 17, -1) + line((12.5, -7), (17, -1), w=FINE) + line((12.5, -1), (17, -7), w=FINE)
-    strokes += arrow((14.75, -0.4), (14.75, 3.6), STRESS)
-    strokes += line((9, 2), (9, 8), (11.5, 6), (11.5, 8), (14, 6), (14, 8), (16.5, 6), (16.5, 2), (9, 2), w=STRESS)
-    strokes += box(10, 2, 11.6, 4.6, DETAIL) + box(13, 4, 14.2, 5.2, FINE) + box(15.2, 8, 16.5, 11, DETAIL)
-    for i, x in enumerate((15.8, 14.8, 13.4)):
-        strokes += arc(x, 11. + 0.2 * i, 0.4 + 0.2 * i, w=FINE)
-    strokes += wagon(-11.5, -2.6, 3.4) + wagon(6.5, -10, 2.6)
-    strokes += arc(6.6, 8, 0.45, w=STRESS) + arc(10.4, -2.6, 0.45, w=STRESS) + arc(11.6, -2.6, 0.45, w=STRESS)
-    return strokes + line((4, -11), (9, -6), w=STRESS) + line((4, -6), (9, -11), w=STRESS)     # never two
-
+    """The yard from above: one pip on the branch to take first, two on the other. The disc beside the lever
+    tells where each branch leads. The second wagon is struck out: never two."""
+    strokes = track(((-16, -2), (-4, -2), (15, -2)), 1.4) + track(((-4, -2), (1, -3.4), (5, -7.6), (13, -9)), 1.4)
+    strokes += arc(-6, 2.6, 0.9) + line((-6, 1.7), (-3.6, -1), w=STRESS) + arc(-3.4, -1.2, 0.5)
+    strokes += arrow((-10, 2.4), (-7.6, 2.6))
+    for x, y in ((15.5, -9), (14.6, 1), (16, 1)):       # at the end of each branch
+        strokes += arc(x, y, 0.5, w=STRESS) + arc(x, y, 0.2, w=STRESS)
+    strokes += wagon(-11.5, -0.6, 3.4) + wagon(-2., 7., 2.6)
+    return strokes + line((-4.5, 5), (.5, 10), w=STRESS) + line((-4.5, 10), (.5, 5), w=STRESS)
 
 def _photo():
     """The wagon held by its chock, ringed, in a photograph with its corners."""
