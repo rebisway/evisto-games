@@ -1,7 +1,10 @@
 """The hand cart, a vehicle of the physics, and the crate it carries."""
 import math
 
+from ..sim.freight import BUFFER
+
 CART, WHEELS, CRATE = "cart", "cartwheels", "cartcrate"
+SENSOR = "buffer"
 BODY = (0.7, 0.16, 1.1)
 RADIUS = 0.16
 AXLES = tuple((x, -0.08, z) for z in (0.38, -0.38) for x in (-0.42, 0.42))
@@ -19,6 +22,10 @@ def spawn(ui, world):
     ui.physics_vehicle(world, WHEELS, CART, list(AXLES), radius=RADIUS, width=0.08, drive="all", steer=35,
                        torque=60)
     ui.physics_spawn(world, CRATE, ("box", SIDE, SIDE, SIDE), [(0., -32., 0.)], mass=20, friction=0.8)
+    # A sensor over the buffer area tells whether the crate waits there
+    x0, x1, z0, z1 = BUFFER
+    ui.physics_spawn(world, SENSOR, ("box", x1 - x0, 0.6, z1 - z0), [((x0 + x1) / 2, 0.3, (z0 + z1) / 2)],
+                     motion="sensor")
 
 
 def _tie(ui, world, cart):
@@ -60,5 +67,8 @@ def follow(ui, world, freight, gas=0., turn=0.):
     state = ui.physics_drive(world, WHEELS, gas=gas if fast < 0. and not freight.braked else 0., turn=turn,
                              brake=brake, handbrake=1. if freight.braked else 0.)
     freight.cart = x, z, yaw
+    contacts = ui.physics_contacts(world, SENSOR)
+    freight.sensed = None if contacts is None else any(CRATE in str((c["a"], c["b"])) and c["state"] != "ended"
+                                                      for c in contacts)
     freight.crate = None if freight.tied else tuple(crate["at"])
     return state

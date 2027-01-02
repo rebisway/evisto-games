@@ -6,6 +6,7 @@ import math
 
 from .build.assembly import Assembly
 from .level import HEIGHT, LIFT_BAY, SPAWN
+from .mission.campaign import Campaign
 from .mission.gauge import Survey
 from .lift import ALIGNED, LEVELS, Lift
 from .rail import WHEELBASE, Rail
@@ -97,6 +98,10 @@ def recover(simulation, state):
         simulation.survey = Survey.restore(_read(state, "survey") or {})
     except (ArithmeticError, AttributeError, TypeError, ValueError):
         simulation.survey = Survey()
+    try:
+        simulation.campaign = Campaign.restore(_read(state, "campaign"))
+    except (ArithmeticError, AttributeError, KeyError, TypeError, ValueError):
+        simulation.campaign = Campaign()
     riding = bool(_read(state, "ride"))
     simulation.ride = Ride("seat", SEAT, SEAT) if riding else None
     simulation.player.yaw = simulation.player.pitch = 0.

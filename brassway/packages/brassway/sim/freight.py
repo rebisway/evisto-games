@@ -19,6 +19,7 @@ class Freight:
         self.crate = None               # (x, y, z) of its crate, None: on the cart
         self.tied = True                # the crate is strapped to the cart
         self.braked = False             # the shoe of the cart is set
+        self.sensed = None              # what the sensor of the buffer area says, None without physics
         self.moved = True               # the physics bodies have to be put back where this says
 
     def why_lift(self, aboard):
@@ -54,7 +55,9 @@ class Freight:
     @property
     def received(self):
         """Whether the crate was left in the buffer area."""
-        if self.crate is None or self.tied:
+        if self.tied or self.sensed is not None:
+            return bool(self.sensed) and not self.tied
+        if self.crate is None:
             return False
         x0, x1, z0, z1 = BUFFER
         return x0 <= self.crate[0] <= x1 and z0 <= self.crate[2] <= z1 and self.crate[1] < 0.6

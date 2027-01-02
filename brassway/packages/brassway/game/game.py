@@ -1,7 +1,8 @@
 """One frame of the game: player commands, simulation steps, then what is shown."""
 import math
 
-from ..physics.body import Body
+from ..physics import guide
+from ..physics.body import WORLD, Body
 from ..render.view import View
 from ..sim.level import SPAWN
 from ..sim.player import BACK, FORWARD, KEYS, LEFT, RIGHT, RUN_KEY, TURN_LEFT, TURN_RIGHT, axis
@@ -43,6 +44,7 @@ class Game:
         self.reading, self.refusal = None, ""    # part of the gauge aimed at, why it does not move
         self.pushing = None                     # part the gauge is pushed by
         self.winching = set()                   # keys of the winch held on the last frame
+        self.guided = None                      # point the guide hangs over
         self.strapping = self.carting = False   # strap key held, cart being pushed
         self.shoeing = False                    # brake key of the cart held
         self.asked = False          # whether a saved game was looked for since the title opened
@@ -94,6 +96,11 @@ class Game:
         body.built(simulation.assembly)
         simulation.advance(dt, body, velocity, push)
 
+        step = simulation.campaign.next
+        self.guided = guide.move(ui, WORLD, step and step.goal, self.guided)
+        if simulation.completed:
+            simulation.rail.say("done_" + simulation.completed, 600)
+            simulation.completed = ""
         tr = translator(ui.lang)
         camera = title.camera(ui.time()) if "title" in (menu.screen, menu.screen == "help" and menu.back) else None
         self.view.draw(ui, simulation, self.target, VIEW_HEIGHT, camera, bool(menu.screen), self.building.ghost)

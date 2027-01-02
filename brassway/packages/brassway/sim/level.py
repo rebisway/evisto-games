@@ -133,6 +133,9 @@ def _train():
 BOXES = tuple(b for part in (_ground, _station, _factory, _stairs, _landing, _lift_bay, _train) for b in part())
 
 
+LEVELS_HIGH = LANDING       # floor of the upper level
+
+
 def zone(position):
     """Name of the place where a character centred at `position` stands."""
     x, y, z = position

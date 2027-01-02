@@ -105,12 +105,26 @@ def reading(tr, assembly, ident):
 
 def notebook(ui, tr, simulation, high):
     """The notes of the mission and what remains to do."""
+    campaign = simulation.campaign
+    if campaign.index:
+        name, steps = campaign.mission
+        lines = [tr("mission_" + name)]
+        lines += [("✔ " if campaign.finished or s.id in campaign.done else "• ") + tr(f"step_{name}_{s.id}")
+                  for s in steps]
+        lines += [tr("campaign_done")] if campaign.finished else []
+        page(ui, lines, high)
+        return
     notes = simulation.survey.notes
     why = gauge.missing(simulation.assembly)
     todo = ("done" if simulation.survey.done else "access" if "width" in notes else why or "push")
     lines = [tr("book_title")]
     lines += [tr("book_" + name, notes[name]) if name in notes else tr("book_blank_" + name) for name in gauge.NOTES]
     lines.append(tr("todo_" + todo))
+    page(ui, lines, high)
+
+
+def page(ui, lines, high):
+    """A page of the notebook."""
     middle = high - 18
     ui.sprite(art.NOTEBOOK, (50, middle), width=60, height=60 * 380 / 900)
     for row, line in enumerate(lines):
