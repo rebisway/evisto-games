@@ -115,7 +115,8 @@ def _lift_bay():
     # Fences of the pit: the platform is only reached through its gates
     yield box("pit_left", "iron", (x0 - 0.1, x0), (0, 1.1), (z0, z1))
     yield box("pit_right", "iron", (x1, x1 + 0.1), (0, 1.1), (z0, z1))
-    yield box("pit_back", "iron", (x0, x1), (0, 1.1), (z1, z1 + 0.1))
+    # Set back: a wagon at the end of the deck overhangs it
+    yield box("pit_back", "iron", (x0, x1), (0, 1.1), (z1 + 0.35, z1 + 0.45))
     # Call posts, south of the shaft below and beside the upper gate
     yield box("call_post_low", "iron", (-2.5, -2.4), (0, 1.1), (27.6, 27.7))
     yield box("call_post_high", "iron", (-2.5, -2.4), (LANDING, LANDING + 1.1), (32.5, 32.6))

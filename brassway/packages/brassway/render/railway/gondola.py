@@ -3,7 +3,7 @@ import math
 
 from ..geometry import Builder
 
-LONG, HALF = 2.2, 0.58          # the frame overhangs the deck a little at both ends
+LONG, HALF = 1.8, 0.56          # no longer than the deck: it must clear what closes the ends of the way
 KEEL, RAIL = 0.56, 0.98         # heights above the track, amidships
 RIBS = 11
 

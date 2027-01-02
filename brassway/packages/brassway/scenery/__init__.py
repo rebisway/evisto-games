@@ -6,10 +6,11 @@ from .station import station
 from .town import town
 from .tower import lift_tower
 from .train import locomotive
+from .walls import walls
 
 
 def build():
     builder = Builder()
-    for part in (shell, station, locomotive, lift_tower, factory, town):
+    for part in (shell, station, locomotive, lift_tower, factory, walls, town):
         part(builder)
     return builder

@@ -4,6 +4,7 @@ from ...sim.aim import CALLS, CONTROLS
 from ...sim.level import COLORS
 from ...sim.lift import Lift
 from .meshes import GAUGE, STEEL, box, lit
+from .profile import rail
 
 BAR = 0.08                  # thickness of the bars of gates and railings
 
@@ -21,7 +22,7 @@ class PlatformView:
                 bar = box(ui, wide, BAR, deep) if wide > deep else box(ui, BAR, BAR, deep)
                 self.bars[name] = bar, box(ui, BAR, high, BAR), size
         deck = track.edges["deck"]
-        self.deck_rail = box(ui, 0.07, 0.07, deck.length)
+        self.deck_rail = rail(ui, deck.length)
         self.deck_middle = deck.pose(deck.length / 2)[0]
         self.handle = box(ui, 0.14, 0.14, 0.14)
         self.call_head = box(ui, 0.22, 0.25, 0.22)
@@ -43,7 +44,7 @@ class PlatformView:
                 yield {"mesh": upright, "color": color, "at": (x + end * along[0], y, z + end * along[1])}
         x, _, z = self.deck_middle
         for side in (-GAUGE / 2, GAUGE / 2):
-            yield {"mesh": self.deck_rail, "color": STEEL, "at": (x + side, height + 0.05, z)}
+            yield {"mesh": self.deck_rail, "color": STEEL, "at": (x + side, height - 0.033, z)}
         handles = {"lock": COLORS["brass"], "up": COLORS["teal"], "down": COLORS["brick"]}
         for name, (low, high) in CONTROLS.items():
             y = (low[1] + high[1]) / 2 - (0.1 if name == "lock" and lift.locked else 0.)    # lock handle down

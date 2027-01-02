@@ -6,7 +6,7 @@ from ...sim.level import COLORS
 from ..geometry import Builder
 
 GAUGE = 0.8                 # between the two rails
-RAIL, SLEEPER = 0.5, 0.65   # spacing of rail pieces and of sleepers, in metres
+RAIL, SLEEPER = 0.5, 0.55   # spacing of rail pieces and of sleepers, in metres
 LIT = "#FFF0B8"             # tint of the aimed thing
 GLOW = 0.45                 # share of the tint, low enough to keep the relief of the part
 STEEL, TIMBER = "#2B3034", "#5E4A36"

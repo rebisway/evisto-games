@@ -1,4 +1,4 @@
-# The view of games/brassway-dev/references/gare-du-canal.png. From application\:
+# The view of games/brassway-data/references/gare-du-canal.png. From application\:
 # python tools/bridge.py ../games/brassway/probes/reference.txt ../games/evo/brassway.evo
 open {project}
 scripts allow
@@ -24,3 +24,13 @@ shot {out}/hall.png
 set test.player.place "-2 0.9 2 55 -18"
 wait 30
 shot {out}/gondola.png
+# A boundary wall from near by, the houses over it, and the rails
+set test.player.place "-9.5 0.9 0 -60 14"
+wait 30
+shot {out}/wall.png
+set test.player.place "8 0.9 2 55 24"
+wait 30
+shot {out}/houses.png
+set test.player.place "-0.9 0.9 8 25 -38"
+wait 30
+shot {out}/rails.png
