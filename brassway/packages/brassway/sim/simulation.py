@@ -6,6 +6,7 @@ at `height`, with its gates.
 """
 import math
 
+from .build.assembly import Assembly
 from .clock import FixedClock
 from .level import EYE, HEIGHT, SPAWN
 from .lift_control import LiftControl
@@ -23,6 +24,7 @@ class Simulation(Riding, LiftControl):
         self.clock = FixedClock()
         self.player = Player()
         self.rail = Rail()
+        self.assembly = Assembly()
         self.ticks = 0          # steps simulated since the beginning
         self.paused = False
         self.ride = None        # Ride while the walker gets on, sits in or gets off the wagon
@@ -86,7 +88,7 @@ class Simulation(Riding, LiftControl):
     def state(self):
         player = self.player
         return {"schema": SCHEMA, "ticks": self.ticks, "paused": self.paused, "rail": self.rail.state(),
-                "ride": self.ride and self.ride.state(),
+                "ride": self.ride and self.ride.state(), "build": self.assembly.state(),
                 "player": {"position": list(player.position), "yaw": player.yaw, "pitch": player.pitch}}
 
     def restore(self, state):
@@ -100,7 +102,8 @@ class Simulation(Riding, LiftControl):
         rail = Rail(self.rail.track)
         rail.restore(state["rail"])
         ride = Ride.restore(state["ride"]) if state.get("ride") else None
+        assembly = Assembly.restore(state.get("build", []))
         self.ticks, self.paused, self.clock.left = ticks, paused, 0.
-        self.rail, self.ride = rail, ride
+        self.rail, self.ride, self.assembly = rail, ride, assembly
         self.player.place(position)
         self.player.yaw, self.player.pitch = yaw, pitch

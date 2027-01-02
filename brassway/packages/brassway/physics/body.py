@@ -2,6 +2,7 @@
 import math
 
 from ..sim.aim import LEVER
+from ..sim.build.parts import CHASSIS
 from ..sim.level import BOXES, HEIGHT, RADIUS, STEP_UP
 from ..sim.rail import LENGTH, TALL, WIDTH
 from . import props
@@ -40,6 +41,8 @@ class Body:
         ui.physics_spawn(WORLD, WAGON, ("box", WIDTH, TALL, LENGTH), [(*at, 1, *turn)], motion="kinematic")
         for name, (size, centre) in platform(self.lift, self.lift.height).items():
             ui.physics_spawn(WORLD, name, ("box", *size), [centre], motion="kinematic")
+        # The chassis being built stops the walker; it waits under the ground until placed
+        ui.physics_spawn(WORLD, "build", ("box", *CHASSIS.size), [(0., -20., 0.)], motion="kinematic")
         props.spawn(ui, WORLD)
         ui.physics_character(WORLD, WALKER, at=position, radius=RADIUS, height=HEIGHT, step=STEP_UP)
 
@@ -50,6 +53,16 @@ class Body:
 
     def place(self, position):
         self.ui.physics_set(WORLD, WALKER, at=position, velocity=(0, 0, 0))
+
+    def built(self, assembly):
+        """Moves the collider of the building site to what stands there."""
+        at, turn = (0., -20., 0.), (0., 0., 0., 1.)
+        for instance in assembly.instances.values():
+            if instance.part == CHASSIS.id:
+                x, y, z, quarters = instance.pose
+                half = quarters * math.pi / 4
+                at, turn = (x, y + CHASSIS.size[1] / 2, z), (0., math.sin(half), 0., math.cos(half))
+        self.ui.physics_set(WORLD, "build", at=at, turn=turn)
 
     def carry(self, pose, height):
         at, turn = raised(pose)

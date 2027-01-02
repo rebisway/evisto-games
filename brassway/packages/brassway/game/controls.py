@@ -13,6 +13,9 @@ def interact(game, ui):
     game.acting = held
     asked, game.requesting = ui.key_down(LIFT) and not game.requesting, ui.key_down(LIFT)
     ride = simulation.ride
+    if not simulation.paused and game.building.update(game, ui, pressed):
+        game.target = ""        # the action places parts, levers and handles are left alone
+        return 0
     # Nothing is aimed at while getting on or off
     busy = simulation.paused or (ride and not ride.seated)
     game.target = "" if busy else aimed(simulation.eye(), simulation.target(), rail, bool(ride))

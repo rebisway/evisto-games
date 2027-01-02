@@ -4,6 +4,7 @@ The saved value is `Simulation.state()`. A state of an older schema is upgraded 
 """
 import math
 
+from .build.assembly import Assembly
 from .level import HEIGHT, LIFT_BAY, SPAWN
 from .lift import ALIGNED, LEVELS, Lift
 from .rail import WHEELBASE, Rail
@@ -43,7 +44,7 @@ def resume(simulation, state):
             raise ValueError("state that cannot be restored")
         simulation.restore(state)
         return "loaded"
-    except (ArithmeticError, AttributeError, KeyError, TypeError, ValueError):
+    except (ArithmeticError, AttributeError, IndexError, KeyError, TypeError, ValueError):
         return "recovered_" + recover(simulation, state)
 
 
@@ -87,6 +88,10 @@ def recover(simulation, state):
         rail.front = Location(carrier, middle + sense * WHEELBASE / 2, sense)
         rail.rear = Location(carrier, middle - sense * WHEELBASE / 2, sense)
     simulation.rail, simulation.paused, simulation.clock.left = rail, False, 0.
+    try:                                    # what was built is kept when it holds together
+        simulation.assembly = Assembly.restore(_read(state, "build") or [])
+    except (ArithmeticError, AttributeError, IndexError, KeyError, TypeError, ValueError):
+        simulation.assembly = Assembly()
     riding = bool(_read(state, "ride"))
     simulation.ride = Ride("seat", SEAT, SEAT) if riding else None
     simulation.player.yaw = simulation.player.pitch = 0.

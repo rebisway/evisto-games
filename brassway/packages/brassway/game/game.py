@@ -7,7 +7,7 @@ from ..sim.level import SPAWN
 from ..sim.player import BACK, FORWARD, KEYS, LEFT, RIGHT, RUN_KEY, TURN_LEFT, TURN_RIGHT, axis
 from ..sim.simulation import Simulation
 from ..texts import translator
-from . import channels, hud, session, title
+from . import building, channels, hud, session, title
 from .menu import Menu
 from .controls import ACT, LIFT, interact
 
@@ -20,6 +20,7 @@ VIEW_HEIGHT = 695       # height units of scene3d, the whole widget
 class Game:
     def __init__(self):
         self.simulation = Simulation()
+        self.building = building.Building()
         self.view = View()
         self.captured = False       # the mouse turns the view
         self.button = False         # left button held while captured
@@ -38,7 +39,7 @@ class Game:
             menu.saved, self.asked = session.exists(ui), True
         # Escape is only kept while it has a use here, so that it can still leave the talk
         ui.capture_keys(keys=menu.keys() if menu.screen else
-                        [*KEYS, "p", ACT, LIFT, SAVE, LOAD, *(["escape"] if self.captured else [])])
+                        [*KEYS, "p", ACT, LIFT, SAVE, LOAD, *building.KEYS, *(["escape"] if self.captured else [])])
         if not menu.screen:
             if ui.key("p") or ui.key("escape"):
                 menu.open("pause")
@@ -66,11 +67,12 @@ class Game:
         if simulation.ride:
             # Forward works the wagon towards where the rider looks
             push = ahead if math.cos(player.yaw - simulation.rail.pose()[1]) >= 0 else -ahead
+        body.built(simulation.assembly)
         simulation.advance(dt, body, velocity, push)
 
         tr = translator(ui.lang)
         camera = title.camera(ui.time()) if "title" in (menu.screen, menu.screen == "help" and menu.back) else None
-        self.view.draw(ui, simulation, self.target, VIEW_HEIGHT, camera, bool(menu.screen))
+        self.view.draw(ui, simulation, self.target, VIEW_HEIGHT, camera, bool(menu.screen), self.building.ghost)
         # Must follow the view: a click in it starts the capture
         moves = ui.capture_mouse(not menu.screen)
         lost = self.captured and moves is None
@@ -84,7 +86,7 @@ class Game:
         else:
             if lost:                    # Escape or another window took the mouse back
                 menu.open("pause")
-            hud.overlay(ui, tr, simulation, self.captured, self.target)
+            hud.overlay(ui, tr, simulation, self.captured, self.target, self.building)
         channels.publish(self, ui)
 
     def choose(self, ui, name):
@@ -114,6 +116,7 @@ class Game:
     def restart(self, ui):
         """A new game from the spawn point."""
         self.simulation = simulation = Simulation()
+        self.building = building.Building()
         body = Body(ui, simulation.rail.lift)
         body.ensure(SPAWN, simulation.rail.pose())
         body.carry(simulation.rail.pose(), simulation.rail.lift.height)

@@ -1,0 +1,54 @@
+# Building mode: the parts of mission 01.01. From application\:
+#   python tools/bridge.py ../games/brassway/probes/build.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+set test.player.place "2.5 0.9 3 0 -38"
+wait 20
+holdkeys b
+wait 4
+holdkeys
+wait 4
+expect test.build.on true
+shot {out}/build_ghost.png
+holdkeys e
+wait 4
+holdkeys
+wait 4
+expect test.build.count 1
+holdkeys n
+wait 4
+holdkeys
+wait 4
+set test.player.place "2.5 0.9 3 0 -46"
+wait 10
+shot {out}/build_axle.png
+holdkeys e
+wait 4
+holdkeys
+wait 4
+expect test.build.count 2
+holdkeys n
+wait 4
+holdkeys
+wait 4
+set test.player.place "2.5 0.9 4 0 -36"
+wait 10
+holdkeys e
+wait 4
+holdkeys
+wait 4
+shot {out}/build_beam.png
+channels {out}/channels.csv built
+holdkeys u
+wait 4
+holdkeys
+wait 4
+expect test.build.count 2
+holdkeys e
+wait 4
+holdkeys
+wait 4
+shot {out}/build_done.png

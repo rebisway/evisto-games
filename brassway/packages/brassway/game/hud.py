@@ -43,7 +43,13 @@ def leaving(tr, simulation):
     return tr("notice_" + why) if why else tr("leave", tr("place_" + zone(spot)))
 
 
-def overlay(ui, tr, simulation, captured, target=""):
+def palette(tr, simulation, building):
+    """The chosen part, what is left of it and the keys of the mode."""
+    return " · ".join((tr("build_part", tr("part_" + building.part), simulation.assembly.left(building.part)),
+                       tr("build_keys")))
+
+
+def overlay(ui, tr, simulation, captured, target="", building=None):
     """Reticle and messages over the view."""
     wide, high = 100., 100. * SHAPE
     middle = wide / 2, high / 2
@@ -60,6 +66,11 @@ def overlay(ui, tr, simulation, captured, target=""):
         ui.circle(middle, 0.45, INK, 1.5)
         if target:
             banner(ui, prompt(tr, rail, simulation.player.position, target), middle[1] - 5)
+        if building and building.on:
+            reason = building.said or (building.ghost.reason if building.ghost else "")
+            if reason:
+                banner(ui, tr("build_" + reason), middle[1] - 5)
+            banner(ui, palette(tr, simulation, building), 3)
         if simulation.ride and simulation.ride.seated:
             action = simulation.lift_action()
             parts = [tr("drive")] + ([tr("request_" + action)] if action else [])

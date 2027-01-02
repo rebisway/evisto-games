@@ -16,6 +16,8 @@ CHANNELS = {
     "test.camera.x": "number", "test.camera.y": "number", "test.camera.z": "number",
     "test.camera.jump": "number",       # largest move of the eye between two frames since the last placement
     "test.menu": "note",
+    "test.build.on": "switch", "test.build.part": "note", "test.build.count": "number",
+    "test.build.reason": "note",
     "test.save.status": "note", "test.save.version": "number",     # outcome of the last save or load
 }
 # Written by test scripts to put the walker somewhere: "x y z yaw pitch", angles in degrees
@@ -83,6 +85,10 @@ def publish(game, ui):
     ui.shared["test.lift.locked"] = rail.lift.locked
     ui.shared["test.cargo.location"] = rail.cargo
     ui.shared["test.menu"] = game.menu.screen
+    ui.shared["test.build.on"] = game.building.on
+    ui.shared["test.build.part"] = game.building.part
+    ui.shared["test.build.count"] = len(simulation.assembly.instances)
+    ui.shared["test.build.reason"] = game.building.ghost.reason if game.building.ghost else ""
     ui.shared["test.save.status"] = game.status
     ui.shared["test.save.version"] = game.version
     ride = simulation.ride

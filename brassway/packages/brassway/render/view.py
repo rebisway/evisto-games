@@ -1,6 +1,7 @@
 """The district seen through the eyes of the walker. Reads the simulation and never changes it."""
 import math
 
+from .build import BuildView
 from .effects import Steam
 from .shader import IMAGES, SHADER, SUN
 from .props import Props
@@ -18,7 +19,7 @@ SHADOWS = 30.               # radius of the shadowed ball around the walker, in 
 
 class View:
     def __init__(self):
-        self.draws = self.yard = None
+        self.draws = self.yard = self.site = None
 
     def build(self, ui):
         """The static district as one mesh per material, colour and zone, then what moves."""
@@ -42,16 +43,18 @@ class View:
                 draw["params"] = (draw["params"][0], *eye)
                 yield draw
 
-    def draw(self, ui, simulation, target, height, camera=None, pictured=False):
+    def draw(self, ui, simulation, target, height, camera=None, pictured=False, ghost=None):
         """`camera`: (eye, target) in place of the walker's. `pictured`: render the off-screen image `PICTURE` instead of showing the view, for a menu to draw over it."""
         if self.draws is None:
             self.build(ui)
             self.yard = RailView(ui, simulation.rail.track)
+            self.site = BuildView(ui)
         rail, alpha = simulation.rail, simulation.alpha
         eye, look = camera or (simulation.eye(alpha), simulation.target(alpha))
         # hover makes the view the area a click captures the mouse on
         where = ({"name": PICTURE[1:], "shown": False, "height": height} if pictured
                  else {"height": height, "hover": True})
-        ui.scene3d([*self.district(eye), *self.yard.draws(rail, target, alpha), *self.props.draws,
+        ui.scene3d([*self.district(eye), *self.yard.draws(rail, target, alpha),
+                    *self.site.draws(simulation.assembly, ghost), *self.props.draws,
                     *self.steam.draws(ui)], eye=eye, target=look, fov=FOV, near=0.08, far=200, **where,
                    background=SKY, shader=SHADER, images=IMAGES, repeat=True, light=SUN, shadow=(eye[0], 0, eye[2], SHADOWS), samples=4)
