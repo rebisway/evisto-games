@@ -107,6 +107,7 @@ class Rail:
 
     def step(self, dt, push=0, walker=None):
         """`push` is -1, 0 or 1; `walker` is the position of the centre of the walker."""
+        self.lift.laden = self.aboard
         self.last = self._axles(0.)      # the platform has already moved, the axles not yet
         if self.shown:
             self.shown -= 1

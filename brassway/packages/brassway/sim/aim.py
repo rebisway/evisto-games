@@ -21,6 +21,10 @@ CALLS = {f"call_{name}": ((-2.6, y + 1.05, z - 0.15), (-2.3, y + 1.4, z + 0.15))
          for name, y, z in (("low", 0., 27.65), ("high", LANDING, 32.55))}
 
 
+# The winch beside the lift, on the ground
+WINCH_BOX = ((-5.5, 0., 26.8), (-3.5, 1.1, 28.7))
+
+
 def ray_box(origin, direction, low, high):
     """Distance along the ray to the box, or None."""
     near, far = 0., math.inf
@@ -51,6 +55,7 @@ def aimed(eye, target, rail, riding=False):
     if not riding:
         hits.append((ray_box(local_eye, local_way, *WAGON_BOX), "wagon"))
         hits += [(ray_box(local_eye, local_way, *box), "step") for box in STEP_BOXES]
+    hits.append((ray_box(eye, direction, *WINCH_BOX), "winch"))
     on_deck = eye[0], eye[1] - rail.lift.height, eye[2]
     hits += [(ray_box(on_deck, direction, *box), name) for name, box in CONTROLS.items()]
     hits += [(ray_box(eye, direction, *box), name) for name, box in CALLS.items()]

@@ -17,9 +17,16 @@ SAVE, LOAD = "k", "l"   # F5 and F6 are reserved by Evisto
 VIEW_HEIGHT = 695       # height units of scene3d, the whole widget
 
 
+def new_game():
+    """A new campaign: the goods lift is out of service, its winch is to be fitted."""
+    simulation = Simulation()
+    simulation.rail.lift.winch.fitted.clear()
+    return simulation
+
+
 class Game:
     def __init__(self):
-        self.simulation = Simulation()
+        self.simulation = new_game()
         self.building = building.Building()
         self.view = View()
         self.captured = False       # the mouse turns the view
@@ -34,6 +41,7 @@ class Game:
         self.notebook = self.noting = False     # the notebook is open, its key held
         self.reading, self.refusal = None, ""    # part of the gauge aimed at, why it does not move
         self.pushing = None                     # part the gauge is pushed by
+        self.winching = set()                   # keys of the winch held on the last frame
         self.asked = False          # whether a saved game was looked for since the title opened
 
     def draw(self, ui):
@@ -121,7 +129,7 @@ class Game:
 
     def restart(self, ui):
         """A new game from the spawn point."""
-        self.simulation = simulation = Simulation()
+        self.simulation = simulation = new_game()
         self.building = building.Building()
         body = Body(ui, simulation.rail.lift)
         body.ensure(SPAWN, simulation.rail.pose())

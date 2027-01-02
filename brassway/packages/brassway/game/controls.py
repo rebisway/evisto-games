@@ -3,6 +3,7 @@ import math
 
 from ..sim.aim import CALLS, CONTROLS, aimed
 from ..sim.clock import STEP
+from .building import LESS, MORE, REMOVE, TURN
 
 ACT = "e"               # interaction key; the left button does the same while the mouse is captured
 LIFT = "f"              # request of the seated rider to the lift
@@ -35,15 +36,40 @@ def interact(game, ui):
         simulation.leave()
     elif pressed and game.target == "step":
         simulation.board(simulation.alpha)
+    elif pressed and game.target == "winch":
+        tend(game, "fit")
     elif pressed and game.target == "lever":
         rail.throw()
     elif pressed and game.target == "brake":
         rail.toggle_brake()
     elif pressed and (game.target in CONTROLS or game.target in CALLS):
         simulation.operate(game.target)
+    keys = {name for name, key in (("remove", REMOVE), ("falls", TURN), ("more", MORE), ("less", LESS))
+            if ui.key_down(key)}
+    for name in keys - game.winching if game.target == "winch" else ():
+        tend(game, name)
+    game.winching = keys
     if not game.target and not ride and not busy:
         push_gauge(game, ui, held)
     return rail.push_side(player.position) if held and game.target == "wagon" and not ride else 0
+
+
+def tend(game, order):
+    """Work on the winch, refused while the platform moves."""
+    rail = game.simulation.rail
+    lift = rail.lift
+    if lift.motion:
+        rail.say("winch_moving")
+        return
+    rail.notice = ""
+    if order == "fit":
+        lift.winch.fit()
+    elif order == "remove":
+        lift.winch.remove()
+    elif order == "falls":
+        lift.winch.change_falls()
+    else:
+        lift.winch.change_ratio(1 if order == "more" else -1)
 
 
 def push_gauge(game, ui, held):

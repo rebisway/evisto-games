@@ -50,7 +50,7 @@ class GameTest(unittest.TestCase):
 
     def test_channels_and_pause(self):
         ui, draw = self.play("")
-        self.assertEqual(sorted(ui.registered), sorted([*ui.shared, "test.player.look", "test.player.place"]))
+        self.assertEqual(sorted(ui.registered), sorted([*ui.shared, "test.player.look", "test.player.place", "test.winch.fit"]))
         ui.pressed = "p"
         draw(ui)
         ui.pressed, ui.held = "", {"z"}

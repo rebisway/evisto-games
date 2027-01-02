@@ -97,6 +97,7 @@ class Ui:
     def __getattr__(self, name):
         # Drawing calls whose result does not matter
         if name in ("same_line", "scene3d", "begin_canvas", "end_canvas", "polygon", "circle", "physics_spawn",
-                    "physics_cloth", "physics_wind", "mouse", "quit", "sprite", "gpu_buffer", "gpu_compute"):
+                    "physics_cloth", "physics_wind", "physics_joint",
+                    "physics_motor", "physics_reel", "mesh_shape", "mouse", "quit", "sprite", "gpu_buffer", "gpu_compute"):
             return lambda *_, **__: None
         raise AttributeError(name)

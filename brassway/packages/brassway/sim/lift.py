@@ -4,9 +4,11 @@ The platform is a frame that only moves up and down: what stands on it is locate
 Commands return "" when done, else the reason of the refusal.
 """
 from .level import HEIGHT, LANDING, LIFT_BAY, RADIUS
+from .winch import Winch
 
 LEVELS = {"low": 0., "high": LANDING}
-SPEED = 0.75                    # m/s
+SPEED = Winch().speed           # m/s, with the winch as first designed
+DRIFT = 0.25                    # m/s, sinking of a platform left without brake
 ALIGNED = 0.005                 # metres between the platform and a landing to count as level
 # Rail joint -> level the platform must be locked at for the rails to be continuous
 JOINTS = {"sill": "low", "head": "high"}
@@ -21,6 +23,7 @@ class Lift:
         self.locked = True
         self.motion = 0                         # 1 going up, -1 going down
         self.last = "low"                       # landing it left last
+        self.winch, self.laden = Winch(), False  # what drives it, whether the wagon is aboard
 
     @property
     def floor(self):
@@ -112,6 +115,9 @@ class Lift:
             return "there"
         if loose:
             return "loose"
+        why = self.winch.why(way, self.laden)
+        if why:
+            return why
         if self.floor != "between":
             self.last = self.floor
         self.motion = way
@@ -121,14 +127,17 @@ class Lift:
         """Returns how far the platform rose."""
         self.previous = self.height
         if self.motion:
-            self.height = min(LANDING, max(0., self.height + self.motion * SPEED * dt))
+            self.height = min(LANDING, max(0., self.height + self.motion * self.winch.speed * dt))
             end = LEVELS["high" if self.motion > 0 else "low"]
             if abs(self.height - end) < 1e-6:
                 self.height, self.motion = end, 0
+        elif not (self.winch.braked or self.locked):
+            self.height = max(0., self.height - DRIFT * dt)
         return self.height - self.previous
 
     def state(self):
-        return {"height": self.height, "locked": self.locked, "motion": self.motion, "last": self.last}
+        return {"height": self.height, "locked": self.locked, "motion": self.motion, "last": self.last,
+                "winch": self.winch.state()}
 
     def restore(self, state):
         height, locked, motion = float(state["height"]), bool(state["locked"]), int(state["motion"])
@@ -138,4 +147,6 @@ class Lift:
         last = str(state.get("last", "low"))
         if last not in LEVELS:
             raise ValueError("unknown landing")
+        if "winch" in state:                    # older saves keep the complete winch
+            self.winch.restore(state["winch"])
         self.locked, self.motion, self.last = locked, motion, last

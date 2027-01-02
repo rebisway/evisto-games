@@ -13,6 +13,7 @@ CHANNELS = {
     "test.wagon.x": "number", "test.wagon.y": "number", "test.wagon.z": "number", "test.wagon.speed": "number", "test.wagon.braked": "switch",
     "test.lift.floor": "note", "test.lift.state": "note", "test.lift.height": "number", "test.lift.locked": "switch",
     "test.cargo.location": "note",
+    "test.winch.parts": "number",
     "test.player.vehicle": "note", "test.player.seat": "note",
     "test.camera.x": "number", "test.camera.y": "number", "test.camera.z": "number",
     "test.camera.jump": "number",       # largest move of the eye between two frames since the last placement
@@ -26,6 +27,8 @@ CHANNELS = {
 PLACE = "test.player.place"
 # Written by test scripts to turn the view without moving, also while riding: "yaw pitch", in degrees
 LOOK = "test.player.look"
+# Written by test scripts to mount the whole winch
+FIT = "test.winch.fit"
 
 
 def register(ui):
@@ -33,10 +36,15 @@ def register(ui):
         ui.register(name, "out", kind=kind)
     ui.register(PLACE, "in", kind="note")
     ui.register(LOOK, "in", kind="note")
+    ui.register(FIT, "in", kind="note")
 
 
 def obey(game, ui, body):
     """Applies each test order once. True if the walker was put somewhere."""
+    if ui.shared.get(FIT):
+        ui.shared[FIT] = ""
+        while game.simulation.rail.lift.winch.fit():
+            pass
     turn = ui.shared.get(LOOK)
     if turn:
         ui.shared[LOOK] = ""
@@ -86,6 +94,7 @@ def publish(game, ui):
     ui.shared["test.lift.height"] = round(rail.lift.height, 2)
     ui.shared["test.lift.locked"] = rail.lift.locked
     ui.shared["test.cargo.location"] = rail.cargo
+    ui.shared["test.winch.parts"] = len(rail.lift.winch.fitted)
     ui.shared["test.menu"] = game.menu.screen
     ui.shared["test.build.on"] = game.building.on
     ui.shared["test.build.part"] = game.building.part

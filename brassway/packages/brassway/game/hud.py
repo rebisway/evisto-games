@@ -1,6 +1,7 @@
 """What is written on screen. Reads the simulation and never changes it."""
 from ..sim.level import zone
 from ..sim.mission import gauge
+from ..sim.winch import MOTOR_TORQUE, PARTS as WINCH_PARTS
 from . import art
 from .building import BUILD, LESS, MORE, NEXT, REMOVE, TURN, UNDO
 from .controls import ACT
@@ -13,6 +14,9 @@ CHAR = 0.75             # mean width of a character, in the units of the overlay
 
 def prompt(tr, rail, position, target):
     """What the action would do on the aimed thing."""
+    if target == "winch":
+        missing = WINCH_PARTS[len(rail.lift.winch.fitted):]
+        return tr("fit", tr("winch_" + missing[0])) if missing else tr("winch_ready")
     if target == "lever":
         return tr("lever_" + rail.switches["points"])
     if target == "brake":
@@ -39,13 +43,13 @@ def keycap(ui, key, center, side=3.6):
 
 def tiles(ui, tr, choices, height):
     """A row of square buttons: the icon, the key on its corner and the word under it."""
-    for i, (key, name) in enumerate(choices):
+    for i, (key, name, *word) in enumerate(choices):
         x = 50 + 9 * (i - (len(choices) - 1) / 2)
         ui.sprite(art.TILE, (x, height), width=5.6, height=5.6)
         art.icon(ui, name, (x, height), 3.6)
         keycap(ui, key, (x - 2.6, height + 2.6), 2.8)
         for shift, color in ((0.14, "#000000"), (0., INK)):       # a shadow keeps the word readable
-            ui.label(tr("key_" + name), (x + shift, height - 4 - shift), color, 0.95, "center")
+            ui.label(tr("key_" + (word[0] if word else name)), (x + shift, height - 4 - shift), color, 0.95, "center")
 
 
 def banner(ui, text, height, key=""):
@@ -71,6 +75,14 @@ def palette(ui, tr, simulation, building):
     banner(ui, tr("build_part", tr("part_" + building.part), simulation.assembly.left(building.part)), 12.6)
     tiles(ui, tr, ((ACT, "place"), (NEXT, "next"), (TURN, "turn"), (REMOVE, "remove"), (UNDO, "undo"),
                    (BUILD, "close")), 6)
+
+
+def winch_panel(ui, tr, lift):
+    """What the transmission gives, loaded and empty, and the keys which change it."""
+    winch = lift.winch
+    banner(ui, tr("winch_figures", winch.ratio, winch.falls, f"{winch.speed:.2f}", round(winch.torque(True)),
+                  round(winch.torque(False)), round(MOTOR_TORQUE)), 12.6)
+    tiles(ui, tr, ((MORE, "more"), (LESS, "less"), (TURN, "turn", "falls"), (REMOVE, "remove")), 6)
 
 
 def sight(simulation):
@@ -119,7 +131,10 @@ def overlay(ui, tr, simulation, captured, target="", building=None, game=None):
             ruler = reading(tr, simulation.assembly, game.reading)
             banner(ui, " · ".join(filter(None, (ruler, text))), middle[1] - 5, "" if why else ACT)
         elif target:
-            banner(ui, prompt(tr, rail, simulation.player.position, target), middle[1] - 5, ACT)
+            if target == "winch":
+                winch_panel(ui, tr, rail.lift)
+            banner(ui, prompt(tr, rail, simulation.player.position, target), middle[1] - 5,
+                   "" if target == "winch" and len(rail.lift.winch.fitted) == len(WINCH_PARTS) else ACT)
         if game and game.notebook:
             notebook(ui, tr, simulation, high)
         if building and building.on:
