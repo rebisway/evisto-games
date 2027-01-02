@@ -1,7 +1,7 @@
 """Colour, relief and gloss of each material, in the order of geometry.py."""
 
 CODE = """
-struct Surface { vec3 base; vec3 normal; float gloss; float sun; };     // sun: 1 unless its own relief hides it
+struct Surface { vec3 base; vec3 normal; float gloss; float sun; float metal; };     // sun: 1 unless its own relief hides it
 
 // Tilts the normal of a face by the relief of a texture, seen in the frame of its uv
 vec3 raised(vec3 n, float here, float right, float up, float depth)
@@ -44,7 +44,7 @@ float shaded(vec2 q, vec3 sun, vec2 dx, vec2 dy, float depth)
 }
 Surface surface(int material, vec2 uv, vec3 base, vec3 n, float fine, vec3 position)
 {
-    Surface s = Surface(base, n, 0.0, 1.0);
+    Surface s = Surface(base, n, 0.0, 1.0, 0.0);
     const float STEP = 0.012;
     if (material == 1) {                        // cobbles
         vec2 q = uv / SETTS, d = vec2(STEP / SETTS, 0.0), dx = dFdx(q), dy = dFdy(q);
@@ -83,8 +83,8 @@ Surface surface(int material, vec2 uv, vec3 base, vec3 n, float fine, vec3 posit
                               atlas(quarter, q - vec2(0, STEP / size)).a, 0.9 * fine);
         s.gloss = material == 5 ? 0.35 + 0.4 * smoothstep(0.75, 1.0, t.a) : material == 4 ? 0.1 : 0.06;
     } else if (material == 6) {                 // polished brass and copper
-        s.base = base * (0.8 + 0.4 * grain(uv * 9.0));
-        s.gloss = 1.0;
+        s.base = base * (0.92 + 0.16 * grain(uv * 9.0));
+        s.metal = 1.0;
     } else if (material == 10) {                // envelope of the airship
         float seam = 1.0 - smoothstep(0.01, 0.03, abs(fract(uv.y / 1.1) - 0.5) * 1.1);
         s.base = mix(base * (0.88 + 0.24 * grain(uv * 2.5)), vec3(0.42, 0.27, 0.13), seam);

@@ -3,7 +3,7 @@
 `position` and `normal` are those of the mesh: world space for the static district, own frame for moving parts.
 param[3].x holds the material, param[3].yzw the eye for the level of detail.
 """
-from . import common, glow, halo, lamps, lighting, occlusion, sky, surfaces
+from . import common, glow, halo, lamps, lighting, metal, occlusion, sky, surfaces
 
 SUN = (0.22, 0.76, -0.61)       # direction towards the sun
 # Read by the shader as image0 to image3, made by tools/make_textures.py
@@ -37,5 +37,6 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
 }
 """
 
-SHADER = (common.CODE + sky.CODE + surfaces.CODE + glow.CODE + lamps.CODE + occlusion.CODE + lighting.CODE
+SHADER = (common.CODE + sky.CODE + surfaces.CODE + glow.CODE + lamps.CODE + occlusion.CODE + metal.CODE
+          + lighting.CODE
           + halo.CODE + _MAIN)

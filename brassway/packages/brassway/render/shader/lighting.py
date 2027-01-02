@@ -23,6 +23,12 @@ vec3 lit_surface(Surface s, vec3 position, float away_eye, bool fixed_part)
             glow += vec3(1.0, 0.62, 0.25) * max(dot(n, way) * inversesqrt(away), 0.0) * (1.0 - away / 16.0) / (1.0 + away);
     }
     vec3 color = s.base * (light + 1.6 * glow);
+    if (s.metal > 0.0) {
+        // Moving parts have no eye in their own frame: a fixed one stands for it
+        vec3 v = fixed_part ? normalize(param[3].yzw - position) : normalize(vec3(0.3, 0.45, -0.85));
+        float open_part = fixed_part ? mix(0.5, 1.0, openness(position, n)) : 1.0;
+        color = polished(s.base, n, v, sun, shadow, position, fixed_part) * open_part;
+    }
     // A sheen seen at grazing sun, without the place of the eye
     vec3 half_way = normalize(sun + vec3(0.0, 0.45, -0.9));
     color += s.gloss * pow(max(dot(n, half_way), 0.0), 24.0) * shadow * vec3(1.0, 0.82, 0.55);

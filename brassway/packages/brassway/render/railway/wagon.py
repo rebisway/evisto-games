@@ -1,9 +1,10 @@
-"""The wagon, with its boarding steps, bench and brake post."""
+"""The wagon, with its boarding steps, bench, brake post and the gondola it carries."""
 import math
 
 from ...sim.aim import BRAKE_AT, STEP_BOXES
 from ...sim.level import COLORS
 from ...sim.rail import LENGTH, WHEELBASE, WIDTH
+from .gondola import fittings, wood
 from .meshes import GAUGE, STEEL, box, lit, shifted
 
 
@@ -18,6 +19,7 @@ class WagonView:
         self.tread = box(ui, 0.22, 0.06, 0.6)
         self.bench = box(ui, 0.55, 0.1, 0.3)
         self.bench_leg = box(ui, 0.45, 0.12, 0.08)
+        self.gondola, self.fittings = wood(ui), fittings(ui)
 
     def draws(self, rail, target, alpha):
         centre, yaw = rail.pose(alpha)
@@ -35,6 +37,8 @@ class WagonView:
                 yield part(self.wheel, STEEL, side, 0.25, end * WHEELBASE / 2, (turn, 0, 0.25))
         for low, high in STEP_BOXES:
             yield part(self.tread, lit(COLORS["brass"]) if target == "step" else COLORS["brass"], (low[0] + high[0]) / 2, 0.22, 0)
+        yield part(self.gondola, body, 0, 0, 0)
+        yield part(self.fittings, COLORS["brass"], 0, 0, 0)
         yield part(self.bench_leg, COLORS["iron"], 0, 0.6, -0.08)
         yield part(self.bench, COLORS["brick"], 0, 0.7, -0.08)
         side, ahead = BRAKE_AT
