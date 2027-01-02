@@ -1,0 +1,15 @@
+# From application\: python tools/bridge.py ../games/brassway/probes/skeleton.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+expect test.sim.paused false
+shot {out}/running.png
+key p
+wait 10
+expect test.sim.paused true
+shot {out}/paused.png
+lang en-us
+wait 10
+shot {out}/english.png

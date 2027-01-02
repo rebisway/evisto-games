@@ -1,7 +1,7 @@
 # Packs the games into .evo files, which Evisto opens with a double click.
 # Usage: .\pack.ps1 [game ...] [-Output folder]    without a name: every folder with a presentation.json
 param(
-    [Parameter(ValueFromRemainingArguments)][string[]]$Games,
+    [Parameter(Position = 0, ValueFromRemainingArguments)][string[]]$Games,
     [string]$Output
 )
 

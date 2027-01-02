@@ -1,0 +1,199 @@
+# From application\: python tools/bridge.py ../games/brassway/probes/ride.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+# Get on by the step
+set test.player.place "-1.3 0.9 4.8 90 -66"
+wait 10
+expect test.target step
+shot {out}/step.png
+holdkeys e
+wait 5
+holdkeys
+wait 20
+channels {out}/channels.csv boarding
+shot {out}/boarding.png
+wait 60
+expect test.player.seat seat
+shot {out}/seated.png
+# Release the brake from the seat and roll onto the platform
+set test.player.look "206 -26"
+wait 10
+expect test.target brake
+shot {out}/brake.png
+holdkeys e
+wait 5
+holdkeys
+expect test.wagon.braked false
+set test.player.look "0 -10"
+wait 5
+holdkeys w
+waitfor test.notice bay_end 2400
+holdkeys
+expect test.cargo.location lift
+set test.player.look "206 -26"
+wait 10
+holdkeys e
+wait 5
+holdkeys
+expect test.wagon.braked true
+channels {out}/channels.csv aboard
+# Ride up, asked from the wagon
+set test.player.look "20 -4"
+wait 10
+shot {out}/ready.png
+holdkeys f
+wait 5
+holdkeys
+expect test.lift.state up
+wait 150
+channels {out}/channels.csv going_up
+shot {out}/going_up.png
+waitfor test.lift.floor high 600
+wait 20
+holdkeys f
+wait 5
+holdkeys
+expect test.lift.locked true
+set test.player.look "206 -26"
+wait 10
+holdkeys e
+wait 5
+holdkeys
+set test.player.look "0 -10"
+wait 5
+holdkeys w
+waitfor test.notice buffer 900
+holdkeys
+set test.player.look "206 -26"
+wait 10
+holdkeys e
+wait 10
+holdkeys
+set test.player.look "90 -10"
+wait 30
+channels {out}/channels.csv landing
+shot {out}/landing_seat.png
+# Get off on the high landing
+holdkeys e
+wait 5
+holdkeys
+wait 90
+expect test.player.vehicle ""
+expect test.player.grounded true
+channels {out}/channels.csv off_high
+shot {out}/off_high.png
+# Back on board and down
+set test.player.place "-1.3 5.4 36.95 90 -66"
+wait 10
+expect test.target step
+holdkeys e
+wait 5
+holdkeys
+wait 90
+expect test.player.seat seat
+set test.player.look "206 -26"
+wait 10
+expect test.target brake
+holdkeys e
+wait 5
+holdkeys
+set test.player.look "0 -10"
+wait 5
+holdkeys s
+waitfor test.cargo.location lift 900
+wait 220
+holdkeys
+set test.player.look "206 -26"
+wait 10
+holdkeys e
+wait 5
+holdkeys
+set test.player.look "0 -6"
+wait 5
+holdkeys f
+wait 5
+holdkeys
+expect test.lift.state down
+wait 120
+# No getting off between the landings: stop, try, then go back to the last one
+set test.player.look "90 0"
+wait 10
+holdkeys e
+wait 5
+holdkeys
+expect test.notice ride_lift
+shot {out}/refused_moving.png
+holdkeys f
+wait 5
+holdkeys
+expect test.lift.state stopped
+holdkeys e
+wait 5
+holdkeys
+expect test.notice ride_between
+shot {out}/refused_between.png
+holdkeys f
+wait 5
+holdkeys
+expect test.lift.state up
+waitfor test.lift.floor high 600
+wait 20
+set test.player.look "0 -6"
+wait 10
+holdkeys f
+wait 5
+holdkeys
+expect test.lift.locked true
+wait 10
+holdkeys f
+wait 5
+holdkeys
+waitfor test.lift.floor low 600
+wait 20
+holdkeys f
+wait 5
+holdkeys
+set test.player.look "206 -26"
+wait 10
+holdkeys e
+wait 5
+holdkeys
+set test.player.look "0 -10"
+wait 5
+holdkeys s
+waitfor test.cargo.location low 900
+wait 90
+holdkeys
+set test.player.look "206 -26"
+wait 10
+holdkeys e
+wait 10
+holdkeys
+set test.player.look "-90 -4"
+wait 40
+holdkeys e
+wait 5
+holdkeys
+wait 90
+expect test.player.vehicle ""
+expect test.player.grounded true
+channels {out}/channels.csv off_street
+shot {out}/off_street.png
+lang en-us
+# The wagon stopped around z 24.3: get on again with the English texts
+set test.player.place "1.3 0.9 24.32 270 -66"
+wait 30
+expect test.target step
+shot {out}/english_step.png
+holdkeys e
+wait 5
+holdkeys
+wait 90
+expect test.player.seat seat
+channels {out}/channels.csv english
+shot {out}/english_seat.png
+benchmark 300
+wait 400

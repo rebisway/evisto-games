@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "title": "Brassway",
+  "meta": {"version": "0.6.0"},
+  "language": "",
+  "layout": "free",
+  "autostart": true,
+  "full_script": true,
+  "slides": [
+    {
+      "title": "Brassway",
+      "widgets": [
+        {
+          "type": "script",
+          "frame": {"x": 12, "y": 12, "w": 1576, "h": 876},
+          "code": "from brassway.game import Game, register\n\nregister(ui)\ngame = Game()\n\ndef draw(ui):\n    game.draw(ui)\n",
+          "size": 20
+        }
+      ],
+      "x": 0,
+      "y": 0,
+      "width": 1600,
+      "height": 900
+    }
+  ],
+  "slide_numbers": false,
+  "slide_color": "#1B2830"
+}
