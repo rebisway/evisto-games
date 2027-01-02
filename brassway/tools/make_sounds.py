@@ -97,7 +97,43 @@ def music():
     return out
 
 
-SOUNDS = {"music": (music, 0.6), "chuff": (chuff, 0.7), "fire": (fire, 0.5), "hiss": (lambda: noise(2., 2500, 9000), 0.45),
+def step():
+    return burst(noise(0.25, 80, 700), 0.005, 0.03, 0.002) + burst(noise(0.25, 1500, 5000), 0.012, 0.012) * 0.25
+
+
+def gate():
+    # Iron sliding in its guides, then its stop
+    slide = noise(1.1, 200, 1600) * (0.35 + 0.25 * np.sin(2 * np.pi * 11 * times(1.1))) * (times(1.1) < 0.85)
+    return slide + np.roll(ring(1.1, ((170, 1.), (433, 0.5), (911, 0.25)), 0.07), int(0.85 * RATE))
+
+
+def balls():
+    out = np.zeros(int(RATE * 1.5))
+    for at in rng.uniform(0, 1.5, 34):
+        f = rng.uniform(900, 2300)
+        knock = ring(0.08, ((f, 1.), (f * 2.7, 0.3)), 0.012) * rng.uniform(0.3, 1.)
+        np.add.at(out, (np.arange(len(knock)) + int(at * RATE)) % len(out), knock)
+    return out + noise(1.5, 60, 400) * 0.2
+
+
+def creak():
+    t = times(1.6)
+    # A rope under load: a low note broken into quick jerks, twice a loop
+    jerks = np.maximum(0, np.sin(2 * np.pi * 23 * t + 3 * np.sin(2 * np.pi * 1.25 * t))) ** 6
+    return jerks * noise(1.6, 250, 1400) * np.maximum(0, np.sin(2 * np.pi * 1.25 * t)) + noise(1.6, 40, 200) * 0.08
+
+
+def click():
+    return ring(0.12, ((1300, 1.), (2900, 0.4)), 0.018)
+
+
+def wind():
+    t = times(8.)
+    return noise(8., 60, 500) * (0.65 + 0.35 * np.sin(2 * np.pi * t / 8.) * np.sin(2 * np.pi * 3 * t / 8.))
+
+
+SOUNDS = {"music": (music, 0.6), "step": (step, 0.5), "gate": (gate, 0.6), "balls": (balls, 0.6),
+          "creak": (creak, 0.5), "click": (click, 0.4), "wind": (wind, 0.4), "chuff": (chuff, 0.7), "fire": (fire, 0.5), "hiss": (lambda: noise(2., 2500, 9000), 0.45),
           "gears": (gears, 0.5), "rolling": (rolling, 0.6), "shovel": (shovel, 0.7), "clank": (clank, 0.6),
           "bell": (bell, 0.5)}
 

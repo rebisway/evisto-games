@@ -28,15 +28,16 @@ class SoundsTest(unittest.TestCase):
         simulation.player.place((BOILER[0], 0.9, BOILER[1] - 2.))
         boiler = simulation.rail.lift.winch.boiler
         sounds.update(ears, simulation, music=0.)
-        self.assertEqual([], ears.calls)
+        self.assertEqual(["wind"], ears.calls)
+        ears.calls.clear()
         boiler.required = boiler.open = True
         boiler.shovel()
         boiler.pressure = 5.
         sounds.update(ears, simulation, music=0.)
-        self.assertEqual(["shovel", "clank", "chuff", "fire"], ears.calls)
+        self.assertEqual(["shovel", "clank", "wind", "chuff", "fire"], ears.calls)
         ears.calls.clear()
         sounds.update(ears, simulation, muted=True, music=0.)
-        self.assertEqual(["-chuff", "-fire"], ears.calls)
+        self.assertEqual(["-chuff", "-fire", "-wind"], ears.calls)
 
     def test_music_plays_under_the_menus(self):
         ears, sounds, simulation = Ears(), Sounds(), Simulation()
@@ -49,7 +50,14 @@ class SoundsTest(unittest.TestCase):
         simulation.player.place((40., 0.9, -20.))
         simulation.rail.lift.winch.boiler.shovel()
         sounds.update(ears, simulation, music=0.)
-        self.assertEqual([], ears.calls)
+        self.assertEqual(["wind"], ears.calls)
+
+    def test_footsteps_and_not_on_a_teleport(self):
+        ears, sounds, simulation = Ears(), Sounds(), Simulation()
+        for z in (0., 0.4, 0.8, 30.):
+            simulation.player.place((0., 0.9, z))
+            sounds.update(ears, simulation, music=0.)
+        self.assertEqual(1, ears.calls.count("step"))
 
 
 if __name__ == "__main__":

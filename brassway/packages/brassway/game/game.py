@@ -131,6 +131,8 @@ class Game:
     def choose(self, ui, name):
         """Does what was chosen in the menu."""
         menu = self.menu
+        if name:
+            self.sounds.click(ui, menu.settings["effects"] / 100)
         if name == "resume":
             menu.open("")
         elif name == "new":
