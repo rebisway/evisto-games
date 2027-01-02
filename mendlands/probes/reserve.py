@@ -27,7 +27,7 @@ def draw(ui):
             game.clear()
         else:
             game.open_page("missions")
-            game.windows["missions"].chosen = next(mission for mission in type(game.world.missions).step.__globals__["PLAYABLE"] if mission.name == "life")
+            game.windows["missions"].chosen = next(mission for mission in game.world.missions.playable if mission.name == "life")
     clock.paused, clock.pending_ticks = False, 0.
     camera = game.camera
     camera.x, camera.z, camera.yaw, camera.pitch = *WALLS, math.radians(60), math.radians(38)

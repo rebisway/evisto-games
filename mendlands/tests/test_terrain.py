@@ -11,7 +11,7 @@ from mendlands.meshes import FLAP, around, chunk as mesh, grid
 from mendlands.model import World
 from mendlands.render import Renderer
 from mendlands.quality import CHOICES, LEVELS, WINDOW, Quality
-from mendlands.terrain import CHUNK, PIT, PLATFORMS, ROADS, Terrain, hill
+from mendlands.terrain import CHUNK, hill, PIT, PLATFORMS, quarry, ROADS, Terrain
 
 FINE = 3
 SIDE = CHUNK * FINE + 1
@@ -46,7 +46,7 @@ class TerrainTest(unittest.TestCase):
     def test_seed_and_shape(self):
         self.assertEqual((self.terrain.size_m, self.terrain.cells, len(self.terrain.chunks())), (512, 256, 256))
         self.assertEqual(self.terrain.heights, World().terrain.heights)
-        self.assertNotEqual(self.terrain.heights, World(replace(self.world.scene, seed=129)).terrain.heights)
+        self.assertNotEqual(self.terrain.heights, quarry(self.world.scene.cells_per_side, self.world.scene.cell_m, 129).heights)
 
     def test_chunks_share_their_edges(self):
         self.terrain.raise_corner(32, 32, 1.5)

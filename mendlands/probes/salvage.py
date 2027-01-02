@@ -2,13 +2,13 @@
 import math
 
 from mendlands.game import Game, register
-from mendlands.ruins import RUINS
+from mendlands.land import here
 
 register(ui)
 game = Game()
 game.quality.watch = lambda *_: None
 game.world.clock.paused = True
-TRUCK = next(n for n, ruin in enumerate(RUINS) if ruin.kind == "truck")
+TRUCK = next(n for n, ruin in enumerate(here.RUINS) if ruin.kind == "truck")
 STOPS = [100, 30, 0]        # kg left on the truck at each picture
 
 

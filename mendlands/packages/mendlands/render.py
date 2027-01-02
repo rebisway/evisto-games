@@ -3,12 +3,12 @@ from array import array
 import math
 import time
 
-from .camp import FIRE
 from .copies import Copies
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
+from .land import here
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
-from .pond import POND, WIDE
+from .pond import WIDE
 from .shader import CELLS, SHADER, TEXELS
 from .shader_fire import fire
 from .shader_nature import nature
@@ -57,6 +57,7 @@ class Renderer:
         self.tops, self.measured = {}, None     # highest points of the squares, and the relief they are of
         self.level = None
         self.uploads = 0
+        self.land = None        # the one which is drawn
 
     def note_changes(self, terrain):
         for key in terrain.dirty:
@@ -170,11 +171,15 @@ class Renderer:
     def draw(self, ui, terrain, camera, level, hovered, selected, height, things=(), brush=0, mirror=None, sun=None, resolution=1.):
         """Draw the map and the things of the game, see things.py. With a brush, its radius in metres, `hovered` is its centre
         in cells. `mirror` holds what the pond reflects, when it is seen, `sun` the hour, see sky.py, `resolution` the part of the pixels worked out along a side. Returns the point, the buttons and the thing under the pointer, or None."""
+        if self.land != here.name:      # the country around is that of another land, and so are the colours of the ground
+            if self.country is not None:
+                ui.mesh_release(self.country)
+            self.land, self.country, self.making, self.level, self.measured = here.name, None, None, None, None
         if level != self.level:
             self.level = level
-            self.shader = SHADER.replace("// NATURE", nature(POND, WIDE + 9) + fire()).replace("// PEOPLE", BONES + SHADE) % (CELLS, TEXELS, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(here.POND, WIDE + 9) + fire()).replace("// PEOPLE", BONES + SHADE).replace("// LAND", f"const float ASH = {here.ASH:.1f};") % (CELLS, TEXELS, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()),
-                                    "%.2f, %.2f, %.2f" % (FIRE[0], terrain.height(*FIRE) + 1.1, FIRE[1]), LEAN)
+                                    "%.2f, %.2f, %.2f" % (here.FIRE[0], terrain.height(*here.FIRE) + 1.1, here.FIRE[1]), LEAN)
         if terrain.cast != bool(level.shadow):
             terrain.cast = bool(level.shadow)
             self.old.update((key, fine) for key, made in self.meshes.items() for fine in made)

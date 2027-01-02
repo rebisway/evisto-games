@@ -1,11 +1,14 @@
-"""The rock which is left bare on purpose: a circle the player chooses on the walls of the quarry. Nothing is planted, built nor dug there,
-and no seed comes up. Its rock counts as long as no living ground covers it."""
+"""What is left alone on purpose: a circle the player chooses. Nothing is planted, built nor dug there, and no seed comes up. In the quarry it
+protects the bare rock, as long as no living ground covers it; in the burnt forest, the dead trees where birds and insects live."""
 import math
 
+from .land import here
 from .nature import LIVING
+from .ruins import TREES
 
 RADIUS = 20.            # metres
 ROCKY = .6              # slope from which the ground is bare rock, see nature.STEEP
+SHELTERS = 5.           # metres around a dead tree which count
 ENOUGH = 300            # m² of rock worth protecting
 
 
@@ -18,20 +21,31 @@ class Reserve:
     def holds(self, x, z, margin=0.):
         return self.at is not None and math.dist(self.at, (x, z)) < RADIUS + margin
 
+    def snags(self, at):
+        """Numbers of the dead trees which stand around a point."""
+        return [n for n, ruin in enumerate(here.RUINS) if ruin.kind in TREES and self.town.holding[n] and math.dist((ruin.x, ruin.z), at) < RADIUS]
+
+    @property
+    def trees(self):
+        """How many dead trees are protected."""
+        return len(self.snags(self.at)) if self.at else 0
+
     def rock(self, at):
-        """m² of bare rock around a point."""
+        """m² worth protecting around a point: bare rock, or the ground under old dead trees."""
+        trees = [here.RUINS[n] for n in self.snags(at)] if here.REFUGES else ()
         terrain, life = self.town.terrain, self.town.nature.life
         size, (x, z), found = terrain.cell_m, at, 0
         for j in range(max(0, int((z - RADIUS) / size)), min(terrain.cells, int((z + RADIUS) / size) + 1)):
             for i in range(max(0, int((x - RADIUS) / size)), min(terrain.cells, int((x + RADIUS) / size) + 1)):
-                if math.dist(((i + .5) * size, (j + .5) * size), at) < RADIUS and terrain.slope((i, j)) > ROCKY and life[j * terrain.side + i] < LIVING:
+                if math.dist(((i + .5) * size, (j + .5) * size), at) < RADIUS and (any(math.hypot((i + .5) * size - tree.x, (j + .5) * size - tree.z) < SHELTERS for tree in trees) if here.REFUGES
+                                                                                          else terrain.slope((i, j)) > ROCKY and life[j * terrain.side + i] < LIVING):
                     found += 1
         return found * size * size
 
     @property
     def area(self):
         """m² of bare rock which are protected now."""
-        state = self.at, self.town.nature.version, self.town.terrain.version
+        state = self.at, self.town.nature.version, self.town.terrain.version, sum(self.town.holding)
         if self.known[0] != state:
             self.known = state, self.rock(self.at) if self.at else 0.
         return self.known[1]
@@ -47,6 +61,9 @@ class Reserve:
         if at and (refused := self.refusal(*at)):
             return refused
         self.at = at and tuple(at)
+        if at and here.REFUGES:
+            for number in self.snags(at):
+                self.town.take_apart(number, False)
         return None
 
     def cells(self):

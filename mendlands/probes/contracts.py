@@ -4,7 +4,7 @@ import math
 from mendlands.basins import EFFORT, Basin, refusal
 from mendlands.contracts import DEALS
 from mendlands.game import Game, register
-from mendlands.road import PIECES, SOFT
+from mendlands.land import here
 
 register(ui)
 game = Game()
@@ -15,7 +15,7 @@ town, clock, terrain = game.world.settlement, game.world.clock, game.world.terra
 for item in town.items:
     item.gone |= item.ruin is None
 town.changes += 1
-town.road.cleared, town.road.firm = set(range(len(PIECES))), set(SOFT)
+town.road.cleared, town.road.firm = set(range(len(here.ROAD_PIECES))), set(here.ROAD_SOFT)
 town.open_ground()
 for kind, x, z in (("market", 84., 100.), ("craft_shop", 96., 92.)):
     print(kind, town.build(kind, x, z, math.pi))

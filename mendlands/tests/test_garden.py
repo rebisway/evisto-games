@@ -11,12 +11,14 @@ from mendlands.chores import Cook, Harvest, Sow, Till
 from mendlands.game import Game
 from mendlands.garden import CROP, DAYS, YIELD
 from mendlands.meals import FIRST, HUNGRY, PORTION, WORST
-from mendlands.missions import GOALS
+from mendlands.missions import QUARRY
 from mendlands.record import pack, unpack
 from mendlands.relief import MOST
 from mendlands.texts import TEXTS, translator
 from mendlands.town_panel import describe_place
 from test_windows import Pointer
+
+GOALS = {goal.name: goal for mission in QUARRY for goal in mission.goals}
 
 DAY = 720
 SPOTS = (84., 98.), (62., 74.), (62., 130.), (53., 118.), (74., 118.)

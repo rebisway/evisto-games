@@ -1,26 +1,24 @@
-"""The lake of the hollow. Its spring is cleared, its banks are planted and its outlet is laid; the water comes back muddy,
+"""The lake of the hollow, whose outlet is buried in the quarry and a stream in the open elsewhere. Its spring is cleared, its banks are planted and its outlet is laid; the water comes back muddy,
 settles, is cleaned by filter beds, and tells how good it is by a number from 0 to 1."""
 import math
 
 from .groundwork import Ground
-from .pond import DEEP, LEVEL, POND, REACH, WIDE, shore
+from .land import here
+from .pond import DEEP, REACH, WIDE, shore
 from .terrain import noise, smooth
 
-SPRING = 164., 39.          # where the water comes out, on the north bank
-SPRING_LEVEL = LEVEL - .9   # altitude the spring fills the hollow to while the banks are bare: held, they keep all of it
+HOLDS = .9                  # metres under its full level which the spring fills the hollow to while the banks are bare: held, they keep all of it
 ENOUGH = 400.               # m² of banks held for this
 RISE = .12                  # metres it rises at once
 EVERY = 6 * 60              # minutes from one rise to the next
 SOURCE = 4                  # pieces of rubble over the spring
-WAY = (168., 75.), (172., 90.), (180., 106.), (190., 119.)      # of the buried outlet, under the road to the wall of the pit
-PIECE = 4.                  # metres of a piece of it
 BANKS = 24                  # pieces of the shore
 BAND = 5.                   # metres of the bank which are to be held
 STAND = .35                 # metres above the full water where one plants
 HELD = .28                  # life of the ground from which roots hold it
 CAN, GROWS = 4.2, 4.        # metres a planted piece spreads to, and days it takes
 GRAVEL, MULCH = 6, 2        # kg brought to a piece of the outlet and of the shore
-OUTFLOW = WAY[-1]
+BRANCHES = 4                # kg of wood which hold the banks of a piece of the stream
 # parts of the quality: clear water, clean water, air
 CLEAR, CLEAN, AIR = .45, .30, .25
 MUD, TAINT = .95, .70       # of the first water
@@ -36,21 +34,6 @@ NEAR = 14.                  # metres from the shore to a filter bed
 FISH = .65                  # quality the fish need
 
 
-def pieces():
-    """[(x, z, heading)] of the middle of each piece of the outlet."""
-    found, left = [], PIECE / 2
-    for (ax, az), (bx, bz) in zip(WAY, WAY[1:]):
-        long = math.dist((ax, az), (bx, bz))
-        while left < long:
-            found.append((ax + (bx - ax) * left / long, az + (bz - az) * left / long, math.atan2(bx - ax, bz - az)))
-            left += PIECE
-        left -= long
-    return found
-
-
-OUTLET = pieces()
-
-
 class Lake(Ground):
     """Its pieces: those of the spring, then of the outlet, then of the shore."""
     name = "lake"
@@ -59,26 +42,31 @@ class Lake(Ground):
         super().__init__()
         self.terrain, self.nature, self.yard = terrain, nature, yard
         self.opened, self.dug, self.firm = set(), set(), set()     # pieces of the spring which are cleared, of the outlet
-        self.planted = {}               # days since each piece of the shore was planted
+        self.planted = {}               # days since each piece of the shore was planted, then each one of the stream
         self.mud, self.taint, self.air = MUD, TAINT, STILL
         self.good = self.best = 0.      # days in a row with a good and with a very good water
         self.news = None
         rough = noise(nature.seed + 1)
-        self.spots = [(SPRING[0] + 1.7 * math.sin(a), SPRING[1] + 1.7 * math.cos(a)) for a in (.8, 2.4, 3.9, 5.5)]
-        self.spots += [(x, z) for x, z, _ in OUTLET] + [self.bank(n * math.tau / BANKS) for n in range(BANKS)]
+        self.spots = [(here.SPRING[0] + 1.7 * math.sin(a), here.SPRING[1] + 1.7 * math.cos(a)) for a in (.8, 2.4, 3.9, 5.5)]
+        self.spots += [(x, z) for x, z, _ in here.OUTLET] + [self.footing(n * math.tau / BANKS) for n in range(BANKS)]
         size, band = terrain.cell_m, []
-        for j in range(int((POND[1] - 40) / size), int((POND[1] + 40) / size)):
-            for i in range(int((POND[0] - 45) / size), int((POND[0] + 45) / size)):
+        for j in range(int((here.POND[1] - 40) / size), int((here.POND[1] + 40) / size)):
+            for i in range(int((here.POND[0] - 45) / size), int((here.POND[0] + 45) / size)):
                 if 0 <= shore(i * size, j * size, rough) < BAND:
                     band.append(j * terrain.side + i)
         self.band = band                # corners of the banks
+
+    def footing(self, turn):
+        """The same where somebody can stand: the mouth of an open stream is too steep."""
+        places = [self.bank(turn + aside) for aside in ((0., .12, -.12, .24, -.24) if here.BROOK else (0.,))]
+        return next((place for place in places if self.terrain.slope(self.terrain.cell(*place)) < .5), places[0])
 
     def bank(self, turn):
         """The point of the shore in a direction from the middle, a little above the full water."""
         for step in range(400):
             away = 40 - .1 * step
-            x, z = POND[0] + away * math.sin(turn), POND[1] + away * math.cos(turn)
-            if self.terrain.height(x, z) < LEVEL + STAND:
+            x, z = here.POND[0] + away * math.sin(turn), here.POND[1] + away * math.cos(turn)
+            if self.terrain.height(x, z) < here.LEVEL + STAND:
                 break
         return x, z
 
@@ -93,21 +81,21 @@ class Lake(Ground):
         return [self.spots[number] for _, number in self.tasks()]
 
     def brings(self, number):
-        return ("gravel", GRAVEL) if number < SOURCE + len(OUTLET) else ("organic_waste", MULCH)
+        return ("organic_waste", MULCH) if number >= SOURCE + len(here.OUTLET) else ("scrap_wood", BRANCHES) if here.BROOK else ("gravel", GRAVEL)
 
     def tasks(self):
         for number in range(SOURCE):
             if number not in self.opened:
                 yield "clear", number
-        for n in range(len(OUTLET)):
+        for n in range(len(here.OUTLET)):
             if n not in self.dug:
                 yield "dig_out", SOURCE + n
-        for n in range(len(OUTLET)):
+        for n in range(len(here.OUTLET)):
             if n in self.dug and n not in self.firm:
                 yield "spread", SOURCE + n
         for n in range(BANKS):
             if n not in self.planted:
-                yield "spread", SOURCE + len(OUTLET) + n
+                yield "spread", SOURCE + len(here.OUTLET) + n
 
     def did(self, town, task, number):
         n = number - SOURCE
@@ -115,10 +103,12 @@ class Lake(Ground):
             self.opened.add(number)
             if self.runs:
                 self.news = "spring_runs"
-        elif n >= len(OUTLET):
-            self.planted[n - len(OUTLET)] = 0.
+        elif n >= len(here.OUTLET):
+            self.planted[n - len(here.OUTLET)] = 0.
         elif task == "spread":
             self.firm.add(n)
+            if here.BROOK:
+                self.planted[BANKS + n] = 0.
             if self.linked:
                 self.news = "lake_linked"
         else:
@@ -134,7 +124,12 @@ class Lake(Ground):
     @property
     def linked(self):
         """Whether the water goes from the spring to the lake, then out of it."""
-        return self.runs and len(self.firm) == len(OUTLET)
+        return self.runs and len(self.firm) == len(here.OUTLET)
+
+    @property
+    def sided(self):
+        """Part of the stream whose banks are held, as far as what grows there goes."""
+        return sum(min(1., age / GROWS) for n, age in self.planted.items() if n >= BANKS) / len(here.OUTLET)
 
     @property
     def full(self):
@@ -157,17 +152,18 @@ class Lake(Ground):
 
     def near(self, x, z):
         """Whether a filter bed can take its water from there."""
-        return min(math.dist((x, z), spot) for spot in self.spots[SOURCE + len(OUTLET):]) < NEAR
+        return min(math.dist((x, z), spot) for spot in self.spots[SOURCE + len(here.OUTLET):]) < NEAR
 
     @property
     def fish(self):
         """How many fish can live here."""
-        deep = self.terrain.water - (LEVEL - DEEP) if self.full else 0.
+        deep = self.terrain.water - (here.LEVEL - DEEP) if self.full else 0.
         return int(24 * smooth(FISH - .1, .95, self.quality) * min(1., deep / DEEP)) if self.linked and self.quality >= FISH else 0
 
     def step(self, minutes, days, rain):
         """One tick, which ends at this minute, `rain` being how heavy it is. True when the water has risen."""
         grew = False
+        self.terrain.flowing = bool(here.BROOK) and self.linked and self.full
         for n, age in self.planted.items():
             if age < GROWS:
                 self.planted[n] = age + days
@@ -181,6 +177,8 @@ class Lake(Ground):
         if not self.full:
             return rose
         kept = min(1., self.held / (self.terrain.cell_m ** 2 * len(self.band)))
+        if here.BROOK:              # half of the mud comes with the stream and from the slopes
+            kept = .5 * kept + .5 * self.sided
         beds, linked = self.beds, self.linked
         self.mud += days * ((1 - kept) * WASH * (STORM * rain if rain else 1) - self.mud * (SETTLE[0] + SETTLE[1] * kept + BED_MUD * beds))
         self.taint -= days * self.taint * (DILUTE[0] + DILUTE[1] * linked + BED_TAINT * beds)
@@ -196,16 +194,20 @@ class Lake(Ground):
     def rise(self):
         """The spring fills the bottom of the hollow, whatever grows around."""
         terrain = self.terrain
-        level = max(LEVEL - DEEP + .3, terrain.water + RISE)
-        if level > SPRING_LEVEL + (LEVEL - SPRING_LEVEL) * min(1., self.held / ENOUGH):
+        level = max(here.LEVEL - DEEP + .3, terrain.water + RISE)
+        if level > here.LEVEL - HOLDS + HOLDS * min(1., self.held / ENOUGH):
             return False
         terrain.water = level
-        self.nature.touch(*POND, REACH / 3)
+        self.nature.touch(*here.POND, REACH / 3)
         return True
+
+    def planted_at(self, n):
+        """Middle of a planted piece, of the shore or of the stream."""
+        return self.spots[SOURCE + len(here.OUTLET) + n if n < BANKS else SOURCE + n - BANKS]
 
     def quicken(self, n):
         """The roots of a planted piece bring its ground back to life."""
-        self.nature.quicken(self.spots[SOURCE + len(OUTLET) + n], CAN, round(8 * min(1., self.planted[n] / GROWS)) / 8)
+        self.nature.quicken(self.planted_at(n), CAN, round(8 * min(1., self.planted[n] / GROWS)) / 8)
 
     # --- saved games
 
@@ -216,11 +218,12 @@ class Lake(Ground):
     def restore(self, saved):
         self.ordered, opened, dug, firm, planted, self.mud, self.taint, self.air, self.good, self.best = saved
         self.opened, self.dug, self.firm, self.planted = set(opened), set(dug), set(firm), dict(planted)
-        if not self.opened <= set(range(SOURCE)) or not self.dug | self.firm <= set(range(len(OUTLET))) or not self.planted.keys() <= set(range(BANKS)):
+        if not self.opened <= set(range(SOURCE)) or not self.dug | self.firm <= set(range(len(here.OUTLET))) or not self.planted.keys() <= set(range(BANKS + len(here.OUTLET) * bool(here.BROOK))):
             raise ValueError("Unknown lake")
         for n in self.planted:
             self.quicken(n)
         self.nature.refresh()
+        self.terrain.flowing = bool(here.BROOK) and self.linked and self.full
 
     def grow_old(self):
         """A game saved before the lake had works: its water was clear."""

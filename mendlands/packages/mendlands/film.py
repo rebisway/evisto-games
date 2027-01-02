@@ -2,16 +2,14 @@
 the first photographs against the same places today. A click ends any of them,
 or goes to the next shot of the first one, which Escape ends."""
 from dataclasses import dataclass
+from importlib import import_module
 import math
+from types import SimpleNamespace
 
 from .agents import Agent
-from .camp import FIRE
-from .journal import CAMP_VIEW, LAKE_VIEW, grove, place_of
-from .lake import OUTFLOW, SPRING
+from .journal import camp_view, grove, lake_view, place_of
+from .land import here
 from .photos import PhotoCamera
-from .pollution import MIDDLE
-from .pond import POND
-from .road import PIECES, WAY
 from .terrain import smooth
 
 STOP = 22.                  # metres of the road the truck does, up to the stones at the edge of the map
@@ -40,38 +38,38 @@ def near(view, turn=14., closer=.8, slope=0.):
 
 def arrival():
     """What became of the land, what is left of it, then the three who come. It ends where the game begins."""
-    road = WAY[0][0] - 8, WAY[0][1]
+    road = here.ROAD_WAY[0][0] - 8, here.ROAD_WAY[0][1]
     return [Shot(6, (215, 250, 330, 20, 24), (215, 250, 330, 20, 24), "story_earth", card=True),
             Shot(10, (230, 260, 360, 10, 26), (200, 225, 260, 32, 19), "story_centuries", 18.6),
             Shot(9, (124, 52, 15, 60, 7), (130, 52, 20, 96, 11), "story_forests", 17.2),
             Shot(13, (194, 316, 95, 150, 9), (194, 306, 70, 196, 13), "story_ground", 18.2),
             Shot(10, (400, 206, 62, 300, 14), (396, 200, 46, 342, 10), "story_plants", 17.6),
             Shot(10, (92, 122, 17, 40, 13), (94, 119, 11, 350, 9), "story_waste", 17.),
-            Shot(5, (POND[0], POND[1], 60, 20, 12), (POND[0], POND[1], 60, 20, 12), "story_alive", card=True),
-            Shot(12, (SPRING[0], SPRING[1], 9, 170, 9), (SPRING[0], SPRING[1] + 5, 24, 206, 15), "story_seeds", 6.6),
+            Shot(5, (here.POND[0], here.POND[1], 60, 20, 12), (here.POND[0], here.POND[1], 60, 20, 12), "story_alive", card=True),
+            Shot(12, (here.SPRING[0], here.SPRING[1], 9, 170, 9), (here.SPRING[0], here.SPRING[1] + 5, 24, 206, 15), "story_seeds", 6.6),
             Shot(9, (*road, 24, 120, 10), (road[0] + 4, road[1], 17, 82, 9), "story_arrival", 7., truck=(0., 1.)),
             Shot(10, (road[0] + 6, road[1] - 1, 12, 250, 8), (road[0] + 8, road[1] - 2, 9, 275, 9), "story_tools", 7.4, truck=(1., 1.)),
-            Shot(11, (*FIRE, 20, 70, 11), (*FIRE, 34, 30, 17), "story_work", 8.),
-            Shot(8, POND + (60, 20, 12), POND + (60, 20, 12), "story_nature", picture="wood"),
-            Shot(8, POND + (60, 20, 12), POND + (60, 20, 12), "story_people", picture="camp"),
+            Shot(11, (*here.FIRE, 20, 70, 11), (*here.FIRE, 34, 30, 17), "story_work", 8.),
+            Shot(8, here.POND + (60, 20, 12), here.POND + (60, 20, 12), "story_nature", picture="wood"),
+            Shot(8, here.POND + (60, 20, 12), here.POND + (60, 20, 12), "story_people", picture="camp"),
             Shot(10, (202, 207, 60, 215, 12), (202, 212, 44, 175, 9), "story_temptation", 18.7),
-            Shot(6, (*FIRE, 26, 120, 9), (*FIRE, 18, 100, 9), "story_choices", 20.5),
-            Shot(9, (*FIRE, 30, 60, 14), (66., 98., 300, 35, 38), "story_begins", 8.)]
+            Shot(6, (*here.FIRE, 26, 120, 9), (*here.FIRE, 18, 100, 9), "story_choices", 20.5),
+            Shot(9, (*here.FIRE, 30, 60, 14), (66., 98., 300, 35, 38), "story_begins", 8.)]
 
 
 def mission_views(town, name):
     """What a mission has changed: (first view, second one)."""
     camp = town.yard.places
-    first = {"first_camp": (88., 108., 40., 35., 24.), "recover": place_of("craft_shop")(town), "road": (WAY[1][0], WAY[1][1], 34., 70., 14.), "pump": place_of("water_tower")(town) if any(place.kind == "water_tower" for place in camp) else (52., 80., 20., 40., 16.),
-             "soiled": (*MIDDLE, 40., 25., 26.), "machines": (town.machines.x, town.machines.z, 15., 215., 12.), "lake": LAKE_VIEW, "feed": place_of("garden", 18., 20.)(town),
-             "life": grove(town), "free": CAMP_VIEW}[name]
-    second = {"road": (PIECES[12][0], PIECES[12][1], 30., 110., 12.), "lake": (OUTFLOW[0], OUTFLOW[1] + 6, 26., 205., 10.), "feed": (*FIRE, 22., 40., 15.), "life": (*POND, 60., 50., 14.), "machines": (176., 128., 40., 215., 12.),
+    first = {"first_camp": (88., 108., 40., 35., 24.), "recover": place_of("craft_shop")(town), "road": (here.ROAD_WAY[1][0], here.ROAD_WAY[1][1], 34., 70., 14.), "pump": place_of("water_tower")(town) if any(place.kind == "water_tower" for place in camp) else (52., 80., 20., 40., 16.),
+             "soiled": (*here.SOILED, 40., 25., 26.), "machines": (town.machines.x, town.machines.z, 15., 215., 12.), "lake": lake_view(), "feed": place_of("garden", 18., 20.)(town),
+             "life": grove(town), "free": camp_view()}[name]
+    second = {"road": (here.ROAD_PIECES[12][0], here.ROAD_PIECES[12][1], 30., 110., 12.), "lake": (here.OUTFLOW[0], here.OUTFLOW[1] + 6, 26., 205., 10.), "feed": (*here.FIRE, 22., 40., 15.), "life": (*here.POND, 60., 50., 14.), "machines": (176., 128., 40., 215., 12.),
               "free": (150., 90., 150., 40., 22.)}.get(name, near(first, 70., 1.3))
     return first, second
 
 
 def mission(town, name):
-    first, second = mission_views(town, name)
+    first, second = story().mission_views(town, name)
     return [Shot(5, first, near(first), "mission_" + name, 10.5), Shot(5, second, near(second, -12.), "film_" + name, 10.5)]
 
 
@@ -82,8 +80,16 @@ def finale(town, photos, entries):
     shots = [Shot(6, views[name], near(views[name], 5., .94), "film_then_now", 10., name) for name in pairs]
     wood = grove(town)
     return [Shot(7, (215, 250, 330, 20, 24), (190, 200, 240, 30, 20), "film_finale", 9.), *shots,
-            Shot(7, (SPRING[0], SPRING[1] + 6, 26, 150, 16), (*POND, 46, 100, 18), "film_water", 10., mud=.95), Shot(6, wood, near(wood, 30., .7), "film_wood", 11.),
-            Shot(8, (*FIRE, 16, 20, 11), (*FIRE, 30, 80, 14), "film_people", 18.7), Shot(9, (150, 100, 120, 40, 18), (190, 160, 330, 28, 26), "film_end", 19.3)]
+            Shot(7, (here.SPRING[0], here.SPRING[1] + 6, 26, 150, 16), (*here.POND, 46, 100, 18), "film_water", 10., mud=.95), Shot(6, wood, near(wood, 30., .7), "film_wood", 11.),
+            Shot(8, (*here.FIRE, 16, 20, 11), (*here.FIRE, 30, 80, 14), "film_people", 18.7), Shot(9, (150, 100, 120, 40, 18), (190, 160, 330, 28, 26), "film_end", 19.3)]
+
+
+QUARRY = SimpleNamespace(arrival=arrival, mission_views=mission_views, finale=finale)
+
+
+def story():
+    """What tells the land which is played: its opening scene, the views of its missions and its end."""
+    return QUARRY if here.name == "quarry" else import_module(f".story_{here.name}", __package__)
 
 
 class Film:
@@ -93,7 +99,7 @@ class Film:
         self.camera = None
         self.steps = any(shot.card for shot in shots)       # a click goes to the next shot
         self.armed = False          # the button which was held when it began has been let go
-        self.founders = [Agent(n, "", 0., 0., state="visit") for n in range(3)]
+        self.founders = [Agent(n, "", 0., 0., state="visit") for n in range(len(here.BEDS))]
         for founder in self.founders:
             founder.moving = False
 
@@ -150,7 +156,7 @@ class Film:
             return None
         first, last = self.shot.truck
         done = STOP * (first + (last - first) * (1 - (1 - min(1., self.time / (.85 * self.shot.seconds))) ** 2))
-        (ax, az), (bx, bz) = WAY[:2]
+        (ax, az), (bx, bz) = here.ROAD_WAY[:2]
         long = math.dist((ax, az), (bx, bz))
         return ax - 27 + (bx - ax) * done / long, az + (bz - az) * done / long, math.atan2(bx - ax, bz - az), done
 
@@ -161,4 +167,4 @@ class Film:
         x, z, heading, _ = self.truck
         s, c = math.sin(heading), math.cos(heading)
         return [(founder, x + ahead * s - OFF * aside * c, z + ahead * c + OFF * aside * s, turn)
-                for founder, (ahead, aside, turn) in zip(self.founders, ((3.6, .9, 1.4), (1.4, .8, 1.0), (4.4, .2, .7)))]
+                for founder, (ahead, aside, turn) in zip(self.founders, ((3.6, .9, 1.4), (1.4, .8, 1.0), (4.4, .2, .7), (2.5, 1.5, 1.2)))]

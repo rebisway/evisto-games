@@ -159,7 +159,7 @@ vec4 water(vec3 position, vec3 normal, vec2 uv, float deep)
     vec2 bank = place + t * back.xz;
     float blades = kept(bank * 2.6, 0.05), tops = 0.55 + 0.9 * blades + 0.9 * smoothstep(0.45, 0.65, kept(bank * 0.12, 0.02));
     vec3 reed = mix(vec3(0.16, 0.22, 0.08), vec3(0.42, 0.48, 0.22), clamp(blades + 0.25 * high - 0.2, 0.0, 1.0));
-    if (param[1].z < 0.5)
+    if (param[1].z < 0.5 && c < 0.0)       // not on a stream, which is far from these reeds
         mirror = mix(mirror, reed * reed * 1.4, (1.0 - smoothstep(tops - 0.25, tops, high)) * (1.0 - smoothstep(0.3, 0.7, mud)));
     float shine = 0.025 + 0.975 * pow(1.0 - max(dot(-way, n), 0.0), 5.0);
     color = mix(color, mirror, shine * smoothstep(0.0, 0.06, depth));

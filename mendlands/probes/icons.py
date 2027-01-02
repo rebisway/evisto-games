@@ -465,7 +465,27 @@ def crag():
     return shape.sheet(lambda u, v: (.08 + .55 * u, 1.72 - .36 * v - .04 * u, -.30 + .05 * math.sin(6 * u)), 12, 5, "sky", 1.35)
 
 
-PAINT = {"reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+def tray():
+    """A tray of young plants, and a flower pot."""
+    shape = Shape().box((0, .10, 0), (1.5, .26, .9), "wood", tone=1.1)
+    shape.box((0, .225, 0), (1.38, .03, .78), "soil", tone=1.2)
+    return join((shape, (0, 0, 0), 1, straight), *((sprout(), (x, .14, z), .62, straight) for x in (-.48, 0, .48) for z in (-.2, .2)))
+
+
+def bank():
+    """A steep bank held by two rows of bundles."""
+    shape = Shape()
+    shape.sheet(lambda u, v: (1.5 * u - .75, .06 + .85 * (3 * v * v - 2 * v ** 3), .6 - 1.3 * v), 8, 16, "mud", 1.15)
+    shape.sheet(lambda u, v: (1.5 * u - .75, .915 + .01 * math.sin(20 * u), -.7 - .35 * v), 8, 4, "olive", 1.3)
+    for z, y in ((.15, .30), (-.28, .70)):
+        for n in range(5):
+            shape.bar((-.74, y + .05 * (n // 2), z + .05 * (n % 2)), (.74, y + .05 * (n // 2) + .01, z + .05 * (n % 2)), .035, "bark" if n % 2 else "wood", 8, 1.2)
+        for x in (-.5, 0, .5):
+            shape.bar((x, y - .15, z + .12), (x, y + .26, z + .12), .035, "old_wood", 8, 1.3)
+    return shape
+
+
+PAINT = {"nursery": tray, "slopes": bank, "reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "menu": planks, "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,

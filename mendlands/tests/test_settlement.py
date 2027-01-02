@@ -8,7 +8,8 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.debris import Item
 from mendlands.agents import CARRY, WALK
-from mendlands.camp import HOME, closed_cells
+from mendlands.camp import closed_cells
+from mendlands.land import here
 from mendlands.model import World
 from mendlands.navigation import STEEP
 from mendlands.stock import Stock
@@ -92,7 +93,7 @@ class SettlementTest(unittest.TestCase):
         paths, terrain = self.town.paths, self.world.terrain
         shut = closed_cells(terrain)
         for item in [item for item in self.town.items if item.loose][::9]:
-            route = paths.route(HOME, (item.x, item.z))
+            route = paths.route(here.HOME, (item.x, item.z))
             for k in range(int(route.length)):
                 cell = terrain.cell(*route.at(k)[:2])
                 self.assertLess(terrain.slope(cell), STEEP)

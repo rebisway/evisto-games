@@ -2,7 +2,8 @@
 import math
 
 from mendlands.game import Game, register
-from mendlands.lake import BANKS, OUTLET, SOURCE
+from mendlands.lake import BANKS, SOURCE
+from mendlands.land import here
 
 register(ui)
 ui.register("nature_left", "out", kind="number")
@@ -28,7 +29,7 @@ def draw(ui):
         shown = view
         if days and not lake.opened:
             lake.ordered, lake.opened = True, set(range(SOURCE))
-            lake.dug = lake.firm = set(range(len(OUTLET)))
+            lake.dug = lake.firm = set(range(len(here.OUTLET)))
             lake.planted = dict.fromkeys(range(BANKS), 0.)
             lake.changes += 1
             print(town.build("filter_bed", 162., 83., math.pi))

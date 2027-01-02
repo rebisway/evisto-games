@@ -1,9 +1,9 @@
 """Probe: a filter ordered with the mouse, the charcoal made on the fire, the water filtered, boiled and drunk."""
 import math
 
-from mendlands.camp import CASK, FILTER, FIRE
 from mendlands.chores import Boil, Craft, Drink
 from mendlands.game import Game, register
+from mendlands.land import here
 
 register(ui)
 game = Game()
@@ -45,16 +45,16 @@ look(62, 92, 20, 40, 45)
 def draw(ui):
     if ui.key("j"):
         works(Craft, lambda craft: craft.by_fire)
-        look(*FIRE, 150, 18, 6)
+        look(*here.FIRE, 150, 18, 6)
     if ui.key("k"):
         until(lambda: town.drinking.clear > .015)
-        look(*FILTER, 30, 14, 5)
+        look(*here.FILTER, 30, 14, 5)
     if ui.key("l"):
         works(Boil)
-        look(*FIRE, 150, 18, 6)
+        look(*here.FIRE, 150, 18, 6)
     if ui.key("m"):
         works(Drink)
-        look(*CASK, 150, 12, 4.5)
+        look(*here.CASK, 150, 12, 4.5)
     if ui.key("n"):
         end = clock.minutes + 3 * 1440
         until(lambda: clock.minutes >= end)

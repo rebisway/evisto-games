@@ -2,7 +2,8 @@
 import math
 
 from mendlands.game import Game, register
-from mendlands.lake import BANKS, OUTLET, SOURCE
+from mendlands.lake import BANKS, SOURCE
+from mendlands.land import here
 from mendlands.nature import flourish
 from mendlands.sky import light
 
@@ -23,7 +24,7 @@ view, seen = 0, 0
 def settle():
     """An old wood, a clear lake, a camp which is built, and people at work."""
     flourish(town, count=420)
-    lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(OUTLET))), set(range(len(OUTLET)))
+    lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(here.OUTLET))), set(range(len(here.OUTLET)))
     lake.planted, lake.mud, lake.taint, lake.air = dict.fromkeys(range(BANKS), 9.), .05, .05, 1.
     lake.changes += 1
     town.animals.count.update(insects=60., birds=24., fish=20., deer=6.)

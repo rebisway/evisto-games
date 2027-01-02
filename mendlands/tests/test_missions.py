@@ -10,13 +10,15 @@ from mendlands.basins import Basin
 from mendlands.chores import Craft, Sort
 from mendlands.game import Game
 from mendlands.missions_window import WALLS
-from mendlands.missions import GOALS, MISSIONS, PLAYABLE
+from mendlands.missions import QUARRY
 from mendlands.missions_window import STUCK, amount, show
 from mendlands.model import World
 from mendlands.nature import flourish
 from mendlands.record import pack, unpack
 from mendlands.texts import TEXTS, translator
 from test_windows import Pointer
+
+GOALS = {goal.name: goal for mission in QUARRY for goal in mission.goals}
 
 
 class MissionsTest(unittest.TestCase):
@@ -37,12 +39,12 @@ class MissionsTest(unittest.TestCase):
         return self.town.yard.places[-1]
 
     def test_texts(self):
-        names = [f"mission_{mission.name}" for mission in MISSIONS] + [f"later_{name}" for mission in MISSIONS for name in mission.later]
+        names = [f"mission_{mission.name}" for mission in QUARRY] + [f"later_{name}" for mission in QUARRY for name in mission.later]
         names += [start + goal for goal in GOALS for start in ("goal_", "hint_")] + ["of_" + goal.unit for goal in GOALS.values()]
         for texts in TEXTS.values():
             self.assertLessEqual({*names}, texts.keys())
-        self.assertEqual(10, len(MISSIONS))
-        self.assertEqual(len(GOALS), sum(len(mission.goals) for mission in MISSIONS))
+        self.assertEqual(10, len(QUARRY))
+        self.assertEqual(len(GOALS), sum(len(mission.goals) for mission in QUARRY))
 
     def test_nothing_done_at_first(self):
         self.missions.step()
@@ -91,7 +93,7 @@ class MissionsTest(unittest.TestCase):
         self.town.animals.count.update(insects=8, frogs=4, birds=4)
         self.town.reserve.choose(WALLS)
         self.missions.step()
-        self.assertIn("life", [mission.name for mission in PLAYABLE if self.missions.is_done(mission)])
+        self.assertIn("life", [mission.name for mission in QUARRY if self.missions.is_done(mission)])
         nature = self.town.nature
         nature.life = type(nature.life)("f", bytes(4 * len(nature.life)))
         nature.version += 1
@@ -131,7 +133,7 @@ class MissionsTest(unittest.TestCase):
         self.game.open_page("missions")
         self.assertIs(self.missions, self.game.opened)
         for language in TEXTS:
-            for mission in MISSIONS:
+            for mission in QUARRY:
                 self.game.windows["missions"].chosen = mission
                 ui = Pointer(1, 1, 757)
                 self.assertTrue(self.game.windows["missions"].draw(ui, translator(language), self.game, self.missions, 757 / 600))

@@ -8,8 +8,8 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.film import STOP, Film, arrival, finale, mission
 from mendlands.game import Game
-from mendlands.journal import MOMENTS
-from mendlands.missions import MISSIONS, PLAYABLE
+from mendlands.journal import moments
+from mendlands.missions import QUARRY
 from mendlands.nature import flourish
 from mendlands.texts import TEXTS
 
@@ -63,14 +63,14 @@ class FilmTest(unittest.TestCase):
 
     def test_missions(self):
         for grown in (False, True):
-            for each in PLAYABLE:
+            for each in QUARRY:
                 self.assertLess(self.play(mission(self.town, each.name)), 11)
             flourish(self.town, count=60)
-        self.assertEqual(MISSIONS, PLAYABLE)        # none is only to come any more
+        self.assertEqual(len(QUARRY), self.game.world.missions.count)        # none is only to come any more
 
     def test_finale(self):
-        entries = [[moment.name, 0, list(moment.view(self.town))] for moment in MOMENTS]
-        bare, full = self.play(finale(self.town, {}, entries)), self.play(finale(self.town, {moment.name: b"" for moment in MOMENTS}, entries))
+        entries = [[moment.name, 0, list(moment.view(self.town))] for moment in moments()]
+        bare, full = self.play(finale(self.town, {}, entries)), self.play(finale(self.town, {moment.name: b"" for moment in moments()}, entries))
         self.assertTrue(30 <= bare < full <= 65, (bare, full))
 
     def test_waits_for_the_player(self):
@@ -84,7 +84,7 @@ class FilmTest(unittest.TestCase):
 
     def test_the_last_one(self):
         missions = self.game.world.missions
-        missions.reached = {goal.name for each in PLAYABLE for goal in each.goals}
+        missions.reached = {goal.name for each in QUARRY for goal in each.goals}
         self.game.due = "free"
         self.game.begin_scene()
         self.assertGreater(len(self.game.film.shots), 4)

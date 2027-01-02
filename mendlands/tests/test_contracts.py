@@ -9,9 +9,9 @@ sys.path[:0] = [str(Path(__file__).parents[1] / "packages")]
 
 from mendlands.contracts import COUNTED, DEALS, RESTS, SHOWN, SIGNED, SULKS
 from mendlands.game import Game
+from mendlands.land import here
 from mendlands.market import GOODS
 from mendlands.record import pack, unpack
-from mendlands.road import PIECES, SOFT
 from mendlands.texts import TEXTS, translator
 from mendlands.toolbar import ICONS
 from mendlands.town_panel import describe
@@ -29,7 +29,7 @@ class ContractsTest(unittest.TestCase):
         self.town.meals.portions = 5000.
         for item in self.town.items:
             item.gone |= item.ruin is None
-        self.town.road.cleared, self.town.road.firm = set(range(len(PIECES))), set(SOFT)
+        self.town.road.cleared, self.town.road.firm = set(range(len(here.ROAD_PIECES))), set(here.ROAD_SOFT)
         self.assertIsNone(self.town.build("market", 84., 100., math.pi))
         self.market = self.town.yard.places[-1]
         self.market.done = self.market.plan.effort
@@ -65,7 +65,7 @@ class ContractsTest(unittest.TestCase):
         self.assertEqual(SHOWN, len(offers))
         self.town.road.firm.clear()
         self.assertEqual("contracts_road", self.contracts.sign(offers[0]))
-        self.town.road.firm = set(SOFT)
+        self.town.road.firm = set(here.ROAD_SOFT)
         for name in offers[:SIGNED]:
             self.assertIsNone(self.contracts.sign(name))
         self.assertEqual("contracts_full", self.contracts.sign(offers[2]))

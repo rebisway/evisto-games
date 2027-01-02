@@ -1,11 +1,17 @@
 """The game is saved by itself while it is played, and goes on from there the next time."""
 from .clock import TICKS_PER_DAY
+from .land import LANDS
 from .record import pack, unpack
 
 NAME = "mendlands"
 EVERY = 10.                     # seconds between two writings of the current version
 VERSION_TICKS = 2 * TICKS_PER_DAY       # time of the game after which a new version begins
-KEPT = 14                       # versions
+KEPT = 14                       # versions of each land
+
+
+def name_of(land):
+    """Name of the saves of a land. The first one came before the others."""
+    return NAME if land == LANDS[0] else f"{NAME}_{land}"
 
 
 class Saving:
@@ -17,18 +23,20 @@ class Saving:
         self.failed = False     # the last writing
 
     def resume(self, ui, camera):
-        """The world of the newest version which can be read, or None. The others are never written over."""
-        try:
-            versions = [saved["version"] for saved in ui.saves(NAME)]
-        except ValueError:      # the presentation has no file yet
+        """The world of the newest version which can be read, whatever its land, or None. The others are never written over."""
+        found = self.versions(ui)
+        if found is None:
             self.failed = True
             return None
-        return next(filter(None, (self.open(ui, version, camera, version == versions[-1]) for version in reversed(versions))), None)
+        last = {}
+        for saved in found:
+            last.setdefault(saved["land"], saved["version"])
+        return next(filter(None, (self.open(ui, saved["version"], camera, saved["version"] == last[saved["land"]], saved["land"]) for saved in found)), None)
 
-    def open(self, ui, version, camera, newest):
+    def open(self, ui, version, camera, newest, land=LANDS[0]):
         """The world of a version, or None when it cannot be read. The game then goes on in the newest one, or in another one after it."""
         try:
-            saved = ui.load(NAME, version)
+            saved = ui.load(name_of(land), version)
             world = unpack(saved, camera)
         except (ValueError, KeyError, TypeError):
             return None
@@ -42,11 +50,12 @@ class Saving:
 
     @staticmethod
     def versions(ui):
-        """[{"version", "label", "time"}] of the games which are kept, the newest first."""
+        """[{"version", "label", "time", "land"}] of the games which are kept, the newest first, or None when nothing can be saved."""
         try:
-            return ui.saves(NAME)[::-1]
+            found = [{**saved, "land": land} for land in LANDS for saved in ui.saves(name_of(land))[::-1]]
         except ValueError:      # the presentation has no file yet
-            return []
+            return None
+        return sorted(found, key=lambda saved: -saved.get("time", 0))
 
     def begin(self, tick):
         """Leave the current version as it is: the game goes to a new one from its next writing."""
@@ -71,7 +80,7 @@ class Saving:
         if state == self.last and self.version:
             return
         try:
-            self.version = ui.save(NAME, state, version=self.version, label=label, keep=KEPT)
+            self.version = ui.save(name_of(world.land), state, version=self.version, label=label, keep=KEPT)
             self.last, self.failed = state, False
         except ValueError:
             self.failed = True

@@ -13,9 +13,9 @@ from unittest.mock import patch
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "packages"))
 
-from mendlands.camp import FIRE
 from mendlands.game import Game
-from mendlands.journal import MOMENTS
+from mendlands.journal import moments
+from mendlands.land import here
 from mendlands.nature import flourish
 from mendlands.photos import COLORS, HIGH, KEPT, WIDE, PhotoCamera, Photos, opened
 from mendlands.record import pack, unpack
@@ -87,7 +87,7 @@ class JournalTest(unittest.TestCase):
     def test_views(self):
         """Every photograph can be taken, in the desert as in the forest, from above the ground."""
         for _ in range(2):
-            for moment in MOMENTS:
+            for moment in moments():
                 view = moment.view(self.town)
                 self.assertEqual(5, len(view), moment.name)
                 camera = PhotoCamera(self.world.terrain, *view)
@@ -97,7 +97,7 @@ class JournalTest(unittest.TestCase):
 
     def test_texts(self):
         for texts in TEXTS.values():
-            for moment in MOMENTS:
+            for moment in moments():
                 self.assertLess(len(texts[f"moment_{moment.name}"]), 40)
                 self.assertLess(len(texts[f"moment_{moment.name}_more"]), 74)
 
@@ -253,7 +253,7 @@ class JournalTest(unittest.TestCase):
     def test_places(self):
         """The fire turns around the ear with the view; the birds are heard from where they are; the wind is everywhere."""
         sounds, ui = Sounds(True), Saves()
-        self.camera.x, self.camera.z = FIRE[0] - 6, FIRE[1]
+        self.camera.x, self.camera.z = here.FIRE[0] - 6, here.FIRE[1]
         self.camera.distance, self.camera.pitch, self.camera.yaw = 6., .2, 0.
         self.town.animals.count.update(birds=20)
         at = self.camera.eye[0] - 30, self.camera.eye[1], self.camera.eye[2]

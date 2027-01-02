@@ -1,6 +1,6 @@
 """Help from the region: when the camp is about to run out of food, somebody brings meals the next morning, twice at most."""
 from .callers import Caller
-from .camp import HOME
+from .land import here
 from .meals import HOURS
 from .market import TRADER
 
@@ -49,7 +49,7 @@ class Relief:
         since = minutes - self.day * 1440 - HOUR
         if since < 0:
             return
-        route = town.paths.route(town.road.way[0], HOME)
+        route = town.paths.route(town.road.way[0], here.HOME)
         there = self.visitor.follow(route, since, STAY) if route else True      # nobody is left hungry by a closed way
         if there and not self.given:
             meals = BRINGS * len(HOURS) * len(town.agents)

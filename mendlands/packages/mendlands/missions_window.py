@@ -1,14 +1,10 @@
 """The missions for the player: their window, the goal shown on the bar, and the hints which come when nothing goes on."""
+from importlib import import_module
 import textwrap
 
-from .camp import HOME, WATER
 from .hoist_window import VIEW
-from .lake import SPRING, WAY
-from .missions import MISSIONS, PLAYABLE
-from .pollution import MIDDLE
-from .pond import POND
+from .land import here
 from .removal import EQUIPMENT
-from .road import PIECES, SOFT
 from .toolbar import EDGE, GOOD, PALE, SHORT, TEXT
 from .town_panel import BASIN, LAKE, PIPE, ROAD, ROCK, SOIL
 from .window import MARGIN, WIDE, Window
@@ -61,6 +57,8 @@ class Guide:
             self.news, town.lake.news, self.told = (town.lake.news, 0), None, NEWS
         elif town.machines.news:
             self.news, town.machines.news, self.told = town.machines.news, None, NEWS
+        elif town.habitat.news:
+            self.news, town.habitat.news, self.told = town.habitat.news, None, NEWS
         elif town.hoist.news:
             self.news, town.hoist.news, self.told = town.hoist.news, None, NEWS
         elif town.contracts.news:
@@ -83,7 +81,7 @@ class Guide:
         goal = missions.goal
         if not goal:
             return tr("all_done"), GOOD
-        return tr("goal_now", MISSIONS.index(missions.current) + 1, tr("goal_" + goal.name), amount(tr, goal, missions.progress(goal))), EDGE
+        return tr("goal_now", missions.all.index(missions.current) + 1, tr("goal_" + goal.name), amount(tr, goal, missions.progress(goal))), EDGE
 
 
 class MissionsWindow(Window):
@@ -95,8 +93,8 @@ class MissionsWindow(Window):
 
     def fill(self, tr, game, missions):
         current = missions.current
-        shown = self.chosen or current or MISSIONS[-1]
-        y = self.heading(f"{MISSIONS.index(shown) + 1}. {tr('mission_' + shown.name)}", 58, "" if missions.is_done(shown) or not shown.goals else tr("any_order"))
+        shown = self.chosen or current or missions.all[-1]
+        y = self.heading(f"{missions.all.index(shown) + 1}. {tr('mission_' + shown.name)}", 58, "" if missions.is_done(shown) or not shown.goals else tr("any_order"))
         for goal in shown.goals:
             y = self.goal(tr, missions, goal, y)
         for name in shown.later:
@@ -104,8 +102,8 @@ class MissionsWindow(Window):
             y += 22
         if shown is current:
             y = self.hint(tr, game, missions.goal, y + 6)
-        y = self.heading(tr("all_missions"), y + 8, tr("missions_done", missions.done, len(PLAYABLE)))
-        for number, mission in enumerate(MISSIONS, 1):
+        y = self.heading(tr("all_missions"), y + 8, tr("missions_done", missions.done, missions.count))
+        for number, mission in enumerate(missions.all, 1):
             self.row(tr, missions, number, mission, y, mission is shown)
             y += 27
 
@@ -156,6 +154,8 @@ def show(game, name):
     """Bring the player where a goal begins, with what it takes in the hand."""
     town = game.world.settlement
     game.clear()
+    if here.name != "quarry" and import_module(f".story_{here.name}", __package__).show(game, name):
+        return
     shops, areas = town.yard.workshops, [place for place in town.yard.places if place.built and place.kind == "sorting"]
     if name in ("cleared", "waste"):
         waste = min((item for item in town.items if item.loose and not item.marked), key=lambda item: town.paths.far((item.x, item.z)), default=None)
@@ -177,7 +177,7 @@ def show(game, name):
             game.open(shelters[0])
         else:
             game.placing = "shelter"
-            game.look_at(*HOME)
+            game.look_at(*here.HOME)
     elif name in ("garden", "harvest"):
         gardens = town.yard.gardens if name == "harvest" else ()
         if gardens:
@@ -185,13 +185,13 @@ def show(game, name):
             game.chosen = "place", town.yard.places.index(gardens[0])
         else:
             game.placing = "garden"
-            game.look_at(*HOME)
+            game.look_at(*here.HOME)
     elif name in ("hollow", "brought"):
         game.placing = BASIN if name == "hollow" else PIPE
-        game.look_at(*WATER[:2])
+        game.look_at(*here.WATER[:2])
     elif name in ("road_cleared", "road_firm"):
-        number = next((n for n in range(len(PIECES)) if n not in town.road.cleared), 0) if name == "road_cleared" else SOFT[0]
-        game.look_at(*PIECES[number][:2])
+        number = next((n for n in range(len(here.ROAD_PIECES)) if n not in town.road.cleared), 0) if name == "road_cleared" else here.ROAD_SOFT[0]
+        game.look_at(*here.ROAD_PIECES[number][:2])
         game.placing = ROAD
     elif name in ("market", "exchange", "treated"):
         if town.trade.market:
@@ -199,10 +199,10 @@ def show(game, name):
             game.open(town.trade.market)
         else:
             game.placing = "market"
-            game.look_at(*HOME)
+            game.look_at(*here.HOME)
     elif name in ("spring", "outlet", "shores", "water_clean"):
         game.placing = "filter_bed" if name == "water_clean" and town.lake.held >= 400 else LAKE
-        game.look_at(*(SPRING if name == "spring" else WAY[0] if name == "outlet" else POND))
+        game.look_at(*(here.SPRING if name == "spring" else here.OUTLET_WAY[0] if name == "outlet" else here.POND))
     elif name in ("machine", "rubble"):
         digger = town.machines.excavator
         by_digger = digger.works and not town.machines.works
@@ -212,15 +212,15 @@ def show(game, name):
         game.look_at(*(town.reserve.at or WALLS))
     elif name == "garage":
         game.placing = "garage"
-        game.look_at(*HOME)
+        game.look_at(*here.HOME)
     elif name == "tank":
         game.chosen = "tank", 0
         game.stand(*VIEW)
     elif name in ("water_found", "water_kept"):
-        game.look_at(*POND)
+        game.look_at(*here.POND)
     elif name == "needs":
         game.placing = "garden"
-        game.look_at(*HOME)
+        game.look_at(*here.HOME)
     elif name == "tidy":
         place = next((place for place in town.yard.places if place.built and place.kind in EQUIPMENT), None)
         if place:
@@ -228,11 +228,11 @@ def show(game, name):
             game.open(place)
     elif name in ("surveyed", "removed", "healthy"):
         game.placing = SOIL
-        game.look_at(*MIDDLE)
+        game.look_at(*here.SOILED)
     elif name in ("meadow", "wood", "animals"):
         seeds = town.nature.seeds
         game.planting = next((kind for kind in seeds if seeds[kind]), None)
-        game.look_at(*POND)
+        game.look_at(*here.POND)
     else:
         game.placing = "sorting" if name in ("sorting", "sorted") else "craft_shop"
-        game.look_at(*HOME)
+        game.look_at(*here.HOME)

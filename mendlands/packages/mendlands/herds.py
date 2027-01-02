@@ -3,11 +3,11 @@ A herd which lacks hay or water goes back to the wild; it never dies."""
 from dataclasses import dataclass
 import math
 
-from .camp import COOK
 from .chores import Water
 from .clock import MINUTES_PER_TICK
 from .garden import Garden
 from .grass import TILE, YIELD
+from .land import here
 from .places import Place
 from .watering import BUCKET
 
@@ -133,7 +133,7 @@ class Collect(Water):
 
     def __init__(self, herds, pen, load=0., full=False):
         self.herds, self.pen, self.load, self.full = herds, pen, load, full
-        self.shore, (self.x, self.z) = pen.front, COOK
+        self.shore, (self.x, self.z) = pen.front, here.COOK
 
     def pack(self):
         return ["collect_food", self.herds.index(self.pen), self.load, self.full]

@@ -1,11 +1,12 @@
-"""The missions of the quarry: each is a name and goals which are measured. They count in any order, whatever mission is shown."""
+"""The missions: each is a name and goals which are measured. They count in any order, whatever mission is shown.
+Those of the quarry are here, those of the other lands in a module of their own."""
 from dataclasses import dataclass
+from importlib import import_module
 import math
 from typing import Callable
 
-from .camp import BEDS
 from .garden import AREA
-from .lake import OUTLET
+from .land import here
 from .nature import LIVING
 from .plants import KINDS
 from .reserve import ENOUGH
@@ -70,7 +71,12 @@ def green(town):
     return nature.green[1:]
 
 
-MISSIONS = (
+def gained(town):
+    """The same without what was already alive when the game began."""
+    return tuple(max(0., now - first) for now, first in zip(green(town), town.first_green))
+
+
+QUARRY = (
     Mission("first_camp", (Goal("cleared", 100, cleared, "kg"), Goal("water_found", 1, done("water_found")))),
     Mission("recover", (Goal("sorting", 1, built("sorting")), Goal("craft_shop", 1, built("craft_shop")), Goal("sorted", 200, done("sorted"), "kg"),
                         Goal("boards", 30, done("board"), "kg"), Goal("wheelbarrow", 1, done("wheelbarrow")))),
@@ -81,17 +87,22 @@ MISSIONS = (
                        Goal("healthy", 85, lambda town: town.soil.healthy, "percent"), Goal("treated", 100, done("treated"), "kg"))),
     Mission("machines", (Goal("machine", 1, done("machines")), Goal("garage", 1, built("garage")), Goal("rubble", 30, lambda town: town.machines.moved + town.machines.excavator.moved, "m3"),
                          Goal("tank", 1, done("raised")))),
-    Mission("lake", (Goal("spring", 4, lambda town: len(town.lake.opened)), Goal("outlet", 100, lambda town: 100 * len(town.lake.firm) / len(OUTLET), "percent"),
+    Mission("lake", (Goal("spring", 4, lambda town: len(town.lake.opened)), Goal("outlet", 100, lambda town: 100 * len(town.lake.firm) / len(here.OUTLET), "percent"),
                      Goal("shores", 400, lambda town: town.lake.held, "m2", True), Goal("water_clean", 3, lambda town: town.lake.good, "days", True))),
-    Mission("feed", (Goal("beds", 4, lambda town: town.arrivals.beds - len(BEDS)), Goal("newcomers", 2, lambda town: len(town.agents) - len(BEDS)),
+    Mission("feed", (Goal("beds", 4, lambda town: town.arrivals.beds - len(here.BEDS)), Goal("newcomers", 2, lambda town: len(town.agents) - len(here.BEDS)),
                      Goal("garden", 200, lambda town: AREA * len(town.yard.gardens), "m2"), Goal("harvest", 30, done("harvested"), "kg"))),
     Mission("life", (Goal("meadow", 1000, lambda town: green(town)[0], "m2", True), Goal("wood", 600, lambda town: green(town)[1], "m2", True),
                      Goal("animals", 3, lambda town: len(town.animals.present), "count", True),
                      Goal("rocks", ENOUGH, lambda town: town.reserve.area, "m2", True))),
     Mission("free", (Goal("waste", 90, cleared_part, "percent"), Goal("water_kept", 5, lambda town: town.lake.best, "days", True), Goal("needs", 5, lambda town: town.meals.fed, "days", True),
                      Goal("tidy", 2, done("taken_down")))))
-PLAYABLE = tuple(mission for mission in MISSIONS if mission.goals)
-GOALS = {goal.name: goal for mission in MISSIONS for goal in mission.goals}
+
+
+def missions_of(land):
+    """The missions of a land, in their order."""
+    if land == "quarry":
+        return QUARRY
+    return import_module(f".missions_{land}", __package__).MISSIONS
 
 
 class Missions:
@@ -99,12 +110,15 @@ class Missions:
 
     def __init__(self, town):
         self.town = town
+        self.all = missions_of(here.name)
+        self.playable = tuple(mission for mission in self.all if mission.goals)
+        self.goals = {goal.name: goal for mission in self.all for goal in mission.goals}
         self.reached = set()    # names of goals
         self.news = None        # the mission which has just been done
 
     def step(self):
         """Look at what has been reached since the last tick."""
-        for mission in PLAYABLE:
+        for mission in self.playable:
             if self.is_done(mission):
                 continue
             for goal in mission.goals:
@@ -118,14 +132,16 @@ class Missions:
 
     @property
     def done(self):
-        return sum(map(self.is_done, PLAYABLE))
+        return sum(map(self.is_done, self.playable))
 
-    count = len(PLAYABLE)
+    @property
+    def count(self):
+        return len(self.playable)
 
     @property
     def current(self):
         """The first mission which is not done, or None."""
-        return next((mission for mission in PLAYABLE if not self.is_done(mission)), None)
+        return next((mission for mission in self.playable if not self.is_done(mission)), None)
 
     @property
     def goal(self):
@@ -142,7 +158,7 @@ class Missions:
 
     def restore(self, saved):
         """`saved` is None for a game from before the missions: what it has already done counts."""
-        self.reached = {name for name in saved or () if name in GOALS}
+        self.reached = {name for name in saved or () if name in self.goals}
         if saved is None:
             self.step()
             self.news = None

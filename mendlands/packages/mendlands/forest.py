@@ -69,6 +69,10 @@ class Forest:
         self.busy = set()       # those somebody goes to
         self.stumps = []        # [x, z, size of the trunk, metres and strength of the life around, days left]
         self.falling = []       # (plant, heading) for the picture, the last ones
+        self.quota = False      # no more is felled than what has grown
+        self.stock = None       # kg of wood which stood at the last midnight
+        self.grew = self.cut = 0        # kg which grew the day before, and which were felled today
+        self.balance = 0        # days in a row at the end of which as much wood stood as the day before
         self.known = None, {}   # version of the plants, and each by its place
 
     @property
@@ -97,6 +101,8 @@ class Forest:
             x, z = plant.x - a[0], plant.z - a[1]
             t = min(1., max(0., (x * dx + z * dz) / length))
             if math.hypot(x - t * dx, z - t * dz) < radius and self.good(name, plant):
+                if wanted and name == "fell" and self.town.reserve.holds(plant.x, plant.z):
+                    continue
                 (marks.add if wanted else marks.discard)((plant.x, plant.z))
         if not wanted:
             for agent in self.town.agents:
@@ -122,6 +128,8 @@ class Forest:
                 if plant is None or not self.good(name, plant):         # it has died, or was eaten
                     self.marks[name].discard(key)
                     continue
+                if name == "fell" and self.quota and self.cut + timber(plant) > self.allowed:
+                    continue
                 away = .75 + KINDS[plant.kind][2] * plant.size
                 around = [(key[0] + away * math.sin(k * math.tau / 8), key[1] + away * math.cos(k * math.tau / 8)) for k in range(8)]
                 stand = min((point for point in around if paths.far(point) < math.inf), key=lambda point: math.dist(point, (agent.x, agent.z)), default=None)
@@ -138,6 +146,7 @@ class Forest:
         if plant is None:
             return
         kg = timber(plant)
+        self.cut += kg
         branches = round(BRANCHES * kg)
         radius, strength = town.nature.fell(plant)
         self.stumps.append([plant.x, plant.z, KINDS[plant.kind][2] * plant.size, radius, strength, STUMP])
@@ -159,6 +168,7 @@ class Forest:
         if plant and self.good("gather", plant):
             self.town.nature.seeds[plant.kind] += SEEDS[plant.kind]
             self.town.records["seeds"] += SEEDS[plant.kind]
+            self.town.records["seeds_" + plant.kind] += SEEDS[plant.kind]
             self.picked[key] = GIVES_AGAIN
 
     # --- time
@@ -177,7 +187,22 @@ class Forest:
         *_, radius, strength, days = stump
         self.town.nature.quicken(self.place(stump), radius, strength * self.left(days))
 
+    @property
+    def allowed(self):
+        """kg which the quota lets the camp fell in a day."""
+        return max(0, self.grew)
+
+    def count(self):
+        """At midnight: weigh what stands."""
+        stock = sum(timber(plant) for plant in self.town.plants if plant.kind not in ("rock", "bush"))
+        if self.stock is not None:
+            self.grew = stock - self.stock + self.cut
+            self.balance = self.balance + 1 if stock and stock >= self.stock else 0
+        self.stock, self.cut = stock, 0
+
     def step(self):
+        if self.town.minutes % 1440 == 0:
+            self.count()
         days, nature = MINUTES_PER_TICK / 1440, self.town.nature
         for key in list(self.picked):
             self.picked[key] -= days
@@ -202,10 +227,12 @@ class Forest:
     # --- saved games
 
     def pack(self):
-        return [*(sorted(self.marks[name]) for name in ("fell", "gather")), self.stumps, [[*key, days] for key, days in self.picked.items()]]
+        return [*(sorted(self.marks[name]) for name in ("fell", "gather")), self.stumps, [[*key, days] for key, days in self.picked.items()], [self.quota, self.stock, self.grew, self.cut, self.balance]]
 
     def restore(self, saved):
-        fell, gather, stumps, picked = saved
+        fell, gather, stumps, picked, *counted = saved
+        if counted:
+            self.quota, self.stock, self.grew, self.cut, self.balance = counted[0]
         self.marks = {"fell": set(map(tuple, fell)), "gather": set(map(tuple, gather))}
         self.stumps = [list(stump) for stump in stumps]
         self.picked.update({(x, z): days for x, z, days in picked})

@@ -5,22 +5,24 @@ import math
 from random import Random
 
 from .basins import RADIUS as BASIN, REACH
-from .plants import DAYS, KINDS, LOOKS, TURN, Canopy, Plant, boulders, shadow
-from .pond import LEVEL, POND, in_hollow, level_for, moisture
+from .land import here
+from .plants import DAYS, KINDS, LOOKS, TURN, Canopy, Plant, boulders, groves, shadow
+from .pond import in_hollow, level_for, moisture
 from .terrain import CHUNK, noise, smooth
+from .weather import dry
 
-SEEDS = {"birch": 10, "bush": 10, "pine": 8, "spruce": 6, "oak": 6}     # brought by the founders
 STEP = 180                  # minutes between two looks at what has grown
 DAWN = 6 * 60               # minute of the day when seeds come up
 TILE = 8.                   # metres along the side of the squares of the meadow
 STEEP = .6                  # slope on which nothing holds
 EDGE = 5.                   # metres left along the border of the map
 CLOSE = .42                 # metres between two plants, against the sum of the radii of their crowns
-SOWING = .60                # chance of a grown plant to give a young one in a day, if the place is good
 LIVING = .30                # life of the ground a wild seed needs
 DRY, WET = .8, 1.7          # days a plant ages in a day, far from water and beside it
 MOST = 900                  # plants: beyond, nothing comes up any more
 SPREAD, FURTHEST = .6, 12.  # metres a day, and metres at most, the living ground goes on from a grown plant
+ROOTS, DEEP = .3, .5        # moisture of the ground which keeps a young plant alive, and growth from which it finds water by itself
+LASTS = 2.                  # days a young plant lives without water in a dry spell, where the land is harsh
 AROUND = 32.                # metres from the pond where the living ground feeds the spring
 
 
@@ -30,8 +32,9 @@ class Nature:
         self.first = array("f", terrain.bare)               # the ground before anything grew
         self.life = array("f", bytes(4 * len(self.first)))  # of each corner, from 0 to 1
         self.rough = noise(seed + 5)
-        self.plants = boulders(terrain, seed)
-        self.seeds = dict(SEEDS)
+        self.plants = boulders(terrain, seed) + groves(terrain, seed)
+        self.withered = 0       # plants which have died of thirst since habitat.py looked
+        self.seeds = dict(here.SEEDS)
         self.tiles = {}         # living squares of the meadow, with the number of their last change
         self.changes = 0        # of the meadow
         self.carried = 0.       # part of the seeds the birds take further, see animals.py
@@ -40,9 +43,9 @@ class Nature:
         self.picked = {}        # plants whose seeds were collected, by place: days before they give some again
         self.reached = {}       # what each plant has already done to the ground, by place
         size = terrain.cell_m
-        self.springs = [j * terrain.side + i for j in range(int((POND[1] - AROUND) / size), int((POND[1] + AROUND) / size))
-                        for i in range(int((POND[0] - AROUND) / size), int((POND[0] + AROUND) / size))
-                        if 0 <= i <= terrain.cells and 0 <= j <= terrain.cells and terrain.corner(i, j) > LEVEL]
+        self.springs = [j * terrain.side + i for j in range(int((here.POND[1] - AROUND) / size), int((here.POND[1] + AROUND) / size))
+                        for i in range(int((here.POND[0] - AROUND) / size), int((here.POND[0] + AROUND) / size))
+                        if 0 <= i <= terrain.cells and 0 <= j <= terrain.cells and terrain.corner(i, j) > here.LEVEL]
         self.settle()
 
     @property
@@ -92,15 +95,27 @@ class Nature:
                 if plant.wet > 0:
                     plant.wet = max(0., plant.wet - STEP / 1440)
                 plant.follow_age()
+                if here.HARSH and plant.wet >= 0:       # planted by the inhabitants
+                    thirsty = plant.wet <= 0 and water < ROOTS and plant.grown < DEEP and dry(self.seed, (minutes - 1) // 1440)
+                    plant.dry = plant.dry + STEP / 1440 if thirsty else 0.
+        if here.HARSH:
+            self.wither()
         if minutes % 1440 == DAWN:
             self.sow(minutes // 1440, closed)
         return self.settle()
+
+    def wither(self):
+        """The young plants which have been dry for too long die."""
+        for plant in [plant for plant in self.plants if plant.dry >= LASTS]:
+            reach, _ = self.fell(plant)
+            self.renew(plant.x, plant.z, reach)
+            self.withered += 1
 
     def sow(self, day, closed):
         """The seeds of the grown plants, where the ground lives. The same day of the same game always gives the same ones."""
         rng = Random(self.seed * 1009 + day)
         for parent in [plant for plant in self.plants if plant.ripe and (plant.x, plant.z) not in self.picked]:
-            if rng.random() > SOWING:
+            if rng.random() > here.SOWING:
                 continue
             kind = parent.kind if rng.random() < .8 else rng.choice(("bush", "birch"))
             a, away = rng.uniform(0, math.tau), KINDS[parent.kind][1] * parent.size * rng.uniform(.8, 3.5)
@@ -203,10 +218,10 @@ class Nature:
     def rise(self):
         """The spring runs with the life around the pond. The water never goes down."""
         level = level_for(sum(self.life[n] for n in self.springs) / len(self.springs))
-        if level == -math.inf or level < self.terrain.water + .12 and not (level >= LEVEL > self.terrain.water):
+        if level == -math.inf or level < self.terrain.water + .12 and not (level >= here.LEVEL > self.terrain.water):
             return False
         self.terrain.water = level
-        self.touch(*POND, AROUND)
+        self.touch(*here.POND, AROUND)
         return True
 
     def dig(self, basin):
@@ -239,11 +254,16 @@ class Nature:
 
     def restore(self, plants, seeds, water):
         """The plants of a saved game: [kind, look, x, z, full size, turn, age]."""
+        if here.REFUGES:            # those which were there at first are among the saved ones, if they still stand
+            self.plants = [plant for plant in self.plants if plant.kind == "rock"]
+            self.reached.clear()
+            self.life = array("f", bytes(4 * len(self.first)))
+            self.terrain.bare[:] = self.first
         for kind, look, x, z, full, turn, age, *wet in plants:
             if kind not in DAYS or not 0 <= look < LOOKS or not self.terrain.cell(x, z):
                 raise ValueError("Unknown plant")
             self.plants.append(Plant(kind, look, x, z, full, turn, age, self.terrain.height(x, z), *wet))
-        self.seeds = {kind: int(seeds.get(kind, 0)) for kind in SEEDS}
+        self.seeds = {kind: int(seeds.get(kind, 0)) for kind in here.SEEDS}
         if water is not None:
             self.terrain.water = water
         self.settle()
@@ -255,10 +275,10 @@ def flourish(town, days=30., count=380, reach=95.):
     for _ in range(40 * count):
         if len(nature.plants) >= count:
             break
-        x, z = POND[0] + rng.uniform(-reach, reach), POND[1] + rng.uniform(-reach, reach)
-        away = math.hypot((x - POND[0]) / 1.5, z - POND[1])
+        x, z = here.POND[0] + rng.uniform(-reach, reach), here.POND[1] + rng.uniform(-reach, reach)
+        away = math.hypot((x - here.POND[0]) / 1.5, z - here.POND[1])
         # towards the camp, in the south-west, a meadow with a few bushes
-        open_ = smooth(.1, .8, (-.6 * (x - POND[0]) + .8 * (z - POND[1])) / (1.2 * away + 1))
+        open_ = smooth(.1, .8, (-.6 * (x - here.POND[0]) + .8 * (z - here.POND[1])) / (1.2 * away + 1))
         if away > 62 or rng.random() < .90 * open_ and away < 44:
             continue
         kind = rng.choices(tuple(DAYS), (3, 4 if away < 24 else 2, 2.5, 2 if away > 22 else .5, 6))[0]

@@ -2,17 +2,17 @@
 from array import array
 import math
 
-from . import models_market
+from . import models_forest, models_market
 from .lake_view import lake_skin
-from .pollution import CLEAN, COLUMNS, FIRST, MIDDLE, ROWS, SIDE, SPOTS, WORST, leaked
-from .road import PIECE, PIECES, WIDE
+from .land import PIECE, here
+from .pollution import CLEAN, COLUMNS, ROWS, SIDE, WORST, leaked
+from .road import WIDE
 from .shapes import NUMBERS, THING
 from .turns import yaw
 
 LIFT = .07              # metres above the ground
 STEP = 1.               # metres of a square of the terrace
 SHOWN = .52             # risk from which the oil is seen on the ground
-DEPOT = 70., 138.6, .12 # x, z and turn of the old fuel depot
 RUBBLE = models_market.rubble0, models_market.rubble1, models_market.rubble2
 
 
@@ -45,7 +45,7 @@ def road_skin(terrain, road):
     skin = Skin(terrain)
     columns, rows, half = 14, 4, WIDE / 2 + 1.
     for number in road.cleared:
-        x, z, heading = PIECES[number]
+        x, z, heading = here.ROAD_PIECES[number]
         firm = number in road.firm
         first, last = (number - 1 in road.firm, number + 1 in road.firm) if firm else (True, True)
 
@@ -65,16 +65,18 @@ def road_skin(terrain, road):
 def soil_skin(terrain, soil):
     """The oil on the ground, then the bare earth or the compost of the pieces which were worked on."""
     skin = Skin(terrain)
-    corner = MIDDLE[0] - COLUMNS * SIDE / 2, MIDDLE[1] - ROWS * SIDE / 2
+    if not here.SOILED:
+        return skin.vertices
+    corner = here.SOILED[0] - COLUMNS * SIDE / 2, here.SOILED[1] - ROWS * SIDE / 2
 
     def risk(x, z):
         i, j = (min(count - 1, max(0, int((v - start) / SIDE))) for v, start, count in ((x, corner[0], COLUMNS), (z, corner[1], ROWS)))
         number = j * COLUMNS + i
-        return leaked(x, z) * soil.risk[number] / FIRST[number]
+        return leaked(x, z) * soil.risk[number] / soil.first[number]
     skin.grid(int(COLUMNS * SIDE / STEP), int(ROWS * SIDE / STEP), lambda i, j: (corner[0] + STEP * i, corner[1] + STEP * j),
               lambda x, z, i, j: .5 + 1.6 * (risk(x, z) - SHOWN), "oil")
-    for number, (x, z) in enumerate(SPOTS):
-        dug = FIRST[number] > WORST and soil.risk[number] < CLEAN
+    for number, (x, z) in enumerate(here.SOILED_SPOTS):
+        dug = soil.first[number] > WORST and soil.risk[number] < CLEAN
         if dug or number in soil.fed:
             skin.grid(8, 8, lambda i, j, x=x, z=z: (x + .8 * (i - 4), z + .8 * (j - 4)),
                       lambda a, b, i, j, x=x, z=z: .5 + .45 * (SIDE / 2 + .1 - math.hypot(max(0, abs(a - x) - 1.4), max(0, abs(b - z) - 1.4)) - 1.4), "mud" if dug else "soil")
@@ -106,15 +108,17 @@ class GroundView:
     def draws(self, things, ui, town):
         """[(element of scene3d, what its copies are)]"""
         terrain, road, soil, lake = town.terrain, town.road, town.soil, town.lake
-        state = terrain.version, road, road.changes, soil, soil.changes, lake, lake.changes, things.brush
+        slopes = town.slopes
+        state = terrain.version, slopes, slopes.changes, slopes.ordered, road, road.changes, soil, soil.changes, lake, lake.changes, things.brush
         if self.shown != state:
             self.shown, self.kept = state, []
             groups = {}
 
             def put(make, x, z, turn, scale=1.):
                 groups.setdefault(make, array("f")).extend((x, terrain.height(x, z), z, scale, *yaw(turn)))
-            put(models_market.fuel_depot, *DEPOT)
-            for number, (x, z, heading) in enumerate(PIECES):
+            if here.FUEL_DEPOT:
+                put(models_market.fuel_depot, *here.FUEL_DEPOT)
+            for number, (x, z, heading) in enumerate(here.ROAD_PIECES):
                 if number not in road.cleared:
                     put(RUBBLE[number % 3], x, z, number * 1.9)
                 elif number % 4 == 0:
@@ -123,7 +127,15 @@ class GroundView:
             for number in soil.known:
                 risk = soil.risk[number]
                 put(models_market.flag_bad if risk > WORST else models_market.flag_poor if risk > CLEAN else models_market.flag_good,
-                    SPOTS[number][0] - 1.6, SPOTS[number][1] - 1.6, .6 + .3 * (number % 3))
+                    here.SOILED_SPOTS[number][0] - 1.6, here.SOILED_SPOTS[number][1] - 1.6, .6 + .3 * (number % 3))
+            for number, (x, z, up) in enumerate(slopes.spots):
+                if number in slopes.held:       # two rows of bundles on a piece, along the slope
+                    for ahead in (-1.3, 1.2):
+                        put(models_forest.fascine, x + ahead * math.sin(up), z + ahead * math.cos(up), up, 1.08)
+                elif number in slopes.known:
+                    put(models_market.flag_poor if number < slopes.steep else models_market.flag_good, x, z, .6 + .3 * (number % 3), 1.5)
+                elif slopes.ordered:
+                    put(models_market.marker, x, z, up)
             self.kept = [({"model": make, "transforms": places, "color": THING, "params": (1, 0, 0, 0), "pick": False}, None) for make, places in groups.items()]
             for name, make, ground in (("road", road_skin, road), ("soil", soil_skin, soil), ("lake", lambda terrain, lake: lake_skin(Skin(terrain), lake), lake)):
                 if (mesh := self.skin(ui, name, make, terrain, ground)) is not None:

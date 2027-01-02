@@ -1,10 +1,10 @@
-"""What was left broken and runs again once the inhabitants have repaired it: the loader, the excavator, the old pump."""
+"""What was left broken and runs again once the inhabitants have repaired it: the loader, the excavator, the old pump, the sawmill."""
 import math
 
 from .agents import WALK
 from .chores import Chore
 from .clock import MINUTES_PER_TICK
-from .ruins import RUINS
+from .land import here
 
 STINT = 35                  # effort done before looking for something else
 EARLY = 9.5                 # hour until which somebody leaves for a place too far to come back from at noon
@@ -16,7 +16,8 @@ CARE = 70                   # effort of a maintenance, which takes a mechanical 
 
 
 def number_of(kind):
-    return next(n for n, ruin in enumerate(RUINS) if ruin.kind == kind)
+    """Number of the first ruin of a kind, or None on a land without any."""
+    return next((n for n, ruin in enumerate(here.RUINS) if ruin.kind == kind), None)
 
 
 class Repair(Chore):
@@ -95,12 +96,13 @@ class Engine:
     away = 4.6              # metres from its middle to who repairs it
     fast = 3                # times as fast as somebody on foot
     tank = 100.             # kWh
+    stays = False           # it works where it is, and goes on being shown with the ruins
     moves, digs = 3., 8.    # kW on the way, and at work
 
     def __init__(self, town):
         self.town, self.number = town, number_of(self.name)
-        ruin = RUINS[self.number]
-        self.x, self.z, self.heading = ruin.x, ruin.z, ruin.turn
+        ruin = None if self.number is None else here.RUINS[self.number]
+        self.x, self.z, self.heading = (ruin.x, ruin.z, ruin.turn) if ruin else (*here.HOME, 0.)
         self.ordered = False                    # the repair
         self.done, self.under_way = 0, 0        # effort of the repair
         self.driver = False                     # somebody is in the cab or on the way to it
@@ -319,3 +321,20 @@ class OldPump(Engine):
         self.town.records["pump"] += 1
         self.town.pipes.changes += 1
         self.town.machines.news = "pump_runs", 0
+
+
+class Sawmill(Engine):
+    """The light sawmill of the foresters. Repaired, it saws the boards which the workshop is asked for, several times as fast."""
+    name = "sawmill"
+    needs, effort, away = 2, 200, 4.6
+    tank, moves, digs = 60., 0., 4.
+    stays = True
+    faster = 3.
+
+    @property
+    def powered(self):
+        return self.works and self.energy > 0 and self.state > 0
+
+    def start(self):
+        self.town.records["sawmill"] += 1
+        self.town.machines.news = "sawmill_runs", 0

@@ -9,13 +9,14 @@ from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, MINUTES_PER_TICK, SPEEDS
 from .contracts_window import ContractsWindow
 from .commands_window import Commands, CommandsWindow
-from .film import Film, arrival, finale, mission
+from .film import Film, mission, story
 from .flight import DoubleClick
 from .hoist import GANTRY, HIGH as BEAM, TIP
 from .hoist_window import HoistWindow
 from .journal_window import JournalWindow
 from .knowledge_window import KnowledgeWindow
-from .lake import OUTLET, SOURCE
+from .lake import SOURCE
+from .land import LANDS, PIECE, here
 from .machines import WIDE as MOUND_WIDE
 from .reserve import RADIUS as ROCK_WIDE
 from .market_window import MarketWindow
@@ -26,23 +27,23 @@ from .papers_window import PapersWindow
 from .photos import HIGH as TALL, WIDE as LONG, Frame, PhotoCamera, Photos
 from .pipes import SAME
 from .places import PLANS
-from .pollution import ACRE, SPOTS
-from .pond import POND, depth, near_pond
+from .pollution import ACRE
+from .pond import depth, near_pond
 from .priorities_window import PrioritiesWindow
 from .quality import LEVELS, SAVE_KEY, Quality
 from .rate import SAVE_KEY as RATE_KEY, FrameRate
 from .render import Renderer
-from .road import PIECE, PIECES, SOFT
 from .saving import EVERY, Saving
 from .shelter_window import ShelterWindow
 from .shop_window import ShopWindow
 from .sky import Weather, light
 from .sounds import SAVE_KEY as SOUND_KEY, Sounds
+from .slopes import AREA
 from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, HIGH, PALE, LINE, LOWER, SHORT, TEXT, WIDE, Panel, Toolbar
-from .town_panel import BASIN, FORESTRY, GROUNDS, LAKE, MOUND, PIPE, ROAD, ROCK, SOIL, amounts, describe, draw_town, growing
+from .town_panel import BASIN, FORESTRY, GROUNDS, LAKE, MOUND, PIPE, ROAD, ROCK, SLOPES, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
@@ -54,7 +55,6 @@ SCENE_HEIGHT = 594
 PHOTO = 800.                # units of the width of a photograph beside the scene
 PHOTO_WIDE, PHOTO_HIGH = .38, 200       # of a photograph, against the widget and in the units of a height
 SCENE_SHAPE = .4854         # the same, against the width of the widget
-CAMP = (66., 98.)            # first point looked at
 BRUSH = 5.                  # metres around the pointer, to mark the waste
 WOODCUT = 2.5               # the same to mark the plants to fell or whose seeds are collected
 HOLE = 1.2                  # the same to show where a seed goes, and to take it back
@@ -71,7 +71,7 @@ CHANNELS = ("tick", "minutes", "paused", "speed", "day_seconds", "hover_x", "hov
 
 def terrain_water(world):
     """Metres of water in the middle of the pond."""
-    return depth(world.terrain, *POND)
+    return depth(world.terrain, *here.POND)
 
 
 def register(ui):
@@ -94,7 +94,7 @@ class Game:
         """`played`: by somebody, who hears it and sees the lorry arrive. The probes do without."""
         self.played = played
         self.world = World()
-        self.camera = Camera(*CAMP)     # the one above the ground
+        self.camera = Camera(*here.LOOK)     # the one above the ground
         self.visit = Visit()
         self.renderer = Renderer()
         self.quality = Quality()
@@ -116,6 +116,7 @@ class Game:
         self.rising = None          # the chosen site: its window does not open by itself once it is built
         self.begun = False          # the saved game has been looked for
         self.asking = False         # whether to begin a new game
+        self.wanted = LANDS[0]      # the land of this new game
         self.menu = False           # the player goes back to the title, see title.py
         self.collecting = False     # the pointer is the brush which marks the waste
         self.planting = None        # kind of the seed in the hand
@@ -135,7 +136,7 @@ class Game:
         if not self.begun:
             self.begun = True
             resumed = self.saving.resume(ui, self.camera)
-            self.world, self.film = resumed or self.world, None if resumed or not self.played else Film(arrival())
+            self.world, self.film = resumed or self.world, None if resumed or not self.played else Film(story().arrival())
             self.world.clock.paused = False
             self.photos.find(ui, self.world.journal.book)
         ui.capture_keys(keys=list(KEYS))
@@ -325,7 +326,7 @@ class Game:
         name, self.due = self.due, None
         missions, journal = self.world.missions, self.world.journal
         everything = missions.done == missions.count
-        self.film = Film(finale(self.world.settlement, self.photos.taken, journal.entries) if everything else mission(self.world.settlement, name), name)
+        self.film = Film(story().finale(self.world.settlement, self.photos.taken, journal.entries) if everything else mission(self.world.settlement, name), name)
 
     def draw_film(self, ui, tr, dt):
         """A frame of the scene which is shown. The game waits. False once it is over: the game is to be drawn."""
@@ -502,13 +503,13 @@ class Game:
         weather, town = self.world.settlement.weather, self.world.settlement
         return tr("sandy" if weather.storm else "thundery" if weather.thunder else "raining") if weather.storm or town.rain else tr("droughty") if weather.dry else ""
 
-    def restart(self):
-        """A new game. The former one stays among the saved versions."""
-        self.camera = Camera(*CAMP)
-        self.enter(World())
+    def restart(self, land=None):
+        """A new game, on this land or on another one. The former one stays among the saved versions."""
+        self.enter(World(land or self.world.land))
+        self.camera = Camera(*here.LOOK)
         self.photos.forget()
         self.saving.begin(self.world.clock.tick)
-        self.film = Film(arrival()) if self.played else None
+        self.film = Film(story().arrival()) if self.played else None
 
     def enter(self, world):
         """Another world takes the place of this one."""
@@ -520,10 +521,10 @@ class Game:
         self.clear()
         self.begun, self.film, self.due = True, None, None
 
-    def load(self, ui, version, newest):
+    def load(self, ui, version, newest, land):
         """Go on with a saved game. False when it cannot be read."""
-        camera = Camera(*CAMP)
-        world = self.saving.open(ui, version, camera, newest)
+        camera = Camera(*here.LOOK)
+        world = self.saving.open(ui, version, camera, newest, land)
         if world:
             self.camera = camera
             self.enter(world)
@@ -534,11 +535,11 @@ class Game:
         """The question before a new game, as long as it has no answer."""
         if not self.asking:
             return
-        answer = ui.message_box(tr("new_game"), tr("new_game_sure"), (tr("new_game_yes"), tr("new_game_no")), fixed=True)
+        answer = ui.message_box(tr("new_game"), tr("new_game_sure", tr("land_" + self.wanted)), (tr("new_game_yes"), tr("new_game_no")), fixed=True)
         if answer:
             self.asking = False
             if answer == tr("new_game_yes"):
-                self.restart()
+                self.restart(self.wanted)
 
     def draw_header(self, ui, tr):
         clock, bar, quality = self.world.clock, self.bar, self.quality
@@ -678,6 +679,8 @@ class Game:
                 self.chosen = "tank", 0
             if self.aim and near_pond(*self.aim):
                 self.world.settlement.records["water_found"] = 1
+            if self.aim:
+                self.world.settlement.habitat.find(*self.aim)
             self.selected = None if self.chosen or self.visit.view else self.hovered
         if right and self.visit.view:
             self.clear()
@@ -770,14 +773,16 @@ class Game:
         message.say(tr("pipe_way", line.long, line.pieces, pipes.free, tr("pipe_climbs" if line.pumped else "pipe_falls"), pipes.free_pumps), short)
 
     def explain_ground(self, message, tr, town):
-        """How far the road, the terrace or the lake is, and what lies under the pointer."""
-        road, soil, lake = town.road, town.soil, town.lake
+        """How far the road, the slopes, the terrace or the lake is, and what lies under the pointer."""
+        road, soil, lake, slopes = town.road, town.soil, town.lake, town.slopes
         if self.placing == ROAD:
-            text = tr("road_state", road.metres, PIECE * len(PIECES), road.firm_metres, PIECE * len(SOFT))
+            text = tr("road_state", road.metres, PIECE * len(here.ROAD_PIECES), road.firm_metres, PIECE * len(here.ROAD_SOFT))
+        elif self.placing == SLOPES:
+            text = tr("slopes_state", slopes.studied, len(here.SLOPES), slopes.area, AREA * slopes.steep, slopes.less)
         elif self.placing == LAKE:
-            text = tr("lake_state", len(lake.opened), SOURCE, len(lake.firm), len(OUTLET), lake.held, 100 * lake.quality) if lake.ordered or lake.opened else tr("lake_help")
+            text = tr("lake_state", len(lake.opened), SOURCE, len(lake.firm), len(here.OUTLET), lake.held, 100 * lake.quality) if lake.ordered or lake.opened else tr("lake_help")
         else:
-            text = tr("soil_state", soil.area, ACRE * len(SPOTS), 100 - soil.removed) if soil.known else tr("soil_help")
+            text = tr("soil_state", soil.area, ACRE * len(here.SOILED_SPOTS), 100 - soil.removed) if soil.known else tr("soil_help")
         message.say(text + (growing(tr, town, *self.aim) if self.aim else ""))
 
     def altitude(self, cell):

@@ -3,14 +3,11 @@ import math
 
 from .chores import Chore
 from .energy import LEAST, Supply
-from .engines import EVENING, Care, Drive, Engine, OldPump, Repair, number_of
+from .engines import EVENING, Care, Drive, Engine, OldPump, Repair, Sawmill
 from .excavator import Excavator
+from .land import here
 from .road import near
-from .ruins import RUINS
 
-LOADER = number_of("loader")
-HEAPS = tuple(n for n, ruin in enumerate(RUINS) if ruin.kind == "heap")
-SEARCHED = {n: kits for n, ruin in enumerate(RUINS) if (kits := {"workshop": 2, "office": 0, "truck": 0, "wagon": 0}.get(ruin.kind)) is not None}      # ruins with something left in them: mechanical kits
 KITS, REPAIR = Engine.needs, Engine.effort      # of the loader
 SEARCH = 60                 # effort, against the speed of the hands, see agents.HANDS
 BUCKET = 2.                 # m³ in a load
@@ -30,7 +27,7 @@ class Search(Chore):
 
     def __init__(self, machines, number, x, z):
         self.machines, self.number, self.x, self.z = machines, number, x, z
-        self.faces = RUINS[number].x, RUINS[number].z
+        self.faces = here.RUINS[number].x, here.RUINS[number].z
 
     def pack(self):
         return ["search", self.number, self.x, self.z]
@@ -53,7 +50,8 @@ class Machines(Engine):
     def __init__(self, town):
         super().__init__(town)
         self.excavator, self.pump = Excavator(town), OldPump(town)
-        self.engines = self, self.excavator, self.pump
+        self.sawmill = Sawmill(town)
+        self.engines = self, self.excavator, self.pump, self.sawmill
         self.kits = 0               # in the camp
         self.wanted = set()         # ruins to be searched
         self.searched = set()
@@ -61,7 +59,7 @@ class Machines(Engine):
         self.load = 0.              # m³ in the bucket
         self.target = None          # (x, z) of the mound, or None: the gravel goes to the stores
         self.digging = False        # the player wants the rubble moved
-        self.heaps = dict.fromkeys(HEAPS, HEAP)
+        self.heaps = dict.fromkeys(here.HEAPS, HEAP)
         self.moved = 0.             # m³ since the beginning
         self.mounds = []            # (x, z) of those which were begun
         self.waiting = 0.           # m³ dumped which the relief does not show yet
@@ -72,10 +70,10 @@ class Machines(Engine):
     @property
     def gone(self):
         """Numbers of the ruins which are none any more."""
-        return [engine.number for engine in self.engines if engine.works]
+        return [engine.number for engine in self.engines if engine.works and not engine.stays]
 
     def search(self, number, wanted=True):
-        if number in SEARCHED and number not in self.searched and number not in self.town.gone_ruins:
+        if number in here.SEARCHED and number not in self.searched and number not in self.town.gone_ruins:
             (self.wanted.add if wanted else self.wanted.discard)(number)
 
     def refusal(self, x, z):
@@ -122,7 +120,7 @@ class Machines(Engine):
     def to_do(self, agent, tools):
         """Something to do for the machines, or None."""
         for number in sorted(self.wanted - self.busy - set(self.town.gone_ruins)):
-            ruin = RUINS[number]
+            ruin = here.RUINS[number]
             if self.in_reach(agent, stand := self.beside(ruin.x, ruin.z, 5.)):
                 return Search(self, number, *stand)
         for engine in self.engines:
@@ -140,8 +138,8 @@ class Machines(Engine):
     def found(self, number):
         self.wanted.discard(number)
         self.searched.add(number)
-        self.kits += SEARCHED[number]
-        kind = RUINS[number].kind
+        self.kits += here.SEARCHED[number]
+        kind = here.RUINS[number].kind
         self.town.papers.find(kind)
         self.town.hoist.winch |= kind == "truck"
         self.town.hoist.tub |= kind == "wagon"
@@ -157,12 +155,12 @@ class Machines(Engine):
     def heap(self):
         """The nearest heap to where the rubble goes, or None when all are used."""
         left = [n for n, volume in self.heaps.items() if volume >= BUCKET and self.town.paths.far(self.mouth(n)) < math.inf]
-        aim = self.target or (72., 88.)
-        return min(left, key=lambda n: math.dist((RUINS[n].x, RUINS[n].z), aim), default=None)
+        aim = self.target or here.HOME
+        return min(left, key=lambda n: math.dist((here.RUINS[n].x, here.RUINS[n].z), aim), default=None)
 
     def mouth(self, number):
         """Where the loader fills its bucket."""
-        return self.beside(RUINS[number].x, RUINS[number].z, 6.) or (RUINS[number].x, RUINS[number].z)
+        return self.beside(here.RUINS[number].x, here.RUINS[number].z, 6.) or (here.RUINS[number].x, here.RUINS[number].z)
 
     @property
     def garage(self):
@@ -199,7 +197,7 @@ class Machines(Engine):
     def arrive(self):
         if self.phase == "heap":
             self.phase, self.wait = "load", LOADING
-            ruin = RUINS[self.heap] if self.heap is not None else None
+            ruin = here.RUINS[self.heap] if self.heap is not None else None
         elif self.phase == "carry":
             self.phase, self.wait = "dump", DUMPING
             ruin = None
@@ -259,12 +257,12 @@ class Machines(Engine):
     # --- saved games
 
     def pack(self):
-        return {**super().pack(), "kits": self.kits, "wanted": sorted(self.wanted), "searched": sorted(self.searched), "excavator": self.excavator.pack(), "old_pump": self.pump.pack(),
+        return {**super().pack(), "kits": self.kits, "wanted": sorted(self.wanted), "searched": sorted(self.searched), "excavator": self.excavator.pack(), "old_pump": self.pump.pack(), "sawmill": self.sawmill.pack(),
                 "load": self.load, "target": self.target, "digging": self.digging, "heaps": sorted(self.heaps.items()), "moved": self.moved, "mounds": self.mounds, "waiting": self.waiting}
 
     def restore(self, saved):
         super().restore(saved)
-        for engine in (self.excavator, self.pump):
+        for engine in (self.excavator, self.pump, self.sawmill):
             if engine.name in saved:        # games from before them have them as ruins
                 engine.restore(saved[engine.name])
         self.kits, self.load = saved["kits"], saved["load"]
@@ -275,7 +273,7 @@ class Machines(Engine):
         self.mounds = [tuple(mound) for mound in saved["mounds"]]
         for mound in self.mounds:
             self.town.nature.bare(*mound, WIDE)
-        if not self.wanted | self.searched <= SEARCHED.keys() or self.heaps.keys() != set(HEAPS) or min(self.heaps.values()) < 0:
+        if not self.wanted | self.searched <= here.SEARCHED.keys() or self.heaps.keys() != set(here.HEAPS) or min(self.heaps.values(), default=0) < 0:
             raise ValueError("Unknown machine")
 
 

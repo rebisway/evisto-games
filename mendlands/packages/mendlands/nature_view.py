@@ -8,14 +8,15 @@ from . import models_nature as models
 from .basin_view import BasinView, surface
 from .copies import Copies
 from .forest_view import ForestView
+from .habitat import FLOWERS, patches
+from .lake_view import MUDDY, WATER
+from .land import here
 from .nature import TILE
 from .plants import KINDS, shadow
-from .pond import LEVEL, POND, WIDE, depth
+from .pond import WIDE, depth
 from .turns import product, yaw
 
 PLANT = "#A0A0A0"           # tells the shader what the meshes are
-WATER = "#70{:02X}{:02X}"        # the same: 255 with its mirror, then how muddy it is, up to MUDDY
-MUDDY = 114
 TREES = {"oak": models.oak, "birch": models.birch, "pine": models.pine, "spruce": models.spruce, "bush": models.bush, "rock": models.rock}
 COVERS = {"grass": models.grass, "purple": models.purple, "pink": models.pink, "white": models.white, "yellow": models.yellow,
           "reeds": models.reeds, "lilies": models.lilies}
@@ -31,6 +32,7 @@ TREE, LOW = 1, 2            # how the wind moves them, see shader_wind.py
 TALLEST = 14.               # metres from the ground to the top of a tree
 SHORE = 60.                 # metres from the pond where what stands is reflected
 MOWN = .72                  # part of its height the grass loses when it is cut
+WET = 1.9                   # metres from the middle of the stream without any grass
 CAST = 2                    # degrees by which the tree which casts a shadow is simpler than the one which is seen
 
 
@@ -97,7 +99,7 @@ class NatureView:
     def trees(self, ui, camera, sees, level, simpler=0, near=None):
         """Draws of the plants in the picture, or of those `near` a point, `simpler` by some degrees. They only change with
         the view, the plants and the models. With true shadows, simpler trees which are not drawn cast them."""
-        eye, moss = camera.eye, float(self.nature.terrain.water > LEVEL - 1)    # the boulders are bare until the pond is back
+        eye, moss = camera.eye, float(self.nature.terrain.water > here.LEVEL - 1)    # the boulders are bare until the pond is back
         state = eye, camera.target, level, self.grown, moss, len(self.meshes)
         known, found = self.groves.get(near, (None, None))
         if known == state:
@@ -175,7 +177,7 @@ class NatureView:
         """The water, once there is some, and what it reflects."""
         eye = camera.eye
         self.mirror = None
-        if terrain.water == -math.inf or not sees(POND[0], terrain.water, POND[1], 2 * WIDE):
+        if terrain.water == -math.inf or not sees(here.POND[0], terrain.water, here.POND[1], 2 * WIDE):
             return []
         if self.bed is None:
             self.bed, self.flood = corners(terrain), None
@@ -187,7 +189,7 @@ class NatureView:
             else:
                 ui.mesh_update(self.water, *made)
         if level.close and eye[1] > terrain.water + .1:
-            self.mirror = self.trees(ui, camera, lambda x, y, z, radius: sees(x, 2 * terrain.water - y, z, radius), level, 1, POND)
+            self.mirror = self.trees(ui, camera, lambda x, y, z, radius: sees(x, 2 * terrain.water - y, z, radius), level, 1, here.POND)
         return [{"mesh": self.water, "color": WATER.format(255 * (self.mirror is not None), round(MUDDY * mud)), "params": (*eye, self.time % 3600), "pick": False, "shadow": False}]
 
     def work(self, ui, terrain):
@@ -222,6 +224,12 @@ def falls(plant, sees):
     return sees(x, plant.y, z, radius)
 
 
+def in_stream(x, z):
+    """Whether the water of the open stream runs there."""
+    way = here.OUTLET_WAY + here.BROOK
+    return any(min(a[1], b[1]) - 2 < z < max(a[1], b[1]) + 2 and abs(a[0] + (b[0] - a[0]) * min(1., max(0., (z - a[1]) / (b[1] - a[1]))) - x) < WET for a, b in zip(way, way[1:]))
+
+
 def clumps(terrain, canopy, i, j, cut=lambda x, z: 0.):
     """What covers a square of the ground. The places never move: more and more are taken as the ground comes alive.
     `cut` tells how short the grass is at a point."""
@@ -232,6 +240,8 @@ def clumps(terrain, canopy, i, j, cut=lambda x, z: 0.):
         if not terrain.cell(x, z):
             continue
         alive, wet = terrain.alive(x, z), depth(terrain, x, z)
+        if terrain.flowing and alive and in_stream(x, z):
+            continue
         if wet <= 0 and pick > alive * 1.25:
             continue
         y, light = terrain.height(x, z), None
@@ -247,7 +257,7 @@ def clumps(terrain, canopy, i, j, cut=lambda x, z: 0.):
         else:
             cover, light = "grass", canopy.light(x, y, z)
             if light > .5 and alive > .55 and short < .3 + .4 * pick:
-                for name, shift, part in (("purple", 0, .62), ("white", 31, .42), ("yellow", 57, .34), ("pink", 83, .40)):
+                for name, shift, part in FLOWERS:
                     if choice < part * min(1., max(0., 3 * (patches(x + shift, z - shift) - .12))):
                         cover = name
                         break
@@ -263,13 +273,8 @@ def clumps(terrain, canopy, i, j, cut=lambda x, z: 0.):
     return found
 
 
-def patches(x, z):
-    """Where a flower gathers, between -1 and 1."""
-    return (math.sin(x * .31 + 1.7 * math.sin(z * .19)) + math.sin(z * .37 + 1.3 * math.sin(x * .23 + 2))) / 2
-
-
 def corners(terrain):
     """(corners along x, [(x, z, altitude of the ground)]) of a flat grid over the pond."""
     wide, high = int(5 * WIDE / FINE_WATER), int(3.6 * WIDE / FINE_WATER)
-    places = [(POND[0] + (i - wide / 2) * FINE_WATER, POND[1] + (j - high / 2) * FINE_WATER) for j in range(high + 1) for i in range(wide + 1)]
+    places = [(here.POND[0] + (i - wide / 2) * FINE_WATER, here.POND[1] + (j - high / 2) * FINE_WATER) for j in range(high + 1) for i in range(wide + 1)]
     return wide + 1, [(x, z, terrain.height(x, z)) for x, z in places]

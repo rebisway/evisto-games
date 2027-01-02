@@ -4,11 +4,11 @@ import math
 from random import Random
 
 from . import models_animals as models, models_lake
-from .camp import FIRE
+from .land import here
 from .models_pen import RACK, TROUGH
 from .models_animals import DEER_HIP, DEER_LEGS, DEER_NECK, FOX_HIP, FOX_LEGS, FOX_NECK, WING
 from .nature import LIVING
-from .pond import LONG, POND, WIDE, depth
+from .pond import LONG, WIDE, depth
 from .shapes import THING
 from .turns import pitch, product, yaw
 
@@ -133,7 +133,7 @@ class AnimalsView:
         cell = self.terrain.cell(x, z)
         least, most = (.5 * LIVING, 1.) if name in WIDE_RANGING else EDGE
         return (cell is not None and cell not in self.town.paths.closed and least <= self.terrain.alive(x, z) <= most and self.terrain.slope(cell) < .5
-                and depth(self.terrain, x, z) < 0 and math.dist((x, z), FIRE) > SHY.get(name, 0))
+                and depth(self.terrain, x, z) < 0 and math.dist((x, z), here.FIRE) > SHY.get(name, 0))
 
     def home(self, name, n):
         """The middle of the ground of an animal, kept as long as it is good."""
@@ -273,18 +273,18 @@ class AnimalsView:
     def frogs(self, n):
         """In the shallows of a hollow, or of the pond."""
         waters = [basin for basin in self.terrain.basins if basin.volume > 2]
-        pond = depth(self.terrain, *POND) > .5
+        pond = depth(self.terrain, *here.POND) > .5
         if not waters and not pond:
             return None
         n_water = n % (len(waters) + 2 * pond)
-        x, z = POND if n_water >= len(waters) else (waters[n_water].x, waters[n_water].z)
+        x, z = here.POND if n_water >= len(waters) else (waters[n_water].x, waters[n_water].z)
         k, since = divmod(self.time + 3.7 * n, 11 + n % 5)
 
         def seat(k):
             key = "frogs", n, int(k), x, z, round(self.terrain.water, 1)
             if key not in self.ways:
                 a = n * 2.4 + .35 * math.sin(1.7 * k)
-                s, c, long = math.sin(a), math.cos(a), LONG if (x, z) == POND else 1.
+                s, c, long = math.sin(a), math.cos(a), LONG if (x, z) == here.POND else 1.
                 away = .5
                 while away < 1.6 * WIDE and depth(self.terrain, x + long * away * s, z + away * c) > .14:
                     away += .1
@@ -308,7 +308,7 @@ class AnimalsView:
         a, part = n * 2.4 + t, .25 + .50 * (n * .618 % 1) + .08 * math.sin(3.1 * t + n)
 
         def at(a):
-            return POND[0] + LONG * WIDE * part * math.sin(a), POND[1] + WIDE * part * math.cos(a)
+            return here.POND[0] + LONG * WIDE * part * math.sin(a), here.POND[1] + WIDE * part * math.cos(a)
         x, z = at(a)
         if depth(self.terrain, x, z) < .5:
             return None

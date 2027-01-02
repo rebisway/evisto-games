@@ -10,16 +10,17 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 from mendlands.basins import STONES, VOLUME
 from mendlands.game import Game
 from mendlands.hoist import MASS, RATIOS, RAISED, WAYS
-from mendlands.machines import BUCKET, HEAP, KITS, LOADER, REPAIR, SEARCHED, SHAPED, Drive
+from mendlands.engines import number_of
+from mendlands.land import here
+from mendlands.machines import BUCKET, HEAP, KITS, REPAIR, SHAPED, Drive
 from mendlands.papers import PAPERS, WHERE
 from mendlands.record import pack, unpack
-from mendlands.ruins import RUINS
 from mendlands.texts import TEXTS, translator
 from mendlands.town_panel import describe, doing
 from test_windows import Pointer
 
 DAY = 720
-NUMBER = {ruin.kind: n for n, ruin in enumerate(RUINS)}
+NUMBER = {ruin.kind: n for n, ruin in enumerate(here.RUINS)}
 
 
 class MachinesTest(unittest.TestCase):
@@ -53,10 +54,10 @@ class MachinesTest(unittest.TestCase):
 
     def test_searched(self):
         """Somebody leaves in the morning, looks inside and comes back with what was there."""
-        for number in SEARCHED:
+        for number in here.SEARCHED:
             self.machines.search(number)
         self.ticks(5 * DAY)
-        self.assertEqual(set(SEARCHED), self.machines.searched)
+        self.assertEqual(set(here.SEARCHED), self.machines.searched)
         self.assertEqual((2, True, True), (self.machines.kits, self.hoist.winch, self.hoist.tub))
         self.assertEqual(sorted(PAPERS), sorted(self.town.papers.found))
         self.assertTrue(all(agent.goal for agent in self.town.agents))
@@ -81,7 +82,7 @@ class MachinesTest(unittest.TestCase):
         self.machines.order()
         self.ticks(4 * DAY)
         self.assertTrue(self.machines.works)
-        self.assertIn(LOADER, self.town.gone_ruins)
+        self.assertIn(number_of("loader"), self.town.gone_ruins)
         self.assertEqual(1, self.town.records["machines"])
 
     def runs(self):
@@ -144,7 +145,7 @@ class MachinesTest(unittest.TestCase):
 
     def test_told(self):
         for tr in map(translator, TEXTS):
-            for number in range(len(RUINS)):
+            for number in range(len(here.RUINS)):
                 self.assertTrue(describe(tr, self.town, ("ruin", number)))
         self.runs()
         self.machines.dump_at(None)

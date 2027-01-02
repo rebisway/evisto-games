@@ -6,10 +6,10 @@ from . import models_camp, models_garden, models_market, models_waste, models_ya
 from .animals_view import AnimalsView
 from .forest_view import ForestView
 from .basins import RADIUS
-from .camp import BARROWS, CASK, DEPOT, FILTER, FIRE, HUT, LOGS, RACK, TENTS, WATER
 from .ground_view import GroundView
 from .hoist_view import HoistView
 from .lake_view import LakeView
+from .land import here
 from .light import corner_light
 from .machine_view import MachineView
 from .machines import Drive
@@ -264,23 +264,23 @@ class Things:
         state = dict(town.depot.held), town.barrows_left, filters, terrain.version, self.brush
         if self.held != state:
             self.held = state
-            stands = [(models_camp.hut, *HUT), (models_camp.depot, *DEPOT, 0.), (models_camp.fireplace, *FIRE, 0.),
-                      (models_camp.rack, *RACK), (models_camp.water, *WATER), *((models_camp.tent, *tent) for tent in TENTS),
-                      (models_camp.cask, *CASK, FACING), *(((models_camp.filter_drum, *FILTER, .4), (models_camp.cauldron, *FIRE, 0.)) if filters else ()),
-                      *((models_yard.wheelbarrow, *place) for place in BARROWS[:town.barrows_left])]
+            stands = [(models_camp.hut, *here.HUT), (models_camp.depot, *here.DEPOT, 0.), (models_camp.fireplace, *here.FIRE, 0.),
+                      (models_camp.rack, *here.RACK), (models_camp.water, *here.WATER), *((models_camp.tent, *tent) for tent in here.TENTS),
+                      (models_camp.cask, *here.CASK, FACING), *(((models_camp.filter_drum, *here.FILTER, .4), (models_camp.cauldron, *here.FIRE, 0.)) if filters else ()),
+                      *((models_yard.wheelbarrow, *place) for place in here.BARROWS[:town.barrows_left])]
             groups = {}
             for make, x, z, turn in stands:
                 groups.setdefault(make, array("f")).extend((x, terrain.height(x, z), z, 1., *yaw(turn)))
-            self.fill_depot(town.depot, terrain.height(*DEPOT) + .17, groups)
+            self.fill_depot(town.depot, terrain.height(*here.DEPOT) + .17, groups)
             stored = {models_camp.depot, *(looks[0] for looks in WASTE.values())}
             self.stands = [({"model": make, "transforms": places, "color": THING,
                              "params": (1, 0, 0, 0), "pick": make in stored},
                             ("place", [0] * (len(places) // 8)) if make in stored else None) for make, places in groups.items()]
             self.stands += self.shadows(ui, terrain, [(make.__name__, x, z, 1.) for make, x, z, _ in stands]
-                                       + [("log", x, z, 1.) for x, z, *_ in LOGS])
+                                       + [("log", x, z, 1.) for x, z, *_ in here.LOGS])
         found = list(self.stands)
         if town.fire:
-            foot = FIRE[0], terrain.height(*FIRE), FIRE[1]
+            foot = here.FIRE[0], terrain.height(*here.FIRE), here.FIRE[1]
             x, y, z = away = [a - b for a, b in zip(eye, foot)]
             turn = product(yaw(math.atan2(x, z)), pitch(-math.atan2(y - MIDDLE, math.hypot(x, z))))
             found.append(({"mesh": self.mesh(ui, "flame", models_camp.flame), "transforms": array("f", (foot[0], foot[1] + MIDDLE, foot[2], 1., *turn)),
@@ -295,4 +295,4 @@ class Things:
                 layer, row, side = n // 6, n % 6 // 2, n % 2
                 turn = .35 * (n * 7 % 5 - 2) if kind == "mixed_waste" else math.pi / 2 + .06 * (n * 7 % 5 - 2)
                 groups.setdefault(WASTE[kind][0], array("f")).extend(
-                    (DEPOT[0] - 2 + 2 * column + (side - .5) * wide * 1.3, floor + high * layer, DEPOT[1] - .75 + .75 * row, .8, *yaw(turn)))
+                    (here.DEPOT[0] - 2 + 2 * column + (side - .5) * wide * 1.3, floor + high * layer, here.DEPOT[1] - .75 + .75 * row, .8, *yaw(turn)))

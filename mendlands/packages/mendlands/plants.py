@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import math
 from random import Random
 
-from .pond import LEVEL, POND
+from .land import here
 from .terrain import SUN, smooth
 
 LOOKS = 3                   # models of each kind
@@ -14,6 +14,7 @@ DAYS = {"oak": 16., "birch": 8., "pine": 11., "spruce": 12., "bush": 4.}
 SPROUT = .05                # part of its full size of a plant which comes out of the ground
 TURN = .45                  # the shade inside a crown is made for a tree which is not turned
 ROCKS = 16                  # boulders along the shore of the hollow
+OLD = 15                    # plants of each refuge
 BUCKET = 8.                 # metres along the side of the squares which know the crowns above them
 
 
@@ -28,6 +29,7 @@ class Plant:
     age: float = 0.         # days, longer or shorter than those of the game
     y: float = 0.           # of the ground
     wet: float = -1.        # days left to live on the water of a bucket or of a shower; below 0 when nobody waters it
+    dry: float = 0.         # days without water in a dry spell, see nature.py
     size: float = 0.        # now
 
     def __post_init__(self):
@@ -54,11 +56,25 @@ def boulders(terrain, seed):
         turn, size = rng.uniform(0, math.tau), .35 + .9 * rng.random() ** 2
 
         def under(r):
-            return LEVEL - terrain.height(POND[0] + r * math.cos(turn), POND[1] + r * math.sin(turn))
+            return here.LEVEL - terrain.height(here.POND[0] + r * math.cos(turn), here.POND[1] + r * math.sin(turn))
         away = next((r for r in range(4, 40) if under(r) < rng.uniform(-.25, .25)), 40)
-        x, z = POND[0] + away * math.cos(turn), POND[1] + away * math.sin(turn)
+        x, z = here.POND[0] + away * math.cos(turn), here.POND[1] + away * math.sin(turn)
         if all(math.dist((x, z), (other.x, other.z)) > .9 * (size + other.size) for other in found):
             found.append(Plant("rock", rng.randrange(LOOKS), x, z, size, rng.uniform(0, math.tau), y=terrain.height(x, z)))
+    return found
+
+
+def groves(terrain, seed):
+    """The plants of the places which are still alive when the game begins: grown up, of all kinds."""
+    rng, found = Random(seed + 41), []
+    for middle in here.REFUGES:
+        for n in range(OLD):
+            for _ in range(200):
+                away, turn = here.ALIVE * math.sqrt(rng.random()), rng.uniform(0, math.tau)
+                x, z, kind = middle[0] + away * math.cos(turn), middle[1] + away * math.sin(turn), ("oak", "spruce", "pine", "birch", "bush")[n % 5]
+                if all(math.dist((x, z), (other.x, other.z)) > .42 * (KINDS[kind][1] + KINDS[other.kind][1]) for other in found) and terrain.slope(terrain.cell(x, z)) < .5:
+                    found.append(Plant(kind, rng.randrange(LOOKS), x, z, rng.uniform(.8, 1.2), rng.uniform(-TURN, TURN), DAYS[kind] * rng.uniform(1.1, 1.5), terrain.height(x, z)))
+                    break
     return found
 
 

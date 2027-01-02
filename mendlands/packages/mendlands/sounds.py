@@ -3,13 +3,11 @@ The files come from tools/make_sounds.py."""
 import math
 from random import Random
 
-from .camp import FIRE
 from .chores import Build, Cook, Craft, Dig, Harvest, Pump, Sort, Sow, Till
 from .groundwork import Work
-from .lake import OUTFLOW, SPRING
+from .land import here
 from .machines import Repair, Search
 from .planting import Spot
-from .pond import POND
 from .sky import night
 
 FOLDER = "assets/sounds/"
@@ -144,6 +142,11 @@ class Sounds:
                 self.play_at(ui, name, volume, camera, at)
             self.music(ui, town)
 
+    @staticmethod
+    def stream(eye):
+        """Where the water of the outlet is heard: where it falls, or the nearest point of an open stream."""
+        return min((point[:2] for point in here.OUTLET), key=lambda point: math.dist(point, (eye[0], eye[2]))) if here.BROOK else here.OUTFLOW
+
     def ambience(self, town, camera, hour):
         """{loop: loudness from 0 to 1}. Those which come from somewhere have their place in `places`."""
         eye, terrain, animals = camera.eye, town.terrain, town.animals
@@ -153,9 +156,9 @@ class Sounds:
         alive = near * min(1., 2.5 * terrain.alive(min(terrain.size_m - 3, max(0., x)), min(terrain.size_m - 3, max(0., z))))
         insects = alive * min(1., animals.number("insects") / 25)
         lake = town.lake
-        streams = [(strength(math.dist(eye, at), reach), at) for on, at, reach in ((lake.runs, terrain_place(terrain, *SPRING), 45.), (lake.linked and lake.full, terrain_place(terrain, *OUTFLOW), 90.)) if on]
+        streams = [(strength(math.dist(eye, at), reach), at) for on, at, reach in ((lake.runs, terrain_place(terrain, *here.SPRING), 45.), (lake.linked and lake.full, terrain_place(terrain, *self.stream(eye)), 90.)) if on]
         stream, spring = max(streams, default=(0., None))
-        hearth, (engine, loader) = terrain_place(terrain, *FIRE), self.engine
+        hearth, (engine, loader) = terrain_place(terrain, *here.FIRE), self.engine
         self.places = {name: at for name, at in (("water", spring), ("fire", hearth), ("engine", loader)) if at}
         storm = town.storm
         rain = float(town.rain)
@@ -169,7 +172,7 @@ class Sounds:
         dark, close = night(hour), max(0., min(1., 2 - math.dist(eye, camera.target) / (2 * NEAR)))
         dawn = 1 + 1.5 * (5 < hour < 9)
         for name, kind, count, every in (("bird", "birds", animals.number("birds") * (1 - dark) * dawn, 26.), ("frog", "frogs", animals.number("frogs") * (.35 + 1.3 * dark), 16.), ("owl", "birds", animals.number("birds") * (dark > .9), 500.),
-                                   ("splash", "fish", animals.number("fish") * strength(math.dist(eye, (POND[0], 33., POND[1])), 90.), 90.)):
+                                   ("splash", "fish", animals.number("fish") * strength(math.dist(eye, (here.POND[0], 33., here.POND[1])), 90.), 90.)):
             if count and close and self.due(name, every / count):
                 many = {"bird": 4, "frog": 2}.get(name, 0)
                 at = self.nearby(kind, animals.number(kind), eye)

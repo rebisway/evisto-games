@@ -2,8 +2,8 @@
 from random import Random
 
 from .agents import MOST, NAMES, Agent
-from .camp import BEDS, SEATS
 from .drinking import NEED
+from .land import here
 from .meals import HOURS
 from .places import SLEEPERS
 
@@ -11,7 +11,6 @@ EVERY = 2 * 1440        # minutes between two arrivals
 HOUR = 9 * 60           # minute of the day when they come
 GROUP = 3               # people at most at once
 AHEAD = 3               # days of water and food there must be, newcomers included
-ROAD = 4., 90.          # where they enter the map, west of the camp
 APART = 1.2             # metres between two of them
 
 
@@ -29,7 +28,7 @@ class Arrivals:
 
     @property
     def beds(self):
-        return len(BEDS) + sum(map(self.sleepers, self.shelters))
+        return len(here.BEDS) + sum(map(self.sleepers, self.shelters))
 
     @staticmethod
     def sleepers(shelter):
@@ -37,20 +36,20 @@ class Arrivals:
 
     def bed(self, number):
         """(x, z, turn) where somebody spends the night: a tent, or the door of a shelter which hides them."""
-        if number < len(BEDS):
-            return BEDS[number]
-        number -= len(BEDS)
+        if number < len(here.BEDS):
+            return here.BEDS[number]
+        number -= len(here.BEDS)
         for shelter in self.shelters:
             if number < self.sleepers(shelter):
                 break
             number -= self.sleepers(shelter)
         else:                       # nowhere: by the fire
-            return SEATS[number % len(SEATS)]
+            return here.SEATS[number % len(here.SEATS)]
         return *shelter.front, shelter.turn
 
     def indoors(self, agent):
         """Whether somebody sleeps in a shelter, out of sight."""
-        return agent.id >= len(BEDS) and agent.state == "rest" and self.town.sleeping and agent.goal == self.bed(agent.id)
+        return agent.id >= len(here.BEDS) and agent.state == "rest" and self.town.sleeping and agent.goal == self.bed(agent.id)
 
     # --- who can come
 
@@ -111,20 +110,20 @@ class Arrivals:
     def enter(self, line):
         """Somebody comes on the map and walks to the fire. Gives their name."""
         town, agent = self.town, self.add()
-        agent.x, agent.z = ROAD[0], ROAD[1] + APART * line
-        town.go(agent, "home", SEATS[agent.id])
+        agent.x, agent.z = here.ENTRY[0], here.ENTRY[1] + APART * line
+        town.go(agent, "home", here.SEATS[agent.id])
         return agent.name
 
     def add(self):
         number = len(self.town.agents)
-        self.town.agents.append(Agent(number, NAMES[number], *SEATS[number]))
+        self.town.agents.append(Agent(number, NAMES[number], *here.SEATS[number]))
         return self.town.agents[-1]
 
     # --- saved games
 
     def restore(self, count, welcome):
         """The people of a saved game, before what they do is read."""
-        if not len(BEDS) <= count <= min(MOST, self.beds):
+        if not len(here.BEDS) <= count <= min(MOST, self.beds):
             raise ValueError("Unknown people")
         while len(self.town.agents) < count:
             self.add()

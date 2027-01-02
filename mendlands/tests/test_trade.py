@@ -9,14 +9,16 @@ sys.path[:0] = [str(Path(__file__).parents[1] / "packages")]
 
 from mendlands.chores import Haul
 from mendlands.game import Game
+from mendlands.land import here
 from mendlands.market import CREDITS, GOODS, MOST, SOILED
-from mendlands.missions import GOALS
-from mendlands.pollution import CLEAN, FIRST, SPOTS, WORST
+from mendlands.missions import QUARRY
+from mendlands.pollution import CLEAN, WORST
 from mendlands.record import pack, unpack
-from mendlands.road import PIECES, SOFT
 from mendlands.texts import TEXTS, translator
 from mendlands.town_panel import describe, doing, growing
 from test_windows import Pointer
+
+GOALS = {goal.name: goal for mission in QUARRY for goal in mission.goals}
 
 DAY = 720
 
@@ -39,7 +41,7 @@ class TradeTest(unittest.TestCase):
         return unpack(json.loads(json.dumps(pack(self.world, self.camera))), self.camera)
 
     def reopen(self):
-        self.town.road.cleared, self.town.road.firm = set(range(len(PIECES))), set(SOFT)
+        self.town.road.cleared, self.town.road.firm = set(range(len(here.ROAD_PIECES))), set(here.ROAD_SOFT)
 
     def market(self):
         for item in self.town.items:
@@ -55,7 +57,7 @@ class TradeTest(unittest.TestCase):
     def test_road_reopened(self):
         """One order: the waste is collected, the stones cleared, the soft stretch firmed up."""
         town = self.town
-        self.assertGreater(len(PIECES) * 4, 100)
+        self.assertGreater(len(here.ROAD_PIECES) * 4, 100)
         self.assertFalse(town.road.open)
         town.work_on(town.road)
         for day in range(9):
@@ -69,7 +71,7 @@ class TradeTest(unittest.TestCase):
         self.assertLessEqual({"road_cleared", "road_firm"}, self.world.missions.reached)
 
     def test_nothing_on_the_road(self):
-        x, z = PIECES[8][:2]
+        x, z = here.ROAD_PIECES[8][:2]
         self.assertEqual("on_road", self.town.build("garden", x, z, 0.))
         self.assertEqual("taken", self.town.sow("oak", x, z))
         self.assertEqual("on_road", self.town.dig(x, z))
@@ -143,10 +145,10 @@ class TradeTest(unittest.TestCase):
     # --- soiled terrace
 
     def test_leaks(self):
-        worst, poor = sum(risk > WORST for risk in FIRST), sum(CLEAN < risk <= WORST for risk in FIRST)
+        worst, poor = sum(risk > WORST for risk in self.town.soil.first), sum(CLEAN < risk <= WORST for risk in self.town.soil.first)
         self.assertTrue(5 <= worst <= 10 and 3 <= poor <= 9, (worst, poor))
-        self.assertTrue(all(self.town.paths.far(spot) < math.inf for spot in SPOTS))
-        self.assertEqual("soiled", self.town.sow("oak", *SPOTS[max(range(24), key=lambda n: FIRST[n])]))
+        self.assertTrue(all(self.town.paths.far(spot) < math.inf for spot in here.SOILED_SPOTS))
+        self.assertEqual("soiled", self.town.sow("oak", *here.SOILED_SPOTS[max(range(24), key=lambda n: self.town.soil.first[n])]))
 
     def test_treated(self):
         """Study, digging, compost, then the trader takes the earth away."""
@@ -159,9 +161,9 @@ class TradeTest(unittest.TestCase):
             self.ticks(1)
         self.assertTrue(soil.done, (list(soil.risk), soil.fed, self.town.reason))
         self.assertLessEqual({"surveyed", "removed", "healthy", "treated"}, self.world.missions.reached)
-        self.assertEqual(self.town.records["treated"], 16 * sum(risk > WORST for risk in FIRST))
+        self.assertEqual(self.town.records["treated"], 16 * sum(risk > WORST for risk in self.town.soil.first))
         self.assertFalse(any(place.held.get(SOILED) for place in self.town.yard.places))
-        self.assertIsNone(self.town.sow("birch", *SPOTS[0]))
+        self.assertIsNone(self.town.sow("birch", *here.SOILED_SPOTS[0]))
 
     # --- saved games, windows
 
@@ -200,7 +202,7 @@ class TradeTest(unittest.TestCase):
                     window.down = False
                     self.assertTrue(window.draw(ui, tr, self.game, market, 1.25))
             describe(tr, self.town, ("place", 1))
-            for x, z in (*(piece[:2] for piece in PIECES), *SPOTS):
+            for x, z in (*(piece[:2] for piece in here.ROAD_PIECES), *here.SOILED_SPOTS):
                 self.assertTrue(growing(tr, self.town, x, z))
         self.assertGreaterEqual(self.town.trade.credits, 0)
         self.assertEqual(4, sum(name in GOALS for name in ("road_cleared", "exchange", "treated", "animals")))

@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.game import Game
+from mendlands.land import enter
 from mendlands.texts import TEXTS
 from mendlands.title import HIGH, WIDE, Title
 from test_saving import Disk
@@ -18,10 +19,18 @@ class Screen(Disk):
 
     def __init__(self):
         super().__init__()
+        self.others = {}        # the saves of the other lands, by name
         self.labels, self.click, self.pressed, self.answer, self.left, self.hushed = {}, None, None, None, False, 0
 
     def saves(self, name):
-        return [{"version": n, "label": f"game {n}", "time": 1e9 + n} for n in sorted(self.files)] if name == "mendlands" else []
+        files = self.files if name == "mendlands" else self.others.get(name, {})
+        return [{"version": n, "label": f"game {n}", "time": 1e9 + n} for n in sorted(files)]
+
+    def save(self, name, value, version=None, label="", keep=0):
+        if name == "mendlands":
+            return super().save(name, value, version, label, keep)
+        self.others.setdefault(name, {})[version or 1] = json.dumps(value)
+        return version or 1
 
     def mouse(self):
         x, y = self.click or (0, HIGH)
@@ -66,7 +75,7 @@ class TitleTest(unittest.TestCase):
 
     def test_first_game(self):
         self.frame()
-        self.assertEqual({"Begin", "Quit"}, set(self.ui.labels))
+        self.assertEqual({"Begin", "Choose a land", "Quit"}, set(self.ui.labels))
         self.frame(key="escape")
         self.assertTrue(self.title.shown)
         self.frame("Begin")
@@ -100,16 +109,37 @@ class TitleTest(unittest.TestCase):
         self.leave()
         self.frame()
         self.frame("New game")
+        self.frame()
+        self.frame("1. The forgotten quarry")
         self.frame(answer=1)
         self.assertIs(world, self.game.world)
         self.assertTrue(self.title.shown)
-        self.frame("New game")
+        self.frame()
+        self.frame("1. The forgotten quarry")
         self.frame(answer=0)
         self.assertIsNot(world, self.game.world)
         self.assertFalse(self.title.shown)
         self.game.camera.update(self.game.world.terrain, 1)
         self.leave()
         self.assertEqual([1, 2], sorted(self.ui.files))
+
+    def test_other_land(self):
+        """The first game may be on any land; its saves are its own, and both lists are shown."""
+        self.addCleanup(enter, "quarry")
+        self.frame()
+        self.frame("Choose a land")
+        self.frame()
+        self.frame("2. The burnt forest")
+        self.assertEqual(("forest", False), (self.game.world.land, self.title.shown))
+        self.game.camera.update(self.game.world.terrain, 1)
+        self.leave()
+        self.assertEqual(["mendlands_forest"], list(self.ui.others))
+        self.ui.files[1] = json.dumps({})
+        self.game.menu = True
+        self.frame()
+        self.frame("Load a game")
+        self.frame()
+        self.assertLessEqual({"The forgotten quarry", "The burnt forest", "game 1"}, set(self.ui.labels))
 
     def test_load(self):
         """An older game goes on in a version of its own; what cannot be read changes nothing."""
@@ -136,10 +166,12 @@ class TitleTest(unittest.TestCase):
         self.frame("Back")
         self.assertFalse(self.title.listed)
 
-    def test_ten_games_fit(self):
-        self.ui.files = dict.fromkeys(range(1, 11), "{}")
+    def test_all_games_fit(self):
+        self.ui.files = dict.fromkeys(range(1, 15), "{}")
+        self.ui.others = {"mendlands_forest": {1: "{}"}}
         self.title.listed = True
         self.title.versions = self.game.saving.versions(self.ui)
+        self.title.land = "quarry"
         self.frame()
         self.assertTrue(all(0 < y < HIGH and 0 < x < WIDE for x, y in self.ui.labels.values()))
         self.assertTrue(set(TEXTS["en"]) == set(TEXTS["fr"]))

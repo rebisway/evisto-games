@@ -4,7 +4,8 @@ import math
 import time
 
 from mendlands.game import Game, register
-from mendlands.lake import BANKS, OUTLET, SOURCE
+from mendlands.lake import BANKS, SOURCE
+from mendlands.land import here
 from mendlands.nature import flourish
 
 register(ui)
@@ -34,7 +35,7 @@ def draw(ui):
     if wood and not grown:
         grown = True
         flourish(town, count=240)
-        lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(OUTLET))), set(range(len(OUTLET)))
+        lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(here.OUTLET))), set(range(len(here.OUTLET)))
         lake.planted, lake.mud, lake.air = dict.fromkeys(range(BANKS), 9.), .1, 1.
         while len(town.agents) < 9:
             town.arrivals.add()

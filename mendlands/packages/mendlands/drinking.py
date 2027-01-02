@@ -1,6 +1,6 @@
 """What the inhabitants drink: the barrels run through a filter of sand and charcoal, then the water is boiled on the fire."""
-from .camp import CASK, COOK, FILTER
 from .chores import Boil, Drink
+from .land import here
 
 NEED = .02              # m³ somebody drinks in a day
 SIP = .007              # m³ of thirst which makes one go and drink
@@ -65,15 +65,15 @@ class Drinking:
         """The way to the cask for somebody thirsty, or None. Those `far` away wait longer."""
         if agent.thirst < (PARCHED if far else SIP) or self.cask < SIP:
             return None
-        stand = self.beside(*CASK)
+        stand = self.beside(*here.CASK)
         return stand and Drink(self, agent, *stand)
 
     def to_boil(self):
         """A pot to fill under the filter and to boil, or None."""
         if self.boiling or self.clear < POT or self.cask + POT > HOLDS:
             return None
-        stand = self.beside(*FILTER)
-        return stand and Boil(self, stand, COOK)
+        stand = self.beside(*here.FILTER)
+        return stand and Boil(self, stand, here.COOK)
 
     def fill_pot(self, pots=1):
         """Take a pot of filtered water, or pour it back when below 0."""

@@ -2,8 +2,9 @@
 from dataclasses import dataclass
 
 from .grass import EATS
-from .missions import green
-from .pond import POND, depth
+from .land import here
+from .missions import gained
+from .pond import depth
 
 HOUR = 7 * 60           # minute of the day when they are counted
 BIRTHS, LOSSES = .25, .25       # part of them in a day, with room enough, or without
@@ -39,11 +40,11 @@ class Animals:
     def water(self):
         """m² of open water, more or less."""
         terrain = self.town.terrain
-        return sum(12 for basin in terrain.basins if basin.volume > 2) + 120 * (depth(terrain, *POND) > .5)
+        return sum(12 for basin in terrain.basins if basin.volume > 2) + 120 * (depth(terrain, *here.POND) > .5)
 
     def room(self, name):
         """How many of a kind can live here."""
-        kind, (meadow, wood) = SPECIES[name], green(self.town)
+        kind, (meadow, wood) = SPECIES[name], gained(self.town)
         if meadow < kind.meadow or wood < kind.wood or kind.food and self.count[kind.food] < 4:
             return 0
         most = kind.most

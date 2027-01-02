@@ -7,10 +7,10 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.camera import SHADED, Camera, stepped
+from mendlands.land import here
 from mendlands.meshes import surface
 from mendlands.model import World
 from mendlands.nature import flourish
-from mendlands.pond import POND
 from mendlands.quality import LEVELS
 from mendlands.terrain import CHUNK
 from mendlands.visit import Visit
@@ -27,7 +27,7 @@ class CastTest(unittest.TestCase):
         self.assertEqual(["ultra", "extreme"], [level.name for level in LEVELS if level.shadow])
 
     def test_the_canopy_leaves_the_relief(self):
-        key = [int(v / self.terrain.cell_m / CHUNK) for v in POND]
+        key = [int(v / self.terrain.cell_m / CHUNK) for v in here.POND]
         sums = []
         for self.terrain.cast in (False, True):
             sums.append(sum(surface(self.terrain, *key, 2)[6::8]))

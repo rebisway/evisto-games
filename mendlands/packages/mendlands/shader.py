@@ -11,6 +11,7 @@ SHADER = """
 const float CELLS = %d.0, TEXELS = %d.0;
 const vec3 SUN = vec3(%f, %f, %f);
 const float SIZE = %f, CELL = %f;
+// LAND
 const int OCTAVES = %d;
 const bool CLOSE = %s, CAST = %s;
 const int PAINT_COUNT = %d;
@@ -317,6 +318,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float layer = position.y + 7.0 * (broad - 0.5) + 2.5 * (rough - 0.5) + 0.02 * (place.x - 0.6 * place.y);
     vec3 strata = mix(vec3(0.74, 0.78, 0.84), mix(vec3(1.08, 0.98, 0.84), vec3(1.08, 1.05, 1.0), smoothstep(0.35, 0.65, clefts)), smoothstep(8.0, 15.0, layer));
     strata = mix(strata, vec3(1.02, 0.78, 0.64), smoothstep(25.0, 29.0, layer));
+    strata = mix(strata, mix(vec3(0.62, 0.55, 0.47), vec3(0.86, 0.76, 0.62), smoothstep(0.35, 0.65, clefts)), ASH);       // brown earth in a burnt forest
     rock *= strata;
     rock = mix(rock, vec3(0.56, 0.44, 0.33), 0.40 * smoothstep(0.55, 0.75, clefts) * smoothstep(0.40, 0.65, broad));
 
@@ -333,12 +335,22 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float ripple = sin(6.2832 * (swept.x * 1.9 + 1.6 * fine + 0.8 * grit)) * (1.0 - crust) * (1.0 - smoothstep(0.05, 0.20, pixel));
     float crack = (1.0 - smoothstep(0.0, 0.045, abs(layers(place * 1.7 + 80.0, pixel * 1.7) - 0.5))) * crust * (1.0 - smoothstep(0.03, 0.20, pixel));
     grass = mix(grass * mix(vec3(1.0), vec3(0.90, 0.86, 0.84), broad), vec3(0.74, 0.645, 0.50), 0.50 * (1.0 - crust)) * (1.0 - 0.30 * crack) * (1.0 + 0.035 * ripple);
+    if (ASH > 0.0)
+    {
+        // a burnt forest: brown earth, charcoal in patches, pale ash in the hollows of the noise
+        float coal = smoothstep(0.42, 0.70, 0.55 * tongues + 0.45 * fine), pale = smoothstep(0.55, 0.80, kept(place * 0.17 + 7.0, pixel * 0.17)) * (1.0 - coal);
+        vec3 burnt = mix(vec3(0.40, 0.33, 0.26), vec3(0.50, 0.43, 0.35), grit);
+        burnt = mix(burnt, mix(vec3(0.17, 0.155, 0.145), vec3(0.28, 0.26, 0.245), grit), 0.80 * coal);
+        burnt = mix(burnt, mix(vec3(0.54, 0.52, 0.49), vec3(0.66, 0.64, 0.61), grit), 0.55 * pale);
+        grass = mix(grass, burnt * (1.0 - 0.25 * crack), ASH);
+    }
     // living meadow, then the mud of the shore
     float lush = smoothstep(0.15, 0.60, alive + 0.5 * (fine - 0.5));
     vec3 meadow = mix(vec3(0.24, 0.31, 0.14), vec3(0.45, 0.49, 0.25), smoothstep(0.2, 0.8, 0.4 * grit + 0.3 * fine + 0.3 * broad));
     meadow *= mix(0.66, 1.0, smoothstep(0.010, 0.05, pixel));       // the blades are drawn near the eye
     grass = mix(grass, meadow, lush);
     dust *= mix(vec3(1.0), strata, 0.55);
+    dust = mix(dust, dust * vec3(0.66, 0.59, 0.52) * (0.72 + 0.50 * fine), ASH);
     vec3 ground = mix(clay, dust, smoothstep(0.4, 3.2, position.y + 1.8 * (fine - 0.5)));
     float level = kind > 0.0 || param[1].z == 0.0 ? -1e3 : 25.0 + 10.0 * (param[1].z * 255.0 - 1.0) / 254.0;
     float wet = 1.0 - smoothstep(5.0, 12.0, length((place - POND.xy) / vec2(1.4, 1.0)) - POND.z + 9.0);

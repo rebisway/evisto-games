@@ -14,20 +14,20 @@ from .grass import EATS, HIGH, TILE
 from .herds import KINDS as RAISED, RACK, TRUST, TROUGH, Collect, Fill, Mow, Pen
 from .groundwork import Spread, Work
 from .improvements import IMPROVEMENTS, Works
-from .lake import SPRING
+from .land import here
 from .pond import depth, near_pond
 from .knowledge import KNOWLEDGE
-from .machines import SEARCHED, Drive, Repair, Search
+from .machines import Drive, Repair, Search
 from .market import Market
 from .meals import HUNGRY
-from .missions import PLAYABLE
 from .pipes import VALVES
+from .nursery import TRAYS, Nursery, Pot
 from .places import PLANS
 from .planting import Spot
-from .pollution import CLEAN, SPOTS, WORST, inside
+from .pollution import CLEAN, WORST, inside
 from .rainwater import CAUGHT, RainSheet, Tower
-from .road import PIECES, SOFT, near as on_road
-from .ruins import RUINS
+from .road import near as on_road
+from .ruins import TREES
 from .salvage import KEPT
 from .watering import THIRSTY
 from .workshop import Workshop
@@ -36,12 +36,18 @@ BASIN = "basin"             # what is in the hand when a hollow is to be dug
 PIPE = "pipe"               # the same when a pipe is to be laid
 ROCK = "reserve"            # the same for the rock which is left bare
 MOUND = "mound"             # the same for the place where the loader takes the rubble
-ROAD, SOIL, LAKE = GROUNDS = "road", "soil", "lake"      # the same to ask for the work on the road, on the soiled terrace or around the lake
+ROAD, SOIL, SLOPES, LAKE = GROUNDS = "road", "soil", "slopes", "lake"      # the same to ask for the work on the road, on the soiled terrace, on the steep banks or around the lake
 # what is built, by families: the picture and the name of each, then its places in the order of the bar
-FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "garage", "solar")), "meals": ("family_life", ("shelter", "garden", "pen")),
+FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "garage", "solar")), "meals": ("family_life", ("shelter", "garden", "pen", "nursery")),
             "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", (*GROUNDS, ROCK))}
 FORESTRY = "fell", "gather"  # the same as a seed in the hand, to mark the plants which are felled or give their seeds
 EIGHTH = math.tau / 8       # turn of a place in the hand
+
+
+def kinds_of(family):
+    """The places of a family which this land has."""
+    absent = () if here.SOILED else (SOIL,), () if here.SLOPES else (SLOPES,)
+    return tuple(kind for kind in FAMILIES[family][1] if kind not in sum(absent, ()))
 
 
 def doing(tr, town, agent):
@@ -57,6 +63,8 @@ def doing(tr, town, agent):
         return tr("searching" if isinstance(agent.item, Search) else "repairing")
     if isinstance(agent.item, Drink):
         return tr("drinking" if agent.state == "work" else "to_drink")
+    if isinstance(agent.item, Pot):
+        return tr("potting" if agent.item.full else "to_spread")
     if isinstance(agent.item, Spread):
         return tr("spreading" if agent.item.full else "to_spread")
     if agent.state == "work" and isinstance(agent.item, Work):
@@ -117,6 +125,8 @@ def draw_town(game, bar, tr):
     if game.chosen and game.chosen[0] == "ruin":
         draw_order(bar, tr, town, game.chosen[1])
         draw_machine_orders(bar, tr, town, game.chosen[1])
+        if (engine := repairable(town, game.chosen[1])) and engine.works:
+            draw_care(bar, tr, town.machines, engine)
     if game.chosen and game.chosen[0] == "pipe" and game.chosen[1] < len(town.pipes.lines):
         draw_pipe(game, bar, tr, town, town.pipes.lines[game.chosen[1]])
     if game.chosen and game.chosen[0] == "machine":
@@ -141,7 +151,7 @@ def draw_town(game, bar, tr):
     if bar.add("priorities", tr("priorities"), "L", on=game.opened is town.priorities):
         game.open_page("priorities")
     missions = game.world.missions
-    if bar.add("missions", tr("missions"), "M", on=game.opened is missions, badge=f"{missions.done}/{len(PLAYABLE)}"):
+    if bar.add("missions", tr("missions"), "M", on=game.opened is missions, badge=f"{missions.done}/{missions.count}"):
         game.open_page("missions")
     if bar.add("knowledge", tr("knowledge"), "K", on=game.opened is town.learned, badge=f"{len(town.learned.known)}/{len(KNOWLEDGE)}"):
         game.open_page("knowledge")
@@ -184,11 +194,11 @@ def draw_build(game, bar, tr):
     if game.placing:
         bar.gap()
         family = next((picture for picture, (_, kinds) in FAMILIES.items() if game.placing in kinds), None)
-        for picture, (name, kinds) in FAMILIES.items():
+        for picture, (name, _) in FAMILIES.items():
             if bar.add(picture, tr(name), on=picture == family) and picture != family:
-                family, game.placing, game.points, game.refused = picture, kinds[0], [], None
+                family, game.placing, game.points, game.refused = picture, kinds_of(picture)[0], [], None
         bar.gap()
-        kinds = FAMILIES[family][1] if family else ()
+        kinds = kinds_of(family) if family else ()
         if kinds and bar.ui.key("b"):
             game.placing, game.points, game.refused = kinds[(kinds.index(game.placing) + 1) % len(kinds)], [], None
         for kind in kinds:
@@ -223,6 +233,9 @@ def draw_seeds(game, bar, tr):
             if bar.add(picture, tr(work), on=work == game.planting, badge=str(ordered or "")):
                 game.planting = work
         kinds += FORESTRY
+        forest = game.world.settlement.forest
+        if bar.add("priorities", tr("quota", forest.allowed, forest.cut) if forest.quota else tr("no_quota"), "X", on=forest.quota):
+            forest.quota = not forest.quota
         if bar.ui.key("b"):
             game.planting = kinds[(kinds.index(game.planting) + 1) % len(kinds)]
         bar.gap()
@@ -249,7 +262,7 @@ def repairable(town, ruin):
 def draw_machine_orders(bar, tr, town, ruin):
     """The buttons which have an old building searched, or a machine repaired."""
     machines = town.machines
-    if ruin in SEARCHED and ruin not in machines.searched:
+    if ruin in here.SEARCHED and ruin not in machines.searched:
         wanted = ruin in machines.wanted
         if bar.add("search", tr("no_search" if wanted else "search"), "U", on=wanted):
             machines.search(ruin, not wanted)
@@ -307,23 +320,28 @@ def growing(tr, town, x, z):
     if line := town.pipes.near(x, z):
         return " · " + describe_pipe(tr, town, line)
     if on_road(x, z):
-        number = min(range(len(PIECES)), key=lambda n: math.dist(PIECES[n][:2], (x, z)))
-        return tr("road_firmed" if number in town.road.firm else "road_soft" if number in town.road.cleared and number in SOFT else "road_free" if number in town.road.cleared
+        number = min(range(len(here.ROAD_PIECES)), key=lambda n: math.dist(here.ROAD_PIECES[n][:2], (x, z)))
+        return tr("road_firmed" if number in town.road.firm else "road_soft" if number in town.road.cleared and number in here.ROAD_SOFT else "road_free" if number in town.road.cleared
                   else "road_waste" if town.road.blocked(number) else "road_stones")
     if inside(x, z):
-        number = min(range(len(SPOTS)), key=lambda n: math.dist(SPOTS[n], (x, z)))
+        number = min(range(len(here.SOILED_SPOTS)), key=lambda n: math.dist(here.SOILED_SPOTS[n], (x, z)))
         risk = town.soil.risk[number]
         return tr("soil_unknown") if number not in town.soil.known else tr("soil_risk", risk, tr("soil_bad" if risk > WORST else "soil_poor" if risk > CLEAN else "soil_good"))
+    if (number := town.slopes.near(x, z)) is not None:
+        slopes = town.slopes
+        return tr("slope_unknown" if number not in slopes.known else "stream_known" if number >= slopes.steep else "slope_held" if number in slopes.held else "slope_bare")
     for basin in town.terrain.basins:
         if math.dist((basin.x, basin.z), (x, z)) < RADIUS:
             return tr("basin_holds", basin.volume, basin.most) if basin.dug else tr("basin_rises", 100 * basin.done / basin.effort)
     if near_pond(x, z) and depth(town.terrain, x, z) > 0:
         lake = town.lake
         return tr("lake_there", tr("lake_muddy" if lake.mud > .5 else "lake_cloudy" if lake.mud > .22 else "lake_limpid"), 100 * lake.quality)
-    if math.dist((x, z), SPRING) < 3:
+    if math.dist((x, z), here.SPRING) < 3:
         return tr("spring_there" if town.lake.runs else "spring_blocked")
     near = min((plant for plant in town.plants if plant.kind != "rock"), key=lambda plant: math.dist((plant.x, plant.z), (x, z)), default=None)
     if near is None or math.dist((near.x, near.z), (x, z)) > 2.5:
+        if any(math.dist(place, (x, z)) < here.ALIVE for place in here.REFUGES):
+            return tr("refuge_there")
         left = town.grass.low.get((int(x // TILE), int(z // TILE)), 0.)
         return tr("grass_low", left) if left > HIGH else ""
     stage = "ripe" if near.ripe else "young" if near.grown > .3 else "seedling"
@@ -334,6 +352,8 @@ def growing(tr, town, x, z):
 
 def describe_engine(tr, town, machines, digger, number):
     """What an engine does."""
+    if number == 3:
+        return tr("sawmill_state")
     if number == 2:
         line = town.pipes.motored
         return tr("motor_state", tr(town.pipes.state(line), 100 * line.done / line.pieces) if line else tr("motor_free"))
@@ -341,6 +361,11 @@ def describe_engine(tr, town, machines, digger, number):
         left = sum(not basin.dug for basin in town.terrain.basins)
         return tr("excavator_state", tr("excavator_" + digger.phase), digger.moved, left) if left or digger.running else tr("excavator_idle", digger.moved)
     return tr("loader_state", tr("loader_" + machines.phase), machines.moved, sum(machines.heaps.values()))
+
+
+def worn(tr, engine):
+    """The energy an engine has left, and how it is."""
+    return tr("engine_state", engine.energy, engine.tank, engine.state) + (tr("engine_low") if not engine.able else tr("engine_slow") if engine.pace < 1 else "")
 
 
 def describe(tr, town, chosen):
@@ -359,7 +384,7 @@ def describe(tr, town, chosen):
     if kind == "machine":
         machines, digger = town.machines, town.machines.excavator
         engine = machines.engines[number]
-        return describe_engine(tr, town, machines, digger, number) + tr("engine_state", engine.energy, engine.tank, engine.state) + (tr("engine_low") if not engine.able else tr("engine_slow") if engine.pace < 1 else "")
+        return describe_engine(tr, town, machines, digger, number) + worn(tr, engine)
     if kind == "tank":
         return tr("tank_help")
     if kind == "agent":
@@ -367,18 +392,20 @@ def describe(tr, town, chosen):
         tool = tr("with_tool", tr(agent.tool)) if agent.ready else ""
         return tr("agent", agent.name, doing(tr, town, agent), tool, agent.carried, agent.limit) + (tr("is_parched") if agent.thirst >= PARCHED else tr("is_hungry") if agent.hunger >= HUNGRY else "")
     if kind == "ruin":
-        name = tr(RUINS[number].kind)
-        if engine := repairable(town, number):
+        name = tr(here.RUINS[number].kind)
+        if (engine := repairable(town, number)) and engine.works:
+            return tr("sawmill_state") + worn(tr, engine)
+        if engine:
             return tr("engine_repaired", tr(engine.name), 100 * engine.done / engine.effort) if engine.ordered else tr(engine.name + "_waits", engine.needs, town.machines.kits)
-        if number in SEARCHED and number not in town.machines.searched and not town.whole[number]:
+        if number in here.SEARCHED and number not in town.machines.searched and not town.whole[number]:
             return tr("kept", name, tr("may_hold"))
         if number in town.machines.heaps:
             return tr("kept", name, tr("heap_left", town.machines.heaps[number]))
         if not town.whole[number]:
-            return tr("kept", name, tr(KEPT[RUINS[number].kind]))
-        if RUINS[number].kind == "dead_tree":
+            return tr("kept", name, tr(KEPT[here.RUINS[number].kind]))
+        if here.RUINS[number].kind in TREES:
             return tr("snag", town.holding[number], tools_for(tr, "ruin"))
-        return tr("ruin", name, town.holding[number], town.whole[number], tools_for(tr, "ruin")) + (tr("holds_part_" + RUINS[number].kind) if number in SEARCHED and number not in town.machines.searched else "")
+        return tr("ruin", name, town.holding[number], town.whole[number], tools_for(tr, "ruin")) + (tr("holds_part_" + here.RUINS[number].kind) if number in here.SEARCHED and number not in town.machines.searched else "")
     if kind == "place":
         return describe_place(tr, town, town.yard.places[number])
     item = town.items[number]
@@ -453,6 +480,9 @@ def describe_pen(tr, town, pen):
 def describe_place(tr, town, place):
     if place.built and isinstance(place, Garden):
         return describe_garden(tr, town, place)
+    if place.built and isinstance(place, Nursery):
+        growing = [tray[0] for tray in place.trays if tray]
+        return tr("nursery_holds", len(growing), TRAYS, ", ".join(f"{tr(kind)} {growing.count(kind)}" for kind in dict.fromkeys(growing)) or tr("nothing"))
     if place.built and place.kind in ("solar", "garage"):
         energy = town.energy
         return tr(place.kind + "_holds", energy.power, energy.stock, energy.capacity)

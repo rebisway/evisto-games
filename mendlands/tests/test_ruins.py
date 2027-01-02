@@ -7,9 +7,10 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.camera import Camera
+from mendlands.land import here
 from mendlands.model import World
 from mendlands.record import pack, unpack
-from mendlands.ruins import RUINS, SOLID
+from mendlands.ruins import SOLID
 from mendlands.ruin_view import CASTERS, MAKERS
 from mendlands.texts import TEXTS
 
@@ -20,14 +21,14 @@ class RuinsTest(unittest.TestCase):
         cls.world = World()
 
     def test_every_kind_is_complete(self):
-        for ruin in RUINS:
+        for ruin in here.RUINS:
             self.assertIn(ruin.kind, MAKERS)
             self.assertIn(ruin.kind, CASTERS)
             for texts in TEXTS.values():
                 self.assertIn(ruin.kind, texts)
 
     def test_flat_ground(self):
-        for ruin in RUINS:
+        for ruin in here.RUINS:
             heights = [self.world.terrain.height(*ruin.place(x, z)) for x, z, _ in SOLID[ruin.kind]]
             self.assertLess(max(heights) - min(heights), 1, ruin)
 
@@ -43,7 +44,7 @@ class RuinsTest(unittest.TestCase):
         camera = Camera(66, 98)
         camera.update(self.world.terrain, 1)
         saved = pack(self.world, camera)
-        saved["items"][0][2:4] = RUINS[0].x, RUINS[0].z
+        saved["items"][0][2:4] = here.RUINS[0].x, here.RUINS[0].z
         town = unpack(saved, camera).settlement
         self.assertLess(town.paths.far((town.items[0].x, town.items[0].z)), math.inf)
 

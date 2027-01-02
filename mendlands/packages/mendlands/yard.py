@@ -3,8 +3,8 @@ import math
 
 from .agents import CARRY
 from .basins import REACH
-from .camp import BEDS, CASK, COOK, FILTER, HOME, SEATS
 from .chores import LOT, STINT, Build, Craft, Dig, Harvest, Haul, Sort, Sow, Till
+from .land import here
 from .places import Place, first_depot
 from .garden import YIELD, Garden
 from .pond import in_hollow
@@ -92,7 +92,7 @@ class Yard:
             return "hollow"
         if any(terrain.cell(*point) in self.paths.closed for point in place.corners):
             return "taken"
-        standing = HOME, CASK, COOK, FILTER, *(seat[:2] for seat in SEATS), *(bed[:2] for bed in BEDS), *(other.front for other in self.places)
+        standing = here.HOME, here.CASK, here.COOK, here.FILTER, *(seat[:2] for seat in here.SEATS), *(bed[:2] for bed in here.BEDS), *(other.front for other in self.places)
         if self.covers(place, standing, PASSAGE):
             return "taken"
         if self.covers(place, ((plant.x, plant.z) for plant in plants), .8):
@@ -188,6 +188,11 @@ class Yard:
         """The kinds an ordered water filter still lacks: nothing else takes them."""
         return {kind for shop in self.workshops if "filter" in shop.orders for name in FILTERING if name in shop.orders
                 for kind in RECIPES[name].inputs if kind not in RECIPES and shop.lacking(kind)}
+
+    @property
+    def short_for_filter(self):
+        """Those of them which no place can give: what lies on the ground is collected first."""
+        return {kind for kind in self.for_filter if not any(place.available(kind) for place in self.places)}
 
     def to_filter(self):
         """What the next water filter waits for, or None."""

@@ -1,8 +1,8 @@
 """Water carried in buckets, from the barrels, a basin or the pond, to the young plants of the player."""
 import math
 
-from .camp import HOME, WATER
-from .pond import POND, moisture
+from .land import here
+from .pond import moisture
 
 BUCKET = .01            # m³
 CANS = .04              # m³ carried to the barrels at once, with a bucket in each hand and a yoke
@@ -21,7 +21,7 @@ class Barrels:
 
     def __init__(self, volume=BARRELS):
         self.volume = volume
-        self.x, self.z = WATER[:2]
+        self.x, self.z = here.WATER[:2]
 
     @property
     def room(self):
@@ -33,7 +33,10 @@ class Barrels:
 
 class Pond:
     """The pond never runs dry."""
-    volume, room, (x, z) = math.inf, 0., POND
+    volume, room = math.inf, 0.
+
+    def __init__(self):
+        self.x, self.z = here.POND
 
     def pour(self, volume):
         pass
@@ -60,7 +63,7 @@ class Watering:
 
     def shore(self, source):
         """Where one stands to fill a bucket: the first dry place on the way to the camp, or None."""
-        turn = math.atan2(HOME[0] - source.x, HOME[1] - source.z)
+        turn = math.atan2(here.HOME[0] - source.x, here.HOME[1] - source.z)
         for step in range(4, 90):
             for side in (0, .6, -.6, 1.2, -1.2, 2.2, -2.2, math.pi):
                 point = source.x + .5 * step * math.sin(turn + side), source.z + .5 * step * math.cos(turn + side)

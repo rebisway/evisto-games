@@ -1,7 +1,8 @@
 """Probe: the scene of the arrival, that of a mission, then the last one with its photographs. Key N ends one and begins the next, J goes to the next shot."""
 from mendlands.film import Film, arrival, finale, mission
 from mendlands.game import Game, register
-from mendlands.lake import BANKS, OUTLET, SOURCE
+from mendlands.lake import BANKS, SOURCE
+from mendlands.land import here
 from mendlands.nature import flourish
 
 register(ui)
@@ -22,7 +23,7 @@ def draw(ui):
             game.film = Film(arrival())
         elif stage == 2:
             flourish(town, count=240)
-            lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(OUTLET))), set(range(len(OUTLET)))
+            lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(here.OUTLET))), set(range(len(here.OUTLET)))
             lake.planted, lake.mud, lake.taint, lake.air = dict.fromkeys(range(BANKS), 9.), .1, .1, 1.
             lake.changes += 1
             town.animals.count.update(insects=40., birds=12., fish=12.)

@@ -9,10 +9,9 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.agents import CARRY
 from mendlands.camera import Camera
-from mendlands.camp import HOME
+from mendlands.land import here
 from mendlands.model import World
 from mendlands.places import LOT, PLANS, SORTED, Place
-from mendlands.pond import POND
 from mendlands.record import pack, unpack
 
 TOTAL = 1800 + 54
@@ -107,9 +106,9 @@ class YardTest(unittest.TestCase):
 
     def test_refusals(self):
         town = self.town
-        self.assertEqual("taken", town.build("storage", *HOME, 0))
+        self.assertEqual("taken", town.build("storage", *here.HOME, 0))
         self.assertEqual("outside", town.build("storage", 3, 3, 0))
-        self.assertEqual("hollow", town.build("storage", *POND, 0))
+        self.assertEqual("hollow", town.build("storage", *here.POND, 0))
         item = next(item for item in town.items if item.loose)
         self.assertIn(town.build("storage", item.x, item.z, 0), ("waste_there", "steep_place", "taken"))
         self.build("storage", STORAGE)

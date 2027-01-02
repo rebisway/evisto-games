@@ -8,13 +8,15 @@ import unittest
 sys.path[:0] = [str(Path(__file__).parents[1] / "packages")]
 
 from mendlands.game import Game
-from mendlands.missions import GOALS
+from mendlands.missions import QUARRY
 from mendlands.missions_window import WALLS, show
 from mendlands.record import pack, unpack
 from mendlands.reserve import ENOUGH, RADIUS
 from mendlands.saving import Saving
 from mendlands.town_panel import ROCK
 from test_saving import Disk
+
+GOALS = {goal.name: goal for mission in QUARRY for goal in mission.goals}
 
 
 class ReserveTest(unittest.TestCase):

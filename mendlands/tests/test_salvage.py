@@ -8,14 +8,14 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.camera import Camera
+from mendlands.land import LANDS, enter, here
 from mendlands.model import World
 from mendlands.record import pack, unpack
-from mendlands.ruins import RUINS
 from mendlands.ruin_view import MAKERS
 from mendlands.salvage import KEPT, YIELD
 from mendlands.shapes import lowest
 
-ROLLS = next(n for n, ruin in enumerate(RUINS) if ruin.kind == "rolls")
+ROLLS = next(n for n, ruin in enumerate(here.RUINS) if ruin.kind == "rolls")
 
 
 def run(world, ticks):
@@ -40,13 +40,19 @@ class SalvageTest(unittest.TestCase):
         return unpack(json.loads(json.dumps(saved)), Camera(0, 0))
 
     def test_every_kind_is_decided(self):
-        self.assertEqual({ruin.kind for ruin in RUINS}, set(YIELD) | set(KEPT))
+        kinds = set()
+        self.addCleanup(enter, LANDS[0])
+        for land in LANDS:
+            enter(land)
+            kinds |= {ruin.kind for ruin in here.RUINS}
+        enter(LANDS[0])
+        self.assertEqual(kinds, set(YIELD) | set(KEPT))
         self.assertFalse(set(YIELD) & set(KEPT))
-        self.assertEqual([YIELD.get(ruin.kind, 0) for ruin in RUINS], self.town.holding)
+        self.assertEqual([YIELD.get(ruin.kind, 0) for ruin in here.RUINS], self.town.holding)
 
     def test_pieces_wait_for_the_order(self):
         """The brush only marks what lies on the ground."""
-        ruin = RUINS[ROLLS]
+        ruin = here.RUINS[ROLLS]
         self.town.brush((ruin.x, ruin.z), (ruin.x, ruin.z), 12)
         self.assertFalse(self.town.ordered(ROLLS))
         self.assertEqual(1800, self.town.left)
@@ -59,7 +65,7 @@ class SalvageTest(unittest.TestCase):
         self.assertGreaterEqual(self.town.depot.coming, 0)
 
     def test_taken_apart(self):
-        ruin, before = RUINS[ROLLS], metal(self.town)
+        ruin, before = here.RUINS[ROLLS], metal(self.town)
         self.assertEqual(math.inf, self.town.paths.far((ruin.x, ruin.z)))
         self.town.take_apart(ROLLS)
         for _ in range(12):
@@ -90,7 +96,7 @@ class SalvageTest(unittest.TestCase):
             self.assertTrue(self.town.back_in_time(item, self.town.paths.far((item.x, item.z))), (item.x, item.z))
 
     def test_furthest_ruin(self):
-        truck = next(n for n, ruin in enumerate(RUINS) if ruin.kind == "truck")
+        truck = next(n for n, ruin in enumerate(here.RUINS) if ruin.kind == "truck")
         self.town.take_apart(truck)
         run(self.world, 3 * 720)
         self.assertLess(self.town.holding[truck], self.town.whole[truck] - 40)

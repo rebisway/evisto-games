@@ -1,0 +1,23 @@
+"""Probe: the burnt forest chosen on the title, its opening scene, then the windows and the buttons it has of its own."""
+from mendlands.game import Game, register
+from mendlands.land import LANDS, here
+from mendlands.missions_window import show
+from mendlands.title import Title
+
+register(ui)
+for name in ("choosing", "film", "number"):
+    ui.register("land_" + name, "out", kind="number")
+game, title = Game(played=True), Title()
+game.sounds.on = False
+game.quality.watch = lambda *_: None
+GOALS = {"f7": "slopes_known", "f8": "old_wood", "f9": "nursery", "f10": "lots", "f11": "sawmill"}      # keys of the probe
+
+
+def draw(ui):
+    wanted = next((goal for key, goal in GOALS.items() if ui.key(key)), None)
+    if not title.draw(ui, game):
+        game.draw(ui)
+    ui.capture_keys(keys=list(GOALS))
+    if wanted:
+        show(game, wanted)
+    ui.shared["land_choosing"], ui.shared["land_film"], ui.shared["land_number"] = int(title.choosing), int(bool(game.film)), LANDS.index(here.name)

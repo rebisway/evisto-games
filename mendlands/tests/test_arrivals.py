@@ -9,8 +9,8 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.agents import MOST
 from mendlands.arrivals import EVERY, HOUR
-from mendlands.camp import SEATS
 from mendlands.game import Game
+from mendlands.land import here
 from mendlands.people import LOOKS
 from mendlands.record import pack, unpack
 from mendlands.texts import TEXTS, translator
@@ -52,7 +52,7 @@ class ArrivalsTest(unittest.TestCase):
         next(item for item in self.town.items if item.ruin is not None).marked = True
 
     def test_everybody_has_a_look(self):
-        self.assertEqual((MOST, MOST + 2, MOST), (VISITOR, len(LOOKS), len(SEATS)))
+        self.assertEqual((MOST, MOST + 2, MOST), (VISITOR, len(LOOKS), len(here.SEATS)))
         self.assertLessEqual({f"person{n}" for n in range(MOST)}, set(ICONS))
 
     def test_built(self):

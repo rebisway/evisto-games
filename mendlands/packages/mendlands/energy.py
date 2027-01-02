@@ -1,9 +1,9 @@
 """The energy of the camp, in kWh: bought from the trader or given by the sun, kept as charged batteries, then used by the engines."""
 import math
 
-from .camp import HOME
 from .chores import Water
 from .clock import MINUTES_PER_TICK
+from .land import here
 
 FIRST = 20.             # kWh the founders bring
 KEEPS, MORE = 40., 40.  # the most the camp keeps, and what each solar roof adds
@@ -22,7 +22,7 @@ class Supply(Water):
 
     def __init__(self, energy, engine, x, z, load=0., full=False):
         self.energy, self.engine, self.x, self.z, self.load, self.full = energy, engine, x, z, load, full
-        self.shore = HOME
+        self.shore = here.HOME
         self.faces = engine.spot
 
     def pack(self):

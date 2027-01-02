@@ -9,14 +9,15 @@ from .debris import LOOKS, Item
 from .garden import Garden
 from .herds import Pen
 from .improvements import Works
+from .land import LANDS, enter, here
 from .market import GOODS, Market
 from .model import World
 from .navigation import Route
+from .nursery import Nursery
 from .places import PLANS
 from .planting import Spot
 from .rainwater import Tower
 from .removal import Removal
-from .ruins import RUINS
 from .workshop import RECIPES, Workshop, new_place
 
 FORMAT = 1                  # grows when an older game cannot be read as it is any more
@@ -24,7 +25,7 @@ CLOCK = "tick", "pending_ticks", "speed", "paused"
 CAMERA = "x", "y", "z", "yaw", "pitch", "distance", "wanted"
 ITEM = "kind", "look", "x", "z", "turn", "kg", "marked", "gone", "ruin"
 AGENT = "x", "z", "heading", "state", "along", "before", "goal", "tool", "ready", "done", "load"
-PLANT = "kind", "look", "x", "z", "full", "turn", "age", "wet"
+PLANT = "kind", "look", "x", "z", "full", "turn", "age", "wet", "dry"
 STATES = "rest", "home", "fetch", "walk", "work", "deliver", "stuck"
 
 
@@ -50,7 +51,7 @@ def pack(world, camera):
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
             "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome, "knowledge": sorted(town.learned.known),
             "road": town.road.pack(), "soil": town.soil.pack(), "lake": town.lake.pack(), "trade": town.trade.pack(), "animals": town.animals.pack(),
-            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "grass": town.grass.pack(), "forest": town.forest.pack(), "contracts": town.contracts.pack(), "reserve": town.reserve.pack(), "energy": town.energy.stock}
+            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "grass": town.grass.pack(), "forest": town.forest.pack(), "contracts": town.contracts.pack(), "reserve": town.reserve.pack(), "slopes": town.slopes.pack(), "habitat": town.habitat.pack(), "energy": town.energy.stock}
 
 
 def pack_place(place, places):
@@ -64,6 +65,8 @@ def pack_place(place, places):
         return kept + [dict(place.sales)]
     if isinstance(place, Pen):
         return kept + [place.state()]
+    if isinstance(place, Nursery):
+        return kept + [place.trays]
     if isinstance(place, Garden):
         return kept + [[[bed.age, bed.wet] for bed in place.beds]]
     return kept + [place.tank.volume] if isinstance(place, Tower) else kept
@@ -71,13 +74,20 @@ def pack_place(place, places):
 
 def unpack(saved, camera):
     """The world of a saved game, the camera being put back. A ValueError, and nothing changed, when it cannot be read."""
+    before = here.name
     try:
-        world = World()
+        if saved["scene"] not in LANDS:
+            raise ValueError("Unknown land")
+        world = World(saved["scene"])
         if (saved["format"], saved["scene"], saved["seed"]) != (FORMAT, world.scene.id, world.scene.seed):
             raise ValueError("Saved by another version of the game")
         restore(world, saved)
         view = {name: float(saved["camera"][name]) for name in CAMERA}
+    except ValueError:
+        enter(before)
+        raise
     except (KeyError, IndexError, TypeError, AttributeError) as error:
+        enter(before)
         raise ValueError(f"Damaged game: {error!r}") from error
     vars(camera).update(view)
     return world
@@ -105,14 +115,14 @@ def restore(world, saved):
         for item in whole:
             item.id = len(town.items)
             town.items.append(item)
-    if any(item.kind not in LOOKS or not 0 <= item.look < LOOKS[item.kind] or item.ruin not in (None, *range(len(RUINS))) for item in town.items):
+    if any(item.kind not in LOOKS or not 0 <= item.look < LOOKS[item.kind] or item.ruin not in (None, *range(len(here.RUINS))) for item in town.items):
         raise ValueError("Unknown waste")
     if "plants" in saved:       # games from before the desert begin theirs with all the seeds
         town.nature.restore(saved["plants"], saved["seeds"], saved["water"])
         town.spots = [Spot(kind, x, z) for kind, x, z in saved["spots"]]
         if any(spot.kind not in town.nature.seeds or not terrain.cell(*spot.place) for spot in town.spots):
             raise ValueError("Unknown seed")
-    for name, part in (("road", town.road), ("soil", town.soil), ("lake", town.lake), ("trade", town.trade), ("animals", town.animals), ("help", town.relief), ("priorities", town.priorities), ("papers", town.papers), ("machines", town.machines), ("hoist", town.hoist), ("weather", town.weather), ("grass", town.grass), ("forest", town.forest), ("contracts", town.contracts), ("reserve", town.reserve)):
+    for name, part in (("road", town.road), ("soil", town.soil), ("lake", town.lake), ("trade", town.trade), ("animals", town.animals), ("help", town.relief), ("priorities", town.priorities), ("papers", town.papers), ("machines", town.machines), ("hoist", town.hoist), ("weather", town.weather), ("grass", town.grass), ("forest", town.forest), ("contracts", town.contracts), ("reserve", town.reserve), ("slopes", town.slopes), ("habitat", town.habitat)):
         if name in saved:           # games from before them begin with what is new
             part.restore(saved[name])
     if "grass" not in saved and "herds" in saved:       # only what was mown was kept at first

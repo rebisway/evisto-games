@@ -2,8 +2,8 @@
 Each stands for a piece of waste in what the inhabitants do: the same names tell the same things."""
 import math
 
-from .camp import CASK, COOK, FIRE
 from .garden import CROP
+from .land import here
 from .places import LOT
 from .watering import BUCKET, CANS
 from .workshop import RECIPES
@@ -148,7 +148,7 @@ class Cook(Water):
 
     def __init__(self, meals, source, load, full=False):
         self.meals, self.source, self.load, self.full = meals, source, load, full
-        self.shore, (self.x, self.z) = source.front, COOK
+        self.shore, (self.x, self.z) = source.front, here.COOK
 
     def begin(self):
         self.meals.cooking = True
@@ -273,7 +273,7 @@ class Craft(Chore):
     def __init__(self, site, name):
         self.site, self.name, self.kg = site, name, RECIPES[name].effort
         self.by_fire = RECIPES[name].by_fire
-        self.x, self.z = COOK if self.by_fire else site.front
+        self.x, self.z = here.COOK if self.by_fire else site.front
 
     def begin(self):
         for kind, kg in RECIPES[self.name].inputs.items():
@@ -325,6 +325,9 @@ def unpack(saved, town):
         return next(ground for ground in town.grounds if ground.name == values[0]).unpack(town, name, *values[1:])
     if name in ("mow", "fill", "collect_food"):
         return town.herds.unpack(name, *values)
+    if name == "pot":
+        from .nursery import Pot
+        return Pot(town, places[values[0]], values[1], values[2], places[values[3]], values[4])
     if name in ("fell", "gather"):
         return town.forest.unpack(name, *values)
     if name in ("search", "repair", "drive", "care", "supply"):
@@ -351,9 +354,9 @@ def unpack(saved, town):
 def facing(chore):
     """Heading of somebody at work on a place, None for the other works."""
     if getattr(chore, "by_fire", False):
-        return math.atan2(FIRE[0] - chore.x, FIRE[1] - chore.z)
+        return math.atan2(here.FIRE[0] - chore.x, here.FIRE[1] - chore.z)
     if isinstance(chore, Drink):
-        return math.atan2(CASK[0] - chore.x, CASK[1] - chore.z)
+        return math.atan2(here.CASK[0] - chore.x, here.CASK[1] - chore.z)
     if isinstance(chore, Pump):
         x, z, _ = chore.line.pump
         return math.atan2(x - chore.x, z - chore.z)

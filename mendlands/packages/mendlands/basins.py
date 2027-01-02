@@ -1,7 +1,8 @@
 """Hollows dug with the spade. The ground taken from the middle makes the bank around: none is lost. The rain fills them."""
 import math
 
-from .pond import LEVEL, near_pond
+from .land import here
+from .pond import near_pond
 
 STAGES = 4              # times the relief changes while somebody digs
 EFFORT = 160            # against the speed of the spade, see agents.TOOLS
@@ -127,7 +128,7 @@ def refusal(town, x, z):
     middle, edge = (basin.x, basin.z), REACH + 3
     if not all(edge < v < terrain.size_m - edge for v in middle):
         return "outside"
-    if near_pond(*middle) and terrain.height(*middle) < LEVEL + 1:
+    if near_pond(*middle) and terrain.height(*middle) < here.LEVEL + 1:
         return "hollow"
     around = [(basin.i + i, basin.j + j) for i in range(-3, 3) for j in range(-3, 3)]
     if max(terrain.slope(cell) for cell in around) > .16:

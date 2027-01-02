@@ -8,13 +8,15 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.game import Game
-from mendlands.lake import BANKS, GOOD, OUTLET, SOURCE, SPRING_LEVEL
-from mendlands.missions import GOALS
-from mendlands.pond import POND
+from mendlands.lake import BANKS, GOOD, HOLDS, SOURCE
+from mendlands.land import here
+from mendlands.missions import QUARRY
 from mendlands.record import pack, unpack
 from mendlands.removal import Removal
 from mendlands.texts import TEXTS, translator
 from mendlands.town_panel import growing
+
+GOALS = {goal.name: goal for mission in QUARRY for goal in mission.goals}
 
 DAY = 720
 
@@ -40,7 +42,7 @@ class LakeTest(unittest.TestCase):
         return unpack(json.loads(json.dumps(state or pack(self.world, self.camera))), self.camera)
 
     def work_done(self):
-        self.lake.opened, self.lake.dug, self.lake.firm = set(range(SOURCE)), set(range(len(OUTLET))), set(range(len(OUTLET)))
+        self.lake.opened, self.lake.dug, self.lake.firm = set(range(SOURCE)), set(range(len(here.OUTLET))), set(range(len(here.OUTLET)))
         self.lake.planted = dict.fromkeys(range(BANKS), 0.)
 
     def place(self, kind, x, z):
@@ -55,14 +57,14 @@ class LakeTest(unittest.TestCase):
         x, z = lake.spot(SOURCE)
         self.assertEqual("on_shore", town.refuses(town.placed("filter_bed", x, z, 0.)))
         self.assertEqual("on_shore", town.refuses_basin(x, z))
-        lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(OUTLET))), set(range(len(OUTLET)))
+        lake.opened, lake.dug, lake.firm = set(range(SOURCE)), set(range(len(here.OUTLET))), set(range(len(here.OUTLET)))
         lake.planted = dict.fromkeys(range(BANKS), 9.)
         self.assertEqual([], lake.undone)
         self.assertNotEqual("on_shore", town.refuses(town.placed("filter_bed", x, z, 0.)))
 
     def test_reached(self):
         """Every piece can be worked on."""
-        self.assertEqual(SOURCE + len(OUTLET) + BANKS, len(self.lake.spots))
+        self.assertEqual(SOURCE + len(here.OUTLET) + BANKS, len(self.lake.spots))
         self.assertTrue(all(self.town.paths.far(spot) < math.inf for spot in self.lake.spots))
         self.assertGreater(4 * len(self.lake.band), 1.5 * GOALS["shores"].target)
 
@@ -75,9 +77,9 @@ class LakeTest(unittest.TestCase):
         self.ticks(9 * DAY)
         self.assertTrue(self.lake.linked)
         self.assertEqual(BANKS, len(self.lake.planted))
-        self.assertEqual(100 - 6 * len(OUTLET), self.town.depot.held.get("gravel", 0))
+        self.assertEqual(100 - 6 * len(here.OUTLET), self.town.depot.held.get("gravel", 0))
         self.assertEqual(60 - 2 * BANKS, self.town.depot.held.get("organic_waste", 0))
-        self.assertGreater(self.world.terrain.water, SPRING_LEVEL)
+        self.assertGreater(self.world.terrain.water, here.LEVEL - HOLDS)
         self.assertLessEqual({"spring", "outlet", "shores"}, self.world.missions.reached)
 
     def test_becomes_good(self):
@@ -140,7 +142,7 @@ class LakeTest(unittest.TestCase):
             self.world.terrain.water = 32.
             for mud in (.1, .4, .9):
                 self.lake.mud = mud
-                self.assertIn("%", growing(tr, self.town, *POND))
+                self.assertIn("%", growing(tr, self.town, *here.POND))
             self.world.terrain.water = -math.inf
 
     # --- taking down

@@ -8,7 +8,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.camera import Camera
-from mendlands.camp import HOME, solids
+from mendlands.camp import solids
+from mendlands.land import here
 from mendlands.model import World
 from mendlands.visit import ABOVE, CLOSE, Visit
 from mendlands.walker import Walker
@@ -40,7 +41,7 @@ class VisitTest(unittest.TestCase):
     def test_walks_at_random(self):
         """Wherever the visitor goes, there is a way back, and nothing solid is entered."""
         rng, circles = Random(4), solids()
-        for start in (HOME, (190., 380.), (425., 205.), (395., 320.)):
+        for start in (here.HOME, (190., 380.), (425., 205.), (395., 320.)):
             walker, yaw = Walker(*start), 0.
             walker.settle(self.town.paths)
             for n in range(1500):
@@ -64,7 +65,7 @@ class VisitTest(unittest.TestCase):
             self.assertLess(self.town.paths.far((visit.walker.x, visit.walker.z)), math.inf)
 
     def test_eyes_then_behind_then_above(self):
-        visit, camera = self.visit(*HOME)
+        visit, camera = self.visit(*here.HOME)
         ground = self.terrain.height(visit.walker.x, visit.walker.z)
         visit.update(Keys("w"), self.town, 1, 0, .1)
         self.assertAlmostEqual(1.62, visit.camera.eye[1] - ground, delta=.15)
@@ -83,8 +84,8 @@ class VisitTest(unittest.TestCase):
         town = world.settlement
         town.brush((90, 110), (90, 110), 60)
         visit = Visit()
-        visit.next_view(town, Camera(*HOME), ("agent", 1))
-        visit.next_view(town, Camera(*HOME), None)
+        visit.next_view(town, Camera(*here.HOME), ("agent", 1))
+        visit.next_view(town, Camera(*here.HOME), None)
         for _ in range(200):
             world.clock.tick += 1
             town.step(world.clock.minutes)

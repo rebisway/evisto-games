@@ -2,9 +2,9 @@
 import math
 
 from mendlands.game import Game, register
+from mendlands.land import here
 from mendlands.nature import flourish
-from mendlands.pollution import LEFT, SPOTS, WORST
-from mendlands.road import PIECES, SOFT
+from mendlands.pollution import LEFT, WORST
 
 register(ui)
 game = Game()
@@ -13,7 +13,7 @@ game.quality.watch = lambda *_: None
 town = game.world.settlement
 for item in town.items:
     item.gone |= item.ruin is None and math.dist((item.x, item.z), (90, 105)) < 40
-town.road.cleared, town.road.firm = set(range(20)), set(SOFT)
+town.road.cleared, town.road.firm = set(range(20)), set(here.ROAD_SOFT)
 town.build("market", 84., 104., math.pi)
 market = town.yard.places[-1]
 market.done = 999
@@ -25,7 +25,7 @@ soil.known.update(range(20))
 for number in (7, 13, 2, 3):
     if soil.risk[number] > WORST:
         soil.risk[number] *= LEFT
-        town.drop("soiled_earth", 16, *SPOTS[number])
+        town.drop("soiled_earth", 16, *here.SOILED_SPOTS[number])
     else:
         soil.fed.add(number)
 game.world.clock.paused = True

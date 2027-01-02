@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import math
 
-from .camp import DEPOT, HOME
+from .land import here
 from .stock import Stock
 
 # kg of each kind in 20 kg of mixed waste
@@ -27,6 +27,7 @@ PLANS = {"depot": Plan({}, 0, 250, (), 0, (3.2, 1.7)),
          "craft_shop": Plan({"scrap_wood": 60, "scrap_metal": 20}, 300, 500, ((-1.6, -.5, 1.9), (1.6, -.5, 1.9)), 2.6, (3., 2.)),
          "shelter": Plan({"scrap_wood": 40, "scrap_metal": 10}, 180, 0, tuple((x, z, 1.2) for x in (-.9, .9) for z in (-.9, .9)), 3., (2.1, 2.1)),
          "garden": Plan({"scrap_wood": 8, "organic_waste": 6}, 100, 40, tuple((x, 0, 2.3) for x in (-3.4, -1.2, 1.2, 3.4)), 3.6, (5., 2.5)),
+         "nursery": Plan({"scrap_wood": 35, "organic_waste": 10, "gravel": 8}, 180, 0, tuple((x, -.4, 1.5) for x in (-1.5, 0, 1.5)), 2.7, (2.9, 1.9)),
          "pen": Plan({"scrap_wood": 35, "scrap_metal": 6}, 180, 40, tuple((x, 0, 2.6) for x in (-2.2, 0, 2.2)), 4., (4.2, 3.2)),
          "solar": Plan({"scrap_glass": 30, "scrap_metal": 40}, 200, 0, ((-1.3, 0, 1.4), (1.3, 0, 1.4)), 2.7, (2.7, 1.6)),
          "market": Plan({"scrap_wood": 60, "gravel": 40, "scrap_metal": 20}, 300, 600, ((-1.9, -.7, 1.8), (0, -.7, 1.8), (1.9, -.7, 1.8)), 3., (3.3, 2.6)),
@@ -57,7 +58,7 @@ class Place(Stock):
 
     @property
     def front(self):
-        return HOME if self.kind == "depot" else self.at(0, self.plan.front)
+        return here.HOME if self.kind == "depot" else self.at(0, self.plan.front)
 
     @property
     def solid(self):
@@ -111,4 +112,4 @@ class Place(Stock):
 
 
 def first_depot(held):
-    return Place("depot", *DEPOT, held=held)
+    return Place("depot", *here.DEPOT, held=held)

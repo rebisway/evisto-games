@@ -1,9 +1,9 @@
 """What the inhabitants eat: a pot of vegetables is cooked on the fire, and everybody takes a portion three times a day."""
-from .camp import COOK
 from .chores import Cook
 from .clock import MINUTES_PER_TICK
 from .drinking import PARCHED, POT
 from .garden import CROP, YIELD
+from .land import here
 
 PORTION = .35           # kg of vegetables
 FIRST = 108.            # portions the founders bring: twelve days for three
@@ -19,8 +19,8 @@ ALERT = 3.              # days of food left when the player is told
 class Meals:
     def __init__(self, town):
         self.town = town
-        self.portions = FIRST
-        self.foreign = FIRST        # portions which the camp has not grown, eaten first
+        self.portions = FIRST * len(here.BEDS) / 3
+        self.foreign = self.portions        # portions which the camp has not grown, eaten first
         self.fed = 0.               # days in a row of a camp which lives on what it grows, and drinks enough
         self.cooking = False        # somebody brings vegetables to the fire
 

@@ -3,9 +3,10 @@ from array import array
 from functools import lru_cache
 import math
 
-from . import models_camp, models_excavator, models_giant, models_machines, models_plant
+from . import models_camp, models_excavator, models_forest, models_giant, models_machines, models_plant
+from .land import here
 from .machines import HEAP
-from .ruins import RUINS, SOLID
+from .ruins import SOLID, TREES
 from .shadows import SHADOW, ground_color
 from .shapes import THING
 from .terrain import SUN
@@ -17,7 +18,7 @@ LIFT = .06          # metres of a shadow above the ground
 SINK = .2           # metres a ruin may go down so that none of its feet hangs in the air
 STAGES = 6          # looks of a ruin while it is taken apart
 STEP, THIN = .8, .3 # metres between the points of a shadow, and of that of a thin thing
-MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant, models_camp, models_excavator) for name in SOLID if hasattr(module, name)}
+MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant, models_camp, models_excavator, models_forest) for name in SOLID if hasattr(module, name)}
 # parts which make the shadows: two points (x, height, z) and a half width
 CASTERS = {"crusher": (((0, 0, 0), (0, 7, 0), 3.),), "conveyor": (((0, 1, -13), (0, 9, 13), 1.3),), "heap": (((0, 0, 0), (0, 2.2, 0), 3.6),),
            "silos": (((-2.4, 0, -1.5), (-2.4, 9, -1.5), 2.), ((2.4, 0, -1.5), (2.4, 9, -1.5), 2.), ((-6, 1, 3.3), (3, 1, 5), 2.)),
@@ -26,7 +27,7 @@ CASTERS = {"crusher": (((0, 0, 0), (0, 7, 0), 3.),), "conveyor": (((0, 1, -13), 
            "rolls": (((0, 0, 0), (0, 2, 0), 1.8),), "drums": (((0, .5, 0), (0, 3.4, 0), 2.4), ((5.6, .5, 1.8), (5.6, 3.4, 1.8), 2.3)),
            "bucket_wheel": (((0, 0, -2), (0, 0, 2), 5.), ((0, 0, 0), (0, 6, -2), 4.), ((0, 4, 3), (0, 4, 22), 1.4), ((1.7, 1, 24), (1.7, 8, 24), 1.8), ((0, 7, -5), (0, 9, -17), 1.9),
                             ((0, 6, 0), (0, 19, -1.5), 1.6)),
-           "office": (((0, 0, 0), (0, 5, 0), 4.6),), "dead_tree": (((0, 0, 0), (0, 4.4, 0), .30), ((0, 2.7, 0), (-.7, 4.2, -1.3), .20), ((0, 2.1, 0), (1.2, 3.1, .9), .20), ((0, 3.3, 0), (-1.2, 4.2, .7), .18), ((0, 3.7, 0), (.9, 5., -.7), .18), ((0, 4.2, 0), (.2, 5.6, .5), .17)), "old_pump": (((0, 0, -.6), (0, 0, 1.2), .5), ((0, 0, -.25), (0, .95, -.25), .30)), "workshop": (((0, 1, -5), (0, 3, 5), 6.5),)}
+           "office": (((0, 0, 0), (0, 5, 0), 4.6),), "burnt_tree": (((0, 0, 0), (0, 6.8, 0), .22), ((0, 1.6, 0), (0, 5.2, 0), .55)), "sawmill": (((-2.6, 3., 0), (2.6, 3., 0), 2.2), ((-2., .5, -3.3), (1.4, .5, -3.3), .7)), "dead_tree": (((0, 0, 0), (0, 4.4, 0), .30), ((0, 2.7, 0), (-.7, 4.2, -1.3), .20), ((0, 2.1, 0), (1.2, 3.1, .9), .20), ((0, 3.3, 0), (-1.2, 4.2, .7), .18), ((0, 3.7, 0), (.9, 5., -.7), .18), ((0, 4.2, 0), (.2, 5.6, .5), .17)), "old_pump": (((0, 0, -.6), (0, 0, 1.2), .5), ((0, 0, -.25), (0, .95, -.25), .30)), "workshop": (((0, 1, -5), (0, 3, 5), 6.5),)}
 
 
 class RuinView:
@@ -40,7 +41,7 @@ class RuinView:
     def visible(self, things, ui, town, camera, sees):
         """[(element of scene3d, what its copy is)] of the ruins which may be in the picture."""
         found, terrain = [], town.terrain
-        for number, (ruin, kg, whole) in enumerate(zip(RUINS, town.holding, town.whole)):
+        for number, (ruin, kg, whole) in enumerate(zip(here.RUINS, town.holding, town.whole)):
             stage = math.ceil(STAGES * kg / whole) if whole else STAGES
             if number in town.machines.heaps:
                 stage = math.ceil(STAGES * town.machines.heaps[number] / HEAP)
@@ -60,7 +61,7 @@ class RuinView:
 
     def clean(self, things, ui, town):
         """Forget the meshes of the stages which are over."""
-        used = {f"{ruin.kind}@{math.ceil(STAGES * kg / whole)}" for ruin, kg, whole in zip(RUINS, town.holding, town.whole) if whole} | {f"heap@{n}" for n in range(1, STAGES)}
+        used = {f"{ruin.kind}@{math.ceil(STAGES * kg / whole)}" for ruin, kg, whole in zip(here.RUINS, town.holding, town.whole) if whole} | {f"heap@{n}" for n in range(1, STAGES)}
         for name in [name for name in things.meshes if "@" in name and name.split(" ")[0] not in used]:
             ui.mesh_release(things.meshes.pop(name))
 
@@ -83,7 +84,7 @@ class RuinView:
 def ground_shadow(terrain, ruin, share=1.):
     """Piece of ground under the shadows of all the parts, in metres of the map, `share` being what is left of their height. They make a single mesh: one drawn over
     another would hide it. The first uv is 0 where the shadow is full, 1 at its edge."""
-    parts, step = [], THIN if ruin.kind in ("dead_tree", "old_pump") else STEP
+    parts, step = [], THIN if ruin.kind in (*TREES, "old_pump") else STEP
     for *ends, wide in CASTERS[ruin.kind]:
         flat = []
         for x, y, z in ends:
