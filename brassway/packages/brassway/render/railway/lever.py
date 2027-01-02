@@ -3,15 +3,16 @@ import math
 
 from ...sim.aim import LEVER
 from ...sim.level import COLORS
-from .meshes import box, lit
+from .meshes import lit
+from .parts import lever_arm, lever_base
 
 LEAN = 0.09                 # turns of the lever away from upright
 
 
 class LeverView:
     def __init__(self, ui):
-        self.base = box(ui, 0.4, 0.18, 0.5)
-        self.arm = box(ui, 0.06, 0.95, 0.06)
+        self.base = lever_base(ui)
+        self.arm = lever_arm(ui)
         self.knob = ui.mesh_shape("sphere", 0.09)
 
     def draws(self, rail, target):

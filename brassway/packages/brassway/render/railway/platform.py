@@ -3,7 +3,8 @@ from ...physics.platform import platform
 from ...sim.aim import CALLS, CONTROLS
 from ...sim.level import COLORS
 from ...sim.lift import Lift
-from .meshes import GAUGE, STEEL, box, lit
+from .meshes import GAUGE, STEEL, lit
+from .parts import block, call_head, handle, planks, rail_bar, upright
 from .profile import rail
 
 BAR = 0.08                  # thickness of the bars of gates and railings
@@ -12,20 +13,21 @@ BAR = 0.08                  # thickness of the bars of gates and railings
 class PlatformView:
     def __init__(self, ui, track):
         # The platform: floor and post have the sizes of their colliders, gates and railings are
-        # drawn open, as two bars and two uprights, so that the wagon stays visible through them
+        # drawn open, as two round bars and two balusters, so that the wagon stays visible through them
         self.parts, self.bars = {}, {}
         for name, (size, _) in platform(Lift(), 0.).items():
-            if name in ("deck", "post"):
-                self.parts[name] = box(ui, *size)
+            if name == "deck":
+                self.parts[name] = planks(ui, *size, 12)
+            elif name == "post":
+                self.parts[name] = block(ui, *size, 0.05)
             else:
                 wide, high, deep = size
-                bar = box(ui, wide, BAR, deep) if wide > deep else box(ui, BAR, BAR, deep)
-                self.bars[name] = bar, box(ui, BAR, high, BAR), size
+                self.bars[name] = rail_bar(ui, max(wide, deep), wide > deep), upright(ui, high), size
         deck = track.edges["deck"]
         self.deck_rail = rail(ui, deck.length)
         self.deck_middle = deck.pose(deck.length / 2)[0]
-        self.handle = box(ui, 0.14, 0.14, 0.14)
-        self.call_head = box(ui, 0.22, 0.25, 0.22)
+        self.handle = handle(ui)
+        self.call_head = call_head(ui)
 
     def draws(self, lift, target, alpha):
         height = lift.at(alpha)

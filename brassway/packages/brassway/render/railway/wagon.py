@@ -5,20 +5,20 @@ from ...sim.aim import BRAKE_AT, STEP_BOXES
 from ...sim.level import COLORS
 from ...sim.rail import LENGTH, WHEELBASE, WIDTH
 from .gondola import fittings, wood
-from .meshes import GAUGE, STEEL, box, lit, shifted
+from .meshes import GAUGE, STEEL, lit, shifted
+from .parts import bench, chassis, end_beam, grip, planks, post, step, wheelset
 
 
 class WagonView:
     def __init__(self, ui):
-        self.deck = box(ui, WIDTH, 0.14, LENGTH)
-        self.frame = box(ui, 0.7, 0.14, LENGTH - 0.2)
-        self.board = box(ui, WIDTH, 0.14, 0.08)
-        self.wheel = ui.mesh_shape("cylinder", 0.17, 0.09)
-        self.post = box(ui, 0.06, 0.52, 0.06)
-        self.grip = box(ui, 0.28, 0.07, 0.07)
-        self.tread = box(ui, 0.22, 0.06, 0.6)
-        self.bench = box(ui, 0.55, 0.1, 0.3)
-        self.bench_leg = box(ui, 0.45, 0.12, 0.08)
+        self.deck = planks(ui, WIDTH, 0.14, LENGTH, 7)
+        self.frame = chassis(ui, LENGTH - 0.2, WHEELBASE)
+        self.board = end_beam(ui, WIDTH)
+        self.wheels = wheelset(ui, GAUGE)
+        self.post = post(ui, 0.52)
+        self.grip = grip(ui, 0.28)
+        self.treads = [step(ui, -1 if low[0] > 0 else 1) for low, _ in STEP_BOXES]
+        self.bench = bench(ui)
         self.gondola, self.fittings = wood(ui), fittings(ui)
 
     def draws(self, rail, target, alpha):
@@ -33,13 +33,11 @@ class WagonView:
         yield part(self.deck, body, 0, 0.47, 0)
         for end in (-1, 1):
             yield part(self.board, COLORS["teal"], 0, 0.61, end * (LENGTH / 2 - 0.04))
-            for side in (-GAUGE / 2, GAUGE / 2):
-                yield part(self.wheel, STEEL, side, 0.25, end * WHEELBASE / 2, (turn, 0, 0.25))
-        for low, high in STEP_BOXES:
-            yield part(self.tread, lit(COLORS["brass"]) if target == "step" else COLORS["brass"], (low[0] + high[0]) / 2, 0.22, 0)
+            yield part(self.wheels, STEEL, 0, 0.26, end * WHEELBASE / 2)
+        for tread, (low, high) in zip(self.treads, STEP_BOXES):
+            yield part(tread, lit(COLORS["brass"]) if target == "step" else COLORS["brass"], (low[0] + high[0]) / 2, 0.22, 0)
         yield part(self.gondola, body, 0, 0, 0)
         yield part(self.fittings, COLORS["brass"], 0, 0, 0)
-        yield part(self.bench_leg, COLORS["iron"], 0, 0.6, -0.08)
         yield part(self.bench, COLORS["brick"], 0, 0.7, -0.08)
         side, ahead = BRAKE_AT
         yield part(self.post, lit(COLORS["iron"]) if target == "brake" else COLORS["iron"], side, 0.8, ahead)

@@ -34,3 +34,13 @@ shot {out}/houses.png
 set test.player.place "-0.9 0.9 8 25 -38"
 wait 30
 shot {out}/rails.png
+# The moving parts from near by: wagon, lever and lift
+set test.player.place "1.7 0.9 3.3 -49 -33"
+wait 30
+shot {out}/wagon.png
+set test.player.place "-0.3 0.9 6.7 -38 -45"
+wait 30
+shot {out}/lever.png
+set test.player.place "1.2 0.9 25.6 -15 -14"
+wait 30
+shot {out}/lift.png
