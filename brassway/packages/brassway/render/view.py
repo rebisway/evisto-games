@@ -5,10 +5,11 @@ from .effects import Steam
 from .shader import IMAGES, SHADER, SUN
 from .props import Props
 from .railway import RailView
+from .geometry import SECTOR
 from ..scenery import build
 from ..physics.body import WORLD
 
-FINE = 45.                  # metres: small parts of the sectors further than this are not drawn
+FINE = 24.                  # metres: small parts of the sectors further than this are not drawn
 FOV = 65                    # degrees, from bottom to top
 SKY = "#B9CBD4"
 PICTURE = "@brassway.view"
@@ -22,15 +23,22 @@ class View:
     def build(self, ui):
         """The static district as one mesh per material, colour and zone, then what moves."""
         self.draws = build().upload(ui)
+        shadows = [draw for draw, sector in build(coarse=True).upload(ui)
+                   if draw.get("shadow", True) and not draw["color"][7:]]
         for draw, _ in self.draws:
             if draw["color"][7:]:           # see-through: drawn last and casts no shadow
                 draw["blend"] = True
+            draw["shadow"] = False
+        # The shadows come from the lighter twin, which is never shown
+        self.draws += [({**draw, "shown": False}, None) for draw in shadows]
         self.props, self.steam = Props(ui, WORLD), Steam(ui)
 
     def district(self, eye):
         """The static draws seen from `eye`, which the shader also needs for its level of detail."""
         for draw, sector in self.draws:
-            if sector is None or math.dist(sector, (eye[0], eye[2])) < FINE:
+            # Distance to the nearest point of the sector
+            if sector is None or math.hypot(*(max(abs(c - e) - SECTOR / 2, 0.)
+                                              for c, e in zip(sector, (eye[0], eye[2])))) < FINE:
                 draw["params"] = (draw["params"][0], *eye)
                 yield draw
 

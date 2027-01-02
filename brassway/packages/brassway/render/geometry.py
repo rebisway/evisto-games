@@ -36,7 +36,8 @@ def frame(axis):
 
 
 class Builder:
-    def __init__(self):
+    def __init__(self, coarse=False):
+        self.coarse = coarse    # a lighter twin, lying within the detailed shapes: it casts their shadows
         self.batches = {}       # (material, colour, zone) -> vertices
         self.zone = ""          # "": near structure; "far": backdrop; "fine": small parts, hidden from afar
 
@@ -84,6 +85,10 @@ class Builder:
         """An upright block whose edges are all cut at 45 degrees."""
         (x0, y0, z0), (x1, y1, z1) = low, high
         bevel = min(bevel, (x1 - x0) / 3, (y1 - y0) / 3, (z1 - z0) / 3)
+        if self.coarse:         # a plain block, drawn in so as not to shade the cut edges
+            inset = 0.6 * bevel
+            self.box(tuple(v + inset for v in low), tuple(v - inset for v in high), material, color)
+            return
 
         def ring(y, inset):
             a, b, c, d = x0 + inset, x1 - inset, z0 + inset, z1 - inset
@@ -158,6 +163,8 @@ class Builder:
 
     def lathe(self, base, axis, profile, material, color, sides=12):
         """Solid of revolution: `profile` is (distance along the axis, radius), from one end to the other."""
+        if self.coarse:
+            sides = max(4, sides // 2)
         axis = unit(axis)
         u, v = frame(axis)
         around = [(math.cos(math.tau * i / sides), math.sin(math.tau * i / sides)) for i in range(sides + 1)]
@@ -177,12 +184,14 @@ class Builder:
         self.lathe(base, axis, ((0., 0.), (0., radius), (length, radius), (length, 0.)), material, color, sides)
 
     def ball(self, centre, radius, material, color, sides=10):
-        steps = max(4, sides // 2)
+        steps = max(3, sides // 4) if self.coarse else max(4, sides // 2)
         profile = [(-radius * math.cos(math.pi * i / steps), radius * math.sin(math.pi * i / steps))
                    for i in range(steps + 1)]
         self.lathe(centre, (0., 1., 0.), profile, material, color, sides)
 
     def ring(self, centre, axis, radius, thick, material, color, sides=20):
+        if self.coarse:
+            sides = max(6, sides // 2)
         u, v = frame(axis)
         points = [add(add(centre, u, radius * math.cos(math.tau * i / sides)), v, radius * math.sin(math.tau * i / sides))
                   for i in range(sides + 1)]

@@ -9,8 +9,9 @@ from .train import locomotive
 from .walls import walls
 
 
-def build():
-    builder = Builder()
+def build(coarse=False):
+    """`coarse`: the lighter twin which casts the shadows."""
+    builder = Builder(coarse=coarse)
     for part in (shell, station, locomotive, lift_tower, factory, walls, town):
         part(builder)
     return builder
