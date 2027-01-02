@@ -126,8 +126,8 @@ def draw_menu(ui):
     ui.label(tr("Six worlds, one Heart  |  Worlds awake: {0}/6",len(passages.awake(ui,PLOTS,SCENARIO_INFO))),(800,539),"#9bbab6",1.1)
     chosen = None
     for index,(title,scenario) in enumerate(MENU_ENTRIES):
-        two = len(MENU_ENTRIES)>4
-        x,y = 800+(index%2*660-330)*two,472-(index//2 if two else index)*86
+        column,row = divmod(index,(len(MENU_ENTRIES)+1)//2) if len(MENU_ENTRIES)>4 else (.5,index)
+        x,y = 800+column*660-330,472-row*86
         over = scenario and pointer is not None and abs(pointer[0]-x)<300 and abs(pointer[1]-y)<36
         ui.polygon(((x-300,y-36),(x+300,y-36),(x+300,y+36),(x-300,y+36)),
                    fill="#2b4952" if over else "#1c303c",color="#eed39a" if over else "#345460")
