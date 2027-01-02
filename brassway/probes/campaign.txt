@@ -1,0 +1,16 @@
+# Campaign: the guide pennant over the first objective, then the notebook. From application\:
+#   python tools/bridge.py ../games/brassway/probes/campaign.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+set test.player.place "0.5 0.9 0.5 20 5"
+wait 90
+expect test.mission 01_01
+shot {out}/cp_guide.png
+holdkeys c
+wait 4
+holdkeys
+wait 10
+shot {out}/cp_book.png

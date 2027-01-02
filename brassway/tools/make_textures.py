@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from buttons import interface
 from panorama import panorama
 from surfaces import cobbles, courses, metal, planks, slates
 
@@ -18,6 +19,7 @@ def main():
     atlas = np.vstack([np.hstack([stone, planks()]), np.hstack([metal(), slates()])])
     Image.fromarray(atlas).save(OUT / "surfaces.png")
     panorama().save(OUT / "panorama.png")
+    interface(OUT)
 
 
 if __name__ == "__main__":

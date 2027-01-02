@@ -6,9 +6,13 @@ at `height`, with its gates.
 """
 import math
 
+from .build.assembly import Assembly
 from .clock import FixedClock
 from .level import EYE, HEIGHT, SPAWN
+from .level import zone
 from .lift_control import LiftControl
+from .mission.campaign import Campaign
+from .mission.gauge import Survey
 from .player import Player
 from .rail import Rail
 from .ride import PARK, Ride
@@ -23,6 +27,10 @@ class Simulation(Riding, LiftControl):
         self.clock = FixedClock()
         self.player = Player()
         self.rail = Rail()
+        self.assembly = Assembly()
+        self.survey = Survey()
+        self.campaign = Campaign()
+        self.completed = ""     # mission just completed, until read
         self.ticks = 0          # steps simulated since the beginning
         self.paused = False
         self.ride = None        # Ride while the walker gets on, sits in or gets off the wagon
@@ -58,6 +66,7 @@ class Simulation(Riding, LiftControl):
 
     def step(self, body=None, velocity=(0., 0., 0.), push=0):
         self.ticks += 1
+        self.completed = self.campaign.update(self) or self.completed
         lift, ride = self.rail.lift, self.ride
         riding = not ride and lift.on_platform(self.player.position)
         heading = self.rail.pose()[1]
@@ -79,6 +88,7 @@ class Simulation(Riding, LiftControl):
             position, grounded = (position[0], lift.height + HEIGHT / 2, position[2]), True
             body.place(position)
         self.player.moved(position, grounded)
+        self.survey.visit(zone(position))
         if self.player.position[1] < LOWEST:
             body.place(SPAWN)
             self.player.place(SPAWN)
@@ -86,7 +96,8 @@ class Simulation(Riding, LiftControl):
     def state(self):
         player = self.player
         return {"schema": SCHEMA, "ticks": self.ticks, "paused": self.paused, "rail": self.rail.state(),
-                "ride": self.ride and self.ride.state(),
+                "ride": self.ride and self.ride.state(), "build": self.assembly.state(),
+                "survey": self.survey.state(), "campaign": self.campaign.state(),
                 "player": {"position": list(player.position), "yaw": player.yaw, "pitch": player.pitch}}
 
     def restore(self, state):
@@ -100,7 +111,11 @@ class Simulation(Riding, LiftControl):
         rail = Rail(self.rail.track)
         rail.restore(state["rail"])
         ride = Ride.restore(state["ride"]) if state.get("ride") else None
+        assembly = Assembly.restore(state.get("build", []))
+        survey = Survey.restore(state.get("survey", {}))
+        campaign = Campaign.restore(state.get("campaign"))
         self.ticks, self.paused, self.clock.left = ticks, paused, 0.
-        self.rail, self.ride = rail, ride
+        self.rail, self.ride, self.assembly, self.survey = rail, ride, assembly, survey
+        self.campaign = campaign
         self.player.place(position)
         self.player.yaw, self.player.pitch = yaw, pitch

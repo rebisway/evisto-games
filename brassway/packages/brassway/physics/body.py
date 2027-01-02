@@ -1,10 +1,11 @@
 """Physics of the district: static colliders, the walker, the wagon and the lift, stepped by the simulation."""
 import math
 
-from ..sim.aim import LEVER
+from ..sim.aim import BOILER_BOX, LEVER
+from ..sim.build.parts import CHASSIS
 from ..sim.level import BOXES, HEIGHT, RADIUS, STEP_UP
 from ..sim.rail import LENGTH, TALL, WIDTH
-from . import props
+from . import cart, engine, props, winch
 from .platform import platform
 
 WORLD, WALKER, WAGON = "brassway", "walker", "wagon"
@@ -40,6 +41,15 @@ class Body:
         ui.physics_spawn(WORLD, WAGON, ("box", WIDTH, TALL, LENGTH), [(*at, 1, *turn)], motion="kinematic")
         for name, (size, centre) in platform(self.lift, self.lift.height).items():
             ui.physics_spawn(WORLD, name, ("box", *size), [centre], motion="kinematic")
+        # The chassis being built stops the walker; it waits under the ground until placed
+        ui.physics_spawn(WORLD, "build", ("box", *CHASSIS.size), [(0., -20., 0.)], motion="kinematic")
+        # The boiler stops the walker; the parts of the engine and of the winch are moving bodies
+        low, high = BOILER_BOX
+        ui.physics_spawn(WORLD, "boiler", ("box", *(b - a for a, b in zip(low, high))),
+                         [tuple((a + b) / 2 for a, b in zip(low, high))], motion="static")
+        engine.spawn(ui, WORLD)
+        winch.spawn(ui, WORLD)
+        cart.spawn(ui, WORLD)
         props.spawn(ui, WORLD)
         ui.physics_character(WORLD, WALKER, at=position, radius=RADIUS, height=HEIGHT, step=STEP_UP)
 
@@ -51,7 +61,19 @@ class Body:
     def place(self, position):
         self.ui.physics_set(WORLD, WALKER, at=position, velocity=(0, 0, 0))
 
+    def built(self, assembly):
+        """Moves the collider of the building site to what stands there."""
+        at, turn = (0., -20., 0.), (0., 0., 0., 1.)
+        for instance in assembly.instances.values():
+            if instance.part == CHASSIS.id:
+                x, y, z, quarters = instance.pose
+                half = quarters * math.pi / 4
+                at, turn = (x, y + CHASSIS.size[1] / 2, z), (0., math.sin(half), 0., math.cos(half))
+        self.ui.physics_set(WORLD, "build", at=at, turn=turn)
+
     def carry(self, pose, height):
+        winch.follow(self.ui, WORLD, self.lift)
+        engine.follow(self.ui, WORLD, self.lift)
         at, turn = raised(pose)
         self.ui.physics_set(WORLD, WAGON, at=at, turn=turn)
         for name, (_, centre) in platform(self.lift, height).items():

@@ -1,0 +1,47 @@
+# The winch of the goods lift, fitted and run. From application\:
+#   python tools/bridge.py ../games/brassway/probes/winch.txt ../games/evo/brassway.evo
+open {project}
+scripts allow
+lang fr-fr
+present
+wait 120
+set test.steam.ready 1
+set test.player.place "-4.3 0.9 25.6 0.0 -27.8"
+wait 30
+expect test.target winch
+shot {out}/winch_bare.png
+holdkeys e
+wait 4
+holdkeys
+wait 4
+holdkeys e
+wait 4
+holdkeys
+wait 4
+holdkeys e
+wait 4
+holdkeys
+wait 4
+holdkeys e
+wait 4
+holdkeys
+wait 4
+expect test.winch.parts 4
+wait 60
+shot {out}/winch_low.png
+set test.player.place "-2.45 0.9 26.8 0 -26"
+wait 10
+set test.player.place "-2.45 5.4 33.6 180 -26"
+wait 30
+expect test.target call_high
+holdkeys e
+wait 4
+holdkeys
+wait 4
+wait 20
+expect test.lift.state up
+wait 600
+expect test.lift.floor high
+set test.player.place "-3.2 0.9 25.2 -24.6 -15.9"
+wait 30
+shot {out}/winch_run.png

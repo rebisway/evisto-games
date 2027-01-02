@@ -1,15 +1,16 @@
 """One frame of the game: player commands, simulation steps, then what is shown."""
 import math
 
-from ..physics.body import Body
+from ..physics import guide
+from ..physics.body import WORLD, Body
 from ..render.view import View
 from ..sim.level import SPAWN
 from ..sim.player import BACK, FORWARD, KEYS, LEFT, RIGHT, RUN_KEY, TURN_LEFT, TURN_RIGHT, axis
 from ..sim.simulation import Simulation
 from ..texts import translator
-from . import channels, hud, session, title
+from . import building, channels, hud, session, title
 from .menu import Menu
-from .controls import ACT, LIFT, interact
+from .controls import ACT, LIFT, NOTEBOOK, interact
 
 MOUSE = 2.2             # radians for a mouse move as wide as the view
 TURN = 1.9              # radians per second with the keys
@@ -17,9 +18,19 @@ SAVE, LOAD = "k", "l"   # F5 and F6 are reserved by Evisto
 VIEW_HEIGHT = 695       # height units of scene3d, the whole widget
 
 
+def new_game():
+    """A new campaign: the goods lift is out of service, its winch is to be fitted."""
+    simulation = Simulation()
+    simulation.rail.lift.winch.fitted.clear()
+    simulation.rail.freight.required = True
+    simulation.rail.lift.winch.boiler.required = True
+    return simulation
+
+
 class Game:
     def __init__(self):
-        self.simulation = Simulation()
+        self.simulation = new_game()
+        self.building = building.Building()
         self.view = View()
         self.captured = False       # the mouse turns the view
         self.button = False         # left button held while captured
@@ -30,6 +41,13 @@ class Game:
         self.eye, self.jump = None, 0.      # eye shown on the last frame, largest move seen
         self.status, self.version = "", 0   # outcome of the last save or load
         self.menu = Menu()
+        self.notebook = self.noting = False     # the notebook is open, its key held
+        self.reading, self.refusal = None, ""    # part of the gauge aimed at, why it does not move
+        self.pushing = None                     # part the gauge is pushed by
+        self.winching = set()                   # keys of the winch held on the last frame
+        self.guided = None                      # point the guide hangs over
+        self.strapping = self.carting = False   # strap key held, cart being pushed
+        self.shoeing = False                    # brake key of the cart held
         self.asked = False          # whether a saved game was looked for since the title opened
 
     def draw(self, ui):
@@ -38,7 +56,7 @@ class Game:
             menu.saved, self.asked = session.exists(ui), True
         # Escape is only kept while it has a use here, so that it can still leave the talk
         ui.capture_keys(keys=menu.keys() if menu.screen else
-                        [*KEYS, "p", ACT, LIFT, SAVE, LOAD, *(["escape"] if self.captured else [])])
+                        [*KEYS, "p", ACT, LIFT, SAVE, LOAD, *building.KEYS, NOTEBOOK, *(["escape"] if self.captured else [])])
         if not menu.screen:
             if ui.key("p") or ui.key("escape"):
                 menu.open("pause")
@@ -66,11 +84,27 @@ class Game:
         if simulation.ride:
             # Forward works the wagon towards where the rider looks
             push = ahead if math.cos(player.yaw - simulation.rail.pose()[1]) >= 0 else -ahead
+        if self.pushing and not self.refusal:
+            # The push carries the walker along: no key but the action is needed
+            velocity = simulation.survey.follow(simulation.assembly, player.position)
+        if self.carting:
+            # The one pushing keeps behind the handle
+            x, z, yaw = simulation.rail.freight.cart
+            dx = x - 1.15 * math.sin(yaw) - player.position[0]
+            dz = z - 1.15 * math.cos(yaw) - player.position[2]
+            share = min(3., 2.4 / math.hypot(dx, dz)) if dx or dz else 0.
+            velocity = dx * share, 0., dz * share
+        body.built(simulation.assembly)
         simulation.advance(dt, body, velocity, push)
 
+        step = simulation.campaign.next
+        self.guided = guide.move(ui, WORLD, step and step.goal, self.guided)
+        if simulation.completed:
+            simulation.rail.say("done_" + simulation.completed, 600)
+            simulation.completed = ""
         tr = translator(ui.lang)
         camera = title.camera(ui.time()) if "title" in (menu.screen, menu.screen == "help" and menu.back) else None
-        self.view.draw(ui, simulation, self.target, VIEW_HEIGHT, camera, bool(menu.screen))
+        self.view.draw(ui, simulation, self.target, VIEW_HEIGHT, camera, bool(menu.screen), self.building.ghost)
         # Must follow the view: a click in it starts the capture
         moves = ui.capture_mouse(not menu.screen)
         lost = self.captured and moves is None
@@ -84,7 +118,7 @@ class Game:
         else:
             if lost:                    # Escape or another window took the mouse back
                 menu.open("pause")
-            hud.overlay(ui, tr, simulation, self.captured, self.target)
+            hud.overlay(ui, tr, simulation, self.captured, self.target, self.building, self)
         channels.publish(self, ui)
 
     def choose(self, ui, name):
@@ -113,9 +147,12 @@ class Game:
 
     def restart(self, ui):
         """A new game from the spawn point."""
-        self.simulation = simulation = Simulation()
+        self.simulation = simulation = new_game()
+        self.building = building.Building()
         body = Body(ui, simulation.rail.lift)
         body.ensure(SPAWN, simulation.rail.pose())
         body.carry(simulation.rail.pose(), simulation.rail.lift.height)
         body.place(SPAWN)
         self.eye, self.jump, self.target, self.status = None, 0., "", ""
+        self.notebook, self.reading, self.refusal = False, None, ""
+        self.pushing = None

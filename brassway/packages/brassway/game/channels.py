@@ -2,6 +2,7 @@
 import math
 
 from ..sim.level import zone
+from ..sim.mission import gauge
 
 # Channels read by the bridge test scripts
 CHANNELS = {
@@ -12,16 +13,27 @@ CHANNELS = {
     "test.wagon.x": "number", "test.wagon.y": "number", "test.wagon.z": "number", "test.wagon.speed": "number", "test.wagon.braked": "switch",
     "test.lift.floor": "note", "test.lift.state": "note", "test.lift.height": "number", "test.lift.locked": "switch",
     "test.cargo.location": "note",
+    "test.winch.parts": "number",
+    "test.steam.pressure": "number", "test.steam.running": "switch",
+    "test.cart.x": "number", "test.cart.z": "number", "test.nacelle": "note", "test.chocked": "switch", "test.cart.braked": "switch",
     "test.player.vehicle": "note", "test.player.seat": "note",
     "test.camera.x": "number", "test.camera.y": "number", "test.camera.z": "number",
     "test.camera.jump": "number",       # largest move of the eye between two frames since the last placement
     "test.menu": "note",
+    "test.build.on": "switch", "test.build.part": "note", "test.build.count": "number",
+    "test.build.reason": "note",
+    "test.gauge.z": "number", "test.gauge.missing": "note", "test.notes": "number",
+    "test.mission": "note",
     "test.save.status": "note", "test.save.version": "number",     # outcome of the last save or load
 }
 # Written by test scripts to put the walker somewhere: "x y z yaw pitch", angles in degrees
 PLACE = "test.player.place"
 # Written by test scripts to turn the view without moving, also while riding: "yaw pitch", in degrees
 LOOK = "test.player.look"
+# Written by test scripts to mount the whole winch
+FIT = "test.winch.fit"
+# Written by test scripts to do without firing the boiler
+STEAM = "test.steam.ready"
 
 
 def register(ui):
@@ -29,10 +41,19 @@ def register(ui):
         ui.register(name, "out", kind=kind)
     ui.register(PLACE, "in", kind="note")
     ui.register(LOOK, "in", kind="note")
+    ui.register(FIT, "in", kind="note")
+    ui.register(STEAM, "in", kind="note")
 
 
 def obey(game, ui, body):
     """Applies each test order once. True if the walker was put somewhere."""
+    if ui.shared.get(FIT):
+        ui.shared[FIT] = ""
+        while game.simulation.rail.lift.winch.fit():
+            pass
+    if ui.shared.get(STEAM):
+        ui.shared[STEAM] = ""
+        game.simulation.rail.lift.winch.boiler.required = False
     turn = ui.shared.get(LOOK)
     if turn:
         ui.shared[LOOK] = ""
@@ -82,7 +103,23 @@ def publish(game, ui):
     ui.shared["test.lift.height"] = round(rail.lift.height, 2)
     ui.shared["test.lift.locked"] = rail.lift.locked
     ui.shared["test.cargo.location"] = rail.cargo
+    ui.shared["test.winch.parts"] = len(rail.lift.winch.fitted)
+    ui.shared["test.steam.pressure"] = round(rail.lift.winch.boiler.pressure, 2)
+    ui.shared["test.steam.running"] = rail.lift.winch.boiler.running
+    ui.shared["test.cart.x"], ui.shared["test.cart.z"] = (round(v, 2) for v in rail.freight.cart[:2])
+    ui.shared["test.cart.braked"] = rail.freight.braked
+    ui.shared["test.nacelle"] = rail.freight.nacelle
+    ui.shared["test.chocked"] = rail.freight.chocked
     ui.shared["test.menu"] = game.menu.screen
+    ui.shared["test.build.on"] = game.building.on
+    ui.shared["test.build.part"] = game.building.part
+    ui.shared["test.build.count"] = len(simulation.assembly.instances)
+    ui.shared["test.gauge.z"] = round(next((i.pose[2] for i in simulation.assembly.instances.values()
+                                           if i.part == "chassis"), 0.), 2)
+    ui.shared["test.gauge.missing"] = gauge.missing(simulation.assembly)
+    ui.shared["test.notes"] = len(simulation.survey.notes)
+    ui.shared["test.build.reason"] = game.building.ghost.reason if game.building.ghost else ""
+    ui.shared["test.mission"] = simulation.campaign.mission[0]
     ui.shared["test.save.status"] = game.status
     ui.shared["test.save.version"] = game.version
     ride = simulation.ride
