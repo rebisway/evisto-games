@@ -3,12 +3,14 @@ from array import array
 import math
 from random import Random
 
-from . import models_animals as models, models_lake
+from . import models_animals as models
+from .animals_mesh import AnimalMeshes
+from .flora import animal
 from .land import here
 from .models_pen import RACK, TROUGH
-from .models_animals import DEER_HIP, DEER_LEGS, DEER_NECK, FOX_HIP, FOX_LEGS, FOX_NECK, WING
 from .nature import LIVING
 from .pond import LONG, WIDE, depth
+from .shader_animals import FLY, HOP, STILL, SWIM, WALK, color, parameters
 from .shapes import THING
 from .turns import pitch, product, yaw
 
@@ -18,8 +20,15 @@ SHY = {"rabbits": 28., "deer": 60., "foxes": 45.}     # metres they keep from th
 ROAM = {"rabbits": 9., "deer": 26., "birds": 24., "foxes": 34.}       # metres around their home
 STILL = {"rabbits": 7., "deer": 16., "birds": 9., "foxes": 11.}       # seconds from one place to the next, more or less
 PACE = {"rabbits": 2.6, "deer": 1.25, "birds": 6.5, "foxes": 1.9}     # metres a second
-HOP, STRIDE, TROT = .55, 1.15, .62     # metres of a jump, and of two steps of a deer and of a fox
+JUMP, STRIDE, TROT = .55, 1.15, .62     # metres of a jump, and of two steps of a deer and of a fox
+FINE = 9., 34.              # metres from the eye from which an animal of size 1 gets simpler
+OWN = {"rabbits": "rabbit", "foxes": "fox", "birds": "thrush", "fish": "trout"}      # mesh of those which hold their own role
+LARGE = {"stag": 1.30, "gazelle": .92, "goat": .90, "lynx": 1.25, "genet": .95, "hare": 1.15, "coypu": 1.25, "warthog": 1.20, "jay": 1.15, "hoopoe": 1.05, "kingfisher": .85, "weaver": .80}     # size of each, against the one whose role it has
+LOW_JUMPS = {"warthog": .03, "coypu": .03}      # metres of the jump of those which walk instead
+GRAZES = {"goat": 1.20, "stag": 1.50}        # radians its neck goes down to graze, for those whose neck is not that of a roe deer
+TROTS = "warthog", "coypu"  # the same
 SHADOWS = {"rabbits": "rabbit", "deer": "deer", "foxes": "fox"}
+HEAVY = "deer", "stag", "gazelle", "goat", "warthog"       # the others are small: simpler from nearer
 FLAP = 34.              # radians a second
 WIDE_RANGING = "deer", "foxes"  # which go anywhere on the living ground
 EDGE = .06, .42         # life of the ground where the grass is short enough for the small ones to be seen
@@ -36,6 +45,7 @@ def turn_of(a, b):
 
 class AnimalsView:
     def __init__(self):
+        self.meshes = AnimalMeshes()
         self.forget()
 
     def forget(self):
@@ -49,7 +59,8 @@ class AnimalsView:
         self.town, self.terrain, self.time = town, town.terrain, things.time
         if self.version != town.nature.version:
             self.version, self.living, self.edges = town.nature.version, self.corners(LIVING, 1.), self.corners(*EDGE)
-        self.groups, found = {}, []
+        self.groups, self.posed, found = {}, [], []
+        self.ui, self.eye = ui, eye
         for number, name in enumerate(SEEN):
             self.what = name
             count = town.animals.number(name)
@@ -73,7 +84,16 @@ class AnimalsView:
             kind, which = ("animal", name) if isinstance(name, str) else ("place", name)
             group = {"model": make, "transforms": places, "color": THING, "params": (1, 0, 0, 0)}, (kind, [which] * (len(places) // 8))
             found += things.by_distance(ui, group, eye)
-        return found
+        self.meshes.work(ui)
+        return found + self.posed
+
+    def pose(self, name, at, heading, size, **pose):
+        """An animal whole, in its pose, see shader_animals.py."""
+        away = math.dist(at, self.eye) / size * (1 if name in HEAVY else 2.2)
+        mesh = self.meshes.get(self.ui, name, sum(away > start for start in FINE))
+        if mesh is not None:
+            kind = ("animal", [self.what]) if isinstance(self.what, str) else ("place", [self.what])
+            self.posed.append(({"mesh": mesh, "color": color(heading), "params": parameters(name, size, **pose), "transforms": array("f", (*at, 1., 0., 0., 0., 1.))}, kind))
 
     def put(self, make, at, turn, offset=(0, 0, 0), more=None, scale=1.):
         """A piece of an animal, `offset` being its place in the animal."""
@@ -190,35 +210,31 @@ class AnimalsView:
 
     def draw_rabbits(self, n):
         _, _, heading, done, long, rest = self.state
-        x, y, z = self.at
-        lean = 0.
+        name = OWN.get(animal("rabbits"), animal("rabbits"))
+        size, (x, y, z), trots = (1.05 + .05 * (n % 4)) * LARGE.get(name, 1.), self.at, name in TROTS
         if rest is None:
-            phase = done / HOP % 1
-            y += .15 * math.sin(math.pi * phase)
-            lean = -.45 * math.cos(math.pi * phase)
-        elif rest % 5 < 2.2:        # nibbles
-            lean = .16 + .05 * math.sin(16 * rest)
-        self.put(models.rabbit, (x, y, z), product(yaw(heading), pitch(lean)), scale=1.25 + .06 * (n % 4))
+            phase = done / (JUMP * (.8 if trots else 1.)) % 1
+            high = LOW_JUMPS.get(name, .15)
+            self.pose(name, (x, y + high * math.sin(math.pi * phase), z), heading, size, gait=WALK if trots else HOP, turn=math.tau * phase, swing=.55 if trots else .85, lean=0. if trots else -.42 * math.cos(math.pi * phase))
+            return
+        nibbles = rest % 5 < 2.2
+        self.pose(name, self.at, heading, size, nod=.45 + .06 * math.sin(16 * rest) if nibbles else -.10, look=0. if nibbles else .5 * math.sin(.8 * self.time + n), tail=.15 * math.sin(3 * rest + n))
 
     def deer(self, n):
         return self.grounded("deer", n)
 
     def draw_deer(self, n):
         _, _, heading, done, long, rest = self.state
-        at, turn, size = self.at, yaw(heading), (1., .92, .80)[n % 3]
-        walking = 1. if rest is None else 0.
-        self.put(models.deer, at, turn, scale=size)
-        for leg, (x, z) in enumerate(DEER_LEGS):
-            swing = walking * .38 * math.sin(math.tau * done / STRIDE + (0, math.pi, 1.2 * math.pi, .2 * math.pi)[leg])
-            self.put(models.deer_leg, at, turn, (x, DEER_HIP, z), pitch(swing), size)
+        name = animal("deer")
+        size = (1., .92, .80)[n % 3] * LARGE.get(name, 1.)
         if rest is None:
-            bent = .10 + .04 * math.sin(2 * math.tau * done / STRIDE)
-        else:                       # grazes, then looks around
-            phase = (rest + 2 * n) % 13
-            down = min(1., max(0., min(phase, 9 - phase)) / 1.2)
-            bent = 1.85 * down + (.05 * math.sin(3 * rest) if down == 1 else 0)
-        aside = .5 * math.sin(.7 * self.time + n) if rest is not None and bent < .1 else 0.
-        self.put(models.deer_head, at, turn, DEER_NECK, product(yaw(aside), pitch(bent)), size)
+            steps = math.tau * done / (STRIDE * size)
+            self.pose(name, (self.at[0], self.at[1] + .012 * math.sin(2 * steps), self.at[2]), heading, size, gait=WALK, turn=steps, swing=.42, nod=.10 + .05 * math.sin(2 * steps), tail=.1 * math.sin(steps))
+            return
+        phase = (rest + 2 * n) % 13             # grazes, then looks around
+        down = min(1., max(0., min(phase, 9 - phase)) / 1.2)
+        down = down * down * (3 - 2 * down)
+        self.pose(name, self.at, heading, size, nod=GRAZES.get(name, 1.62) * down + (.05 * math.sin(3 * rest) if down == 1 else 0), look=(1 - down) * .6 * math.sin(.7 * self.time + n), tail=.35 * math.sin(5 * rest + n) * (math.sin(.9 * rest + 2 * n) > .5))
 
     def foxes(self, n):
         return self.grounded("foxes", n)
@@ -226,14 +242,14 @@ class AnimalsView:
     def draw_foxes(self, n):
         """It trots with its head low, then stops, listens, and noses the ground."""
         _, _, heading, done, long, rest = self.state
-        at, turn, size = self.at, yaw(heading), 1.15 - .1 * (n % 2)
-        self.put(models.fox, at, turn, scale=size)
-        for leg, (x, z) in enumerate(FOX_LEGS):
-            swing = .55 * math.sin(math.tau * done / TROT + (0, math.pi, math.pi, 0)[leg]) if rest is None else 0.
-            self.put(models.fox_leg, at, turn, (x, FOX_HIP, z), pitch(swing), size)
-        nosing = 0. if rest is None else min(1., max(0., min(rest % 7 - 3, 7 - rest % 7)) / .5)
-        aside = 0. if rest is None else (1 - nosing) * .8 * math.sin(.9 * rest + n)
-        self.put(models.fox_head, at, turn, FOX_NECK, product(yaw(aside), pitch(.18 if rest is None else .95 * nosing + .06 * nosing * math.sin(5 * rest))), size)
+        name = OWN.get(animal("foxes"), animal("foxes"))
+        size = (1.15 - .1 * (n % 2)) * LARGE.get(name, 1.)
+        if rest is None:
+            steps = math.tau * done / (TROT * size)
+            self.pose(name, (self.at[0], self.at[1] + .008 * math.sin(2 * steps), self.at[2]), heading, size, gait=WALK, turn=steps, swing=.62, nod=.22, tail=.16 * math.sin(steps))
+            return
+        nosing = min(1., max(0., min(rest % 7 - 3, 7 - rest % 7)) / .5)
+        self.pose(name, self.at, heading, size, nod=1.05 * nosing + .06 * nosing * math.sin(5 * rest), look=(1 - nosing) * .8 * math.sin(.9 * rest + n), tail=.30 * math.sin(1.7 * rest + n))
 
     def birds(self, n):
         """One in three circles over the wood, the others fly from a place to another."""
@@ -253,22 +269,17 @@ class AnimalsView:
 
     def draw_birds(self, n):
         _, _, heading, done, long, rest = self.state
-        size = 1.25
+        name = OWN.get(animal("birds"), animal("birds"))
+        size = 1.25 * LARGE.get(name, 1.)
         if rest is not None:
-            peck = .75 * max(0., math.sin(2.4 * rest + n)) ** 4
-            turn = product(yaw(heading + .8 * math.sin(.4 * rest + n)), pitch(-.15 + peck))
-            for make in (models.bird, models.folded_wings, models.bird_legs):
-                self.put(make, self.at, turn, scale=size)
+            peck = max(0., math.sin(2.4 * rest + n)) ** 4
+            self.pose(name, self.at, heading + .8 * math.sin(.4 * rest + n), size, lean=-.22 + .85 * peck, look=(1 - peck) * .7 * math.sin(1.9 * self.time + 2 * n))
             return
         circling = n % 3 == 0
-        climb = 0. if circling else -.5 * math.cos(math.pi * done / long)
-        turn = product(yaw(heading), product(pitch(climb), roll(-.30 if circling else 0.)))
         gliding = circling and math.sin(.8 * self.time + n) > .2
-        beat = .12 if gliding else .15 + .75 * math.sin(FLAP * .6 * self.time + n)
-        self.put(models.bird, self.at, turn, scale=size)
-        x, y = WING
-        self.put(models.bird_left, self.at, turn, (-x, y, .03), roll(-beat), size)
-        self.put(models.bird_right, self.at, turn, (x, y, .03), roll(beat), size)
+        beat = self.time * FLAP * .6 + n
+        self.pose(name + "_fly", self.at, heading, size, gait=FLY, lean=0. if circling else -.5 * math.cos(math.pi * done / long), tail=-.30 if circling else 0., flap=.12 if gliding else .15 + .75 * math.sin(beat),
+                  late=0. if gliding else .55 * math.sin(beat - .9))
 
     def frogs(self, n):
         """In the shallows of a hollow, or of the pond."""
@@ -300,7 +311,7 @@ class AnimalsView:
         return self.at
 
     def draw_frogs(self, n):
-        self.put(models.frog, self.at, yaw(self.state), scale=1.2)
+        self.pose("frog", self.at, self.state, 1.2)
 
     def fish(self, n):
         """Each goes round the lake at its own distance; now and then one leaps."""
@@ -321,12 +332,13 @@ class AnimalsView:
     def draw_fish(self, n):
         way, leap = self.state
         x, y, z = self.at
-        size = 1.3 + .5 * (n * .382 % 1)
-        if leap is None:
-            self.put(models_lake.swimmer, (x, y + .02, z), yaw(way), scale=size)
+        size, name = 1.1 + .5 * (n * .382 % 1), OWN.get(animal("fish"), animal("fish"))
+        swims = .32 * math.sin(7 * self.time + n)
+        if leap is None:            # just under the surface
+            self.pose(name, (x, y - .115 * size, z), way, size, gait=SWIM, tail=swims)
         else:
             along = .8 * (leap - .5)
-            self.put(models_lake.fish, (x + along * math.sin(way), y + 1.5 * leap * (1 - leap) - .04, z + along * math.cos(way)), product(yaw(way), pitch(-1.2 * (1 - 2 * leap))), scale=size)
+            self.pose(name, (x + along * math.sin(way), y + 1.5 * leap * (1 - leap) - .09 * size, z + along * math.cos(way)), way, size, gait=SWIM, lean=-1.2 * (1 - 2 * leap), tail=2 * swims)
 
     def butterflies(self, eye, sees, count):
         """Those around the eye: the more there are, the more corners of the meadow have one."""

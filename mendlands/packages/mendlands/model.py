@@ -11,6 +11,7 @@ from .missions import Missions
 from .opening import Opening
 from .settlement import Settlement
 from .terrain import Terrain, quarry
+from .vale import vale
 from .valley import valley
 from .works import works
 
@@ -30,7 +31,7 @@ class Scene:
         return self.size_m / self.cells_per_side
 
 
-RELIEFS = {"quarry": quarry, "forest": valley, "works": works, "landfill": landfill}
+RELIEFS = {"quarry": quarry, "forest": valley, "works": works, "landfill": landfill, "vale": vale}
 
 
 def load_scene():

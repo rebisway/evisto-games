@@ -7,7 +7,7 @@
   "script": "start.txt",
   "slide": 1,
   "widget": 1,
-  "checks": [{"snapshot": "title", "channel": "start_film", "op": "eq", "value": 0}, {"snapshot": "film", "channel": "start_film", "op": "eq", "value": 1}, {"snapshot": "game", "channel": "start_film", "op": "eq", "value": 2}],
+  "checks": [{"snapshot": "title", "channel": "probe_start_film", "op": "eq", "value": 0}, {"snapshot": "film", "channel": "probe_start_film", "op": "eq", "value": 1}, {"snapshot": "game", "channel": "probe_start_film", "op": "eq", "value": 2}],
   "artifacts": ["values.txt", "title.png", "film.png", "game.png"],
   "visual_review": true
 }

@@ -4,7 +4,7 @@ import math
 from mendlands.game import Game, register
 
 register(ui)
-ui.register("nature_left", "out", kind="number")
+ui.register("probe_title_nature_left", "out", kind="number")
 game = Game()
 game.quality.watch = lambda *_: None
 game.quality.choose("extreme")
@@ -43,4 +43,4 @@ def draw(ui):
     things = game.things.draws(ui, game.world, camera, None, ui.dt())
     things += game.nature.draws(ui, town, camera, game.quality.level, ui.dt())
     game.renderer.draw(ui, terrain, camera, game.quality.level, None, None, 860, things, 0, game.nature.mirror)
-    ui.shared["nature_left"] = len(game.nature.missing) + len(game.nature.wanted) + (game.nature.making is not None)
+    ui.shared["probe_title_nature_left"] = len(game.nature.missing) + len(game.nature.wanted) + (game.nature.making is not None)

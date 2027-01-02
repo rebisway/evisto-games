@@ -5,6 +5,7 @@ from . import removal
 from .agents import TOOLS
 from .basins import RADIUS
 from .belts import CHOICES, Fit
+from .cereals import CHOICES as CROPS_ASKED, DAYS as RIPENS, FALLOW, ROTATION, SPARED, Field, Reap
 from .chores import Boil, Build, Craft, Dig, Cook, Drink, Harvest, Haul, Lay, Pump, Refill, Sort, Sow, Till, Water
 from .drinking import PARCHED
 from .energy import Supply
@@ -21,12 +22,14 @@ from .knowledge import KNOWLEDGE
 from .machines import Drive, Repair, Search
 from .market import Market
 from .meals import HUNGRY
+from .mill import CHOICES as MILL_USES, Mill
 from .pipes import VALVES
 from .nursery import TRAYS, Nursery, Pot
 from .places import PLANS
 from .planting import Spot
 from .pollution import CLEAN, WORST, inside
 from .rainwater import CAUGHT, RainSheet, Tower
+from .river import TARGET
 from .road import near as on_road
 from .ruins import TREES
 from .salvage import KEPT
@@ -38,18 +41,18 @@ BELT = "belt"               # the same when a conveyor is to be laid
 PIPE = "pipe"               # the same when a pipe is to be laid
 ROCK = "reserve"            # the same for the rock which is left bare
 MOUND = "mound"             # the same for the place where the loader takes the rubble
-ROAD, SOIL, SLOPES, DITCHES, LAKE, MOUNTAIN = GROUNDS = "road", "soil", "slopes", "ditches", "lake", "mountain"      # the same to ask for the work on the road, on the soiled terrace, on the steep banks, on the ditches, around the lake or on the landfill
+ROAD, SOIL, SLOPES, DITCHES, RIVER, STANDS, LAKE, MOUNTAIN = GROUNDS = "road", "soil", "slopes", "ditches", "river", "stands", "lake", "mountain"      # the same to ask for the work on the road, on the soiled terrace, on the steep banks, on the ditches, on the old sluices, in the wild cereals, around the lake or on the landfill
 # what is built, by families: the picture and the name of each, then its places in the order of the bar
-FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "composter", "vault")), "energy": ("family_energy", ("solar", "battery", "wheel", BELT, "garage")),
+FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "vault")), "energy": ("family_energy", ("solar", "battery", "wheel", BELT, "garage")),
             "meals": ("family_life", ("shelter", "garden", "pen", "nursery", "lookout")),
-            "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", (*GROUNDS, ROCK))}
+            "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", (*GROUNDS, ROCK)), "grain": ("family_crops", ("field", "seed_bank", "mill", "bakery", "composter"))}
 FORESTRY = "fell", "gather"  # the same as a seed in the hand, to mark the plants which are felled or give their seeds
 EIGHTH = math.tau / 8       # turn of a place in the hand
 
 
 def kinds_of(family):
     """The places of a family which this land has."""
-    absent = () if here.SOILED else (SOIL,), () if here.SLOPES else (SLOPES,), () if here.BROOK else ("wheel",), (ROCK,) if here.ANNEXES else (), () if here.MOUNTAIN else (MOUNTAIN, DITCHES)
+    absent = () if here.SOILED else (SOIL,), () if here.SLOPES else (SLOPES,), () if here.BROOK else ("wheel", "mill"), (ROCK,) if here.ANNEXES else (), () if here.MOUNTAIN else (MOUNTAIN, DITCHES), () if here.WILD else (RIVER, STANDS, "field", "seed_bank")
     return tuple(kind for kind in FAMILIES[family][1] if kind not in sum(absent, ()))
 
 
@@ -77,7 +80,7 @@ def doing(tr, town, agent):
     if isinstance(agent.item, Cook):
         return tr("cooking" if agent.item.full else "to_cook")
     if agent.state == "work" and isinstance(agent.item, Sow):
-        return tr("harvesting" if isinstance(agent.item, Harvest) else "sowing")
+        return tr("harvesting" if isinstance(agent.item, (Harvest, Reap)) else "sowing")
     if isinstance(agent.item, Boil):
         return tr("boiling" if agent.item.full else "to_boil")
     if agent.state == "work" and isinstance(agent.item, Craft):
@@ -147,7 +150,12 @@ def draw_town(game, bar, tr):
             town.give_up(town.yard.places[game.chosen[1]])
             game.chosen = None
     elif game.chosen and game.chosen[0] == "place":
-        draw_herd(bar, tr, town, town.yard.places[game.chosen[1]])
+        place = town.yard.places[game.chosen[1]]
+        if isinstance(place, Field):
+            draw_field(bar, tr, town, place)
+        elif isinstance(place, Mill):
+            draw_mill(bar, tr, place)
+        draw_herd(bar, tr, town, place)
         draw_improve(bar, tr, town, town.yard.places[game.chosen[1]])
         draw_removal(game, bar, tr, town, town.yard.places[game.chosen[1]])
     bar.gap()
@@ -219,7 +227,9 @@ def draw_build(game, bar, tr):
             ground = getattr(game.world.settlement, game.placing)
             if bar.add("give_up" if ground.ordered else "rake", tr("stop_ground" if ground.ordered else "start_" + game.placing), "X", on=ground.ordered):
                 game.world.settlement.work_on(ground, not ground.ordered)
-        if game.placing in PLANS and game.placing != "rain_sheet" and bar.add("turn_place", tr("turn_place"), "X"):
+        if game.placing in (RIVER, STANDS):
+            draw_limit(bar, tr, getattr(game.world.settlement, game.placing), game.placing)
+        if game.placing in PLANS and game.placing not in ("rain_sheet", "mill") and bar.add("turn_place", tr("turn_place"), "X"):
             game.turn = (game.turn + EIGHTH) % math.tau
         bar.gap()
 
@@ -248,6 +258,28 @@ def draw_seeds(game, bar, tr):
         if bar.ui.key("b"):
             game.planting = kinds[(kinds.index(game.planting) + 1) % len(kinds)]
         bar.gap()
+
+
+def draw_limit(bar, tr, ground, name):
+    """The button which keeps water for what lives downstream, or wild plants for the next year."""
+    if bar.add("valve" if name == RIVER else "priorities", tr(("no_limit_" if ground.limited else "limit_") + name, TARGET if name == RIVER else 100 * SPARED), "U", on=ground.limited):
+        ground.limited = not ground.limited
+
+
+def draw_field(bar, tr, town, field):
+    """What is sown there, a button for each crop, then the rotation and the rest."""
+    pictures = {"einkorn": "grain", "emmer": "stands", "lentils": "lentils", ROTATION: "turn_place", FALLOW: "give_up"}
+    for choice in CROPS_ASKED:
+        lots = town.cereals.lots.get(choice)
+        if bar.add(pictures[choice], tr("sow_" + choice), on=field.choice == choice, badge="" if lots is None else str(lots), dim=lots == 0):
+            field.choice = choice
+
+
+def draw_mill(bar, tr, mill):
+    """What its wheel is for."""
+    for choice, picture in zip(MILL_USES, ("mill", "flour", "energy")):
+        if bar.add(picture, tr("mill_" + choice), on=mill.choice == choice):
+            mill.choice = choice
 
 
 def tools_for(tr, task):
@@ -364,6 +396,14 @@ def growing(tr, town, x, z):
         return tr("source_there")
     if any(math.dist(piece[:2], (x, z)) < 2.2 for piece, _ in town.ditches.spots):
         return tr("ditch_there")
+    for number, spot in enumerate(here.GAUGES):
+        if math.dist(spot, (x, z)) < 3:
+            return tr("gauge_there" if number in town.river.known else "gauge_unknown", town.river.left)
+    for number, crop in enumerate(here.WILD):
+        if math.dist(town.stands.spot(number), (x, z)) < 10:
+            return tr("stand_there", tr(crop), 100 * town.stands.share[number]) if number in town.stands.known else tr("stand_unknown")
+    if here.BROOK and any(math.dist(piece[:2], (x, z)) < 3 for piece in here.OUTLET):
+        return tr("stream_there", town.river.left) if town.river.runs else tr("stream_dry")
     for basin in town.terrain.basins:
         if math.dist((basin.x, basin.z), (x, z)) < RADIUS:
             return tr("basin_holds", basin.volume, basin.most) if basin.dug else tr("basin_rises", 100 * basin.done / basin.effort)
@@ -507,6 +547,15 @@ def describe_garden(tr, town, garden):
     return tr("garden_holds", " · ".join(states), garden.total)
 
 
+def describe_field(tr, town, field):
+    """What grows there, how rich it is, then what lies there."""
+    if field.crop:
+        state = tr("field_ripe", tr(field.crop)) if field.ripe else tr("field_grows", tr(field.crop), 100 * field.age / RIPENS) + tr("field_fed" if field.watered else "field_dry" if field.wet <= 0 else "nothing_more")
+    else:
+        state = tr("field_rests" if field.choice == FALLOW else "field_waits" if not any(town.cereals.lots.values()) else "field_bare")
+    return tr("field_holds", state, 100 * field.rich, tr("sow_" + field.choice), field.total)
+
+
 def describe_pen(tr, town, pen):
     """Who lives there, what they have to eat and to drink, then what is missing."""
     if not pen.animal:
@@ -526,6 +575,15 @@ def describe_place(tr, town, place):
     if place.built and place.kind in ("composter", "vault", "lookout"):
         held = place.held.get
         return tr(place.kind + "_holds", *{"composter": (held("organic_waste", 0), held("compost", 0)), "vault": (held("soiled_earth", 0), held("inert_residue", 0), place.capacity)}.get(place.kind, ()))
+    if place.built and isinstance(place, Field):
+        return describe_field(tr, town, place)
+    if place.built and isinstance(place, Mill):
+        state = "mill_dry" if not town.river.share else "mill_grinds" if place.grinding else "mill_lights" if place.choice != "flour" else "mill_waits"
+        return tr("mill_holds", tr(state, place.gives(town.river.share)), place.held.get("grain", 0), place.held.get("flour", 0), town.records["flour"])
+    if place.built and place.kind == "bakery":
+        return tr("bakery_holds", place.held.get("flour", 0), place.held.get("bread", 0), town.records["bread"])
+    if place.built and place.kind == "seed_bank":
+        return tr("bank_holds", ", ".join(tr("amount_of", tr(crop), lots) for crop, lots in town.cereals.lots.items()))
     if place.kind == "recycler":
         waste = place.held.get("mixed_waste", 0)
         state = "recycler_runs" if town.industry.running else "recycler_dark" if waste else "recycler_waits"

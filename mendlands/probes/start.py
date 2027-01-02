@@ -3,7 +3,7 @@ from mendlands.game import Game, register
 from mendlands.title import Title
 
 register(ui)
-ui.register("start_film", "out", kind="number")
+ui.register("probe_start_film", "out", kind="number")
 game, title = Game(played=True), Title()
 game.sounds.on = False
 
@@ -11,4 +11,4 @@ game.sounds.on = False
 def draw(ui):
     if not title.draw(ui, game):
         game.draw(ui)
-    ui.shared["start_film"] = 0 if title.shown else 1 if game.film else 2
+    ui.shared["probe_start_film"] = 0 if title.shown else 1 if game.film else 2

@@ -6,7 +6,7 @@ from mendlands.nature import flourish
 from mendlands.quality import LEVELS
 
 register(ui)
-ui.register("nature_left", "out", kind="number")
+ui.register("probe_nature_left", "out", kind="number")
 game = Game()
 flourish(game.world.settlement)
 game.quality.watch = lambda *_: None
@@ -35,5 +35,5 @@ def draw(ui):
     visit.walker.x, visit.walker.z = 20, 20
     game.draw(ui)
     nature = game.nature
-    ui.shared["nature_left"] = len(nature.missing) + len(nature.wanted) + (nature.making is not None)
+    ui.shared["probe_nature_left"] = len(nature.missing) + len(nature.wanted) + (nature.making is not None)
     ui.capture_keys(keys=["b"])

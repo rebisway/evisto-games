@@ -6,7 +6,7 @@ from mendlands.land import here
 from mendlands.nature import flourish
 
 register(ui)
-ui.register("film_shot", "out", kind="number")
+ui.register("probe_film_shot", "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()
@@ -35,5 +35,5 @@ def draw(ui):
     if ui.key("j") and game.film:
         game.film.skip()
     game.draw(ui)
-    ui.shared["film_shot"] = game.film.number if game.film else -1
+    ui.shared["probe_film_shot"] = game.film.number if game.film else -1
     ui.capture_keys(keys=["n", "j"])

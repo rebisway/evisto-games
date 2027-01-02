@@ -4,7 +4,7 @@ from mendlands.title import Title
 
 register(ui)
 for name in ("shown", "listed", "saved", "frames"):
-    ui.register("menu_" + name, "out", kind="number")
+    ui.register("probe_menu_" + name, "out", kind="number")
 game, title = Game(), Title()
 game.quality.watch = lambda *_: None
 frames = 0
@@ -21,4 +21,4 @@ def draw(ui):
     if not title.draw(ui, game):
         game.draw(ui)
     ui.capture_keys(keys=["n"])
-    ui.shared["menu_shown"], ui.shared["menu_listed"], ui.shared["menu_saved"], ui.shared["menu_frames"] = int(title.shown), int(title.listed), len(title.versions or ()), frames
+    ui.shared["probe_menu_shown"], ui.shared["probe_menu_listed"], ui.shared["probe_menu_saved"], ui.shared["probe_menu_frames"] = int(title.shown), int(title.listed), len(title.versions or ()), frames

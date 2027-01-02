@@ -10,7 +10,7 @@
   "checks": [
     {
       "snapshot": "start",
-      "channel": "pace_fps",
+      "channel": "probe_pace_fps",
       "op": "gt",
       "value": 40
     }

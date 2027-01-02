@@ -3,6 +3,7 @@ import math
 
 from .agents import CARRY
 from .basins import REACH
+from .cereals import Field
 from .chores import LOT, STINT, Build, Craft, Dig, Harvest, Haul, Sort, Sow, Till
 from .land import here
 from .places import Place, first_depot
@@ -10,6 +11,7 @@ from .garden import YIELD, Garden
 from .pond import in_hollow
 from .rainwater import RainSheet, Tower
 from .waste_places import KEPT, VAULTED
+from .mill import Bakery, Mill
 from .workshop import LONGEST, RECIPES, Workshop
 
 STEEP = .22             # steepest ground to build on
@@ -42,7 +44,7 @@ class Yard:
 
     @property
     def workshops(self):
-        return [place for place in self.places if place.built and isinstance(place, Workshop)]
+        return [place for place in self.places if place.built and isinstance(place, Workshop) and not isinstance(place, Bakery)]
 
     @property
     def tanks(self):
@@ -59,7 +61,7 @@ class Yard:
 
     @property
     def sites_of_gardens(self):
-        return [site for site in self.sites if isinstance(site, Garden)]
+        return [site for site in self.sites if isinstance(site, (Garden, Field))]
 
     @property
     def beds(self):
@@ -86,7 +88,7 @@ class Yard:
             return "outside"
         if any(math.dist(point, (basin.x, basin.z)) < REACH for basin in terrain.basins for point in (*place.corners, place.front)):
             return "taken"
-        if any(terrain.slope(terrain.cell(*point)) > STEEP for point in place.corners):
+        if not isinstance(place, Mill) and any(terrain.slope(terrain.cell(*point)) > STEEP for point in place.corners):      # a mill stands on the bank itself
             return "steep_place"
         if hasattr(place, "uneven") and place.uneven(terrain):
             return "steep_place"
@@ -208,7 +210,7 @@ class Yard:
                 if haul := self.source(kind, site, built):
                     return haul
         for site in sites:
-            work = Till if isinstance(site, Garden) else Build
+            work = Till if isinstance(site, (Garden, Field)) else Build
             if any(work.tool_for in tasks for tasks in tools.values()):
                 if not site.missing and site.done + site.under_way < site.plan.effort:
                     if point := self.beside(site, (site.done + site.under_way) // STINT):
@@ -242,7 +244,7 @@ class Yard:
 
     def urgent(self, tools):
         """The buildings, then what is made and sorted, or None."""
-        if work := self.raise_sites([site for site in self.sites if not isinstance(site, Garden)], tools):
+        if work := self.raise_sites([site for site in self.sites if not isinstance(site, (Garden, Field))], tools):
             return work
         built = [place for place in self.places if place.built]
         for shop in self.workshops:
@@ -262,6 +264,10 @@ class Yard:
                         return haul
             if place.kind == "composter" and sum(other.available("organic_waste") for other in built) > KEPT and (haul := self.source("organic_waste", place, built)):
                 return haul
+            if isinstance(place, Mill) and (haul := self.source("grain", place, [other for other in built if not isinstance(other, Mill)])):
+                return haul
+            if isinstance(place, Bakery) and (work := self.serve(place, built)):
+                return work
         areas = [place for place in built if place.kind == "sorting"]
         for area in areas:
             if not area.busy and area.free("mixed_waste") >= LOT:
@@ -295,7 +301,7 @@ class Yard:
                     return haul
                 if area.kind == "sorting" and not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
                     return Sort(area, area.free("mixed_waste"))
-            if area.built and area.kind in ("sorting", "recycler", "craft_shop", "mechanic", "garden", "pen", "market", "composter") and not area.belted and (haul := self.empty(area)):
+            if area.built and area.kind in ("sorting", "recycler", "craft_shop", "mechanic", "garden", "pen", "market", "composter", "mill", "bakery", "field") and not area.belted and (haul := self.empty(area)):
                 return haul
         return None
 

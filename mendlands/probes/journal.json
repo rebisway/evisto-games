@@ -7,7 +7,7 @@
   "script": "journal.txt",
   "slide": 1,
   "widget": 1,
-  "checks": [{"snapshot": "first", "channel": "photos", "op": "eq", "value": 2}, {"snapshot": "later", "channel": "photos", "op": "gt", "value": 7}],
+  "checks": [{"snapshot": "first", "channel": "probe_journal_photos", "op": "eq", "value": 2}, {"snapshot": "later", "channel": "probe_journal_photos", "op": "gt", "value": 7}],
   "artifacts": ["values.txt", "first.png", "later.png"],
   "visual_review": true
 }

@@ -16,11 +16,12 @@ class Recipe:
     outputs: dict       # the same; a tool is not stored, it is ready to be used
     effort: int         # kg of what hands sort in the same time, see agents.HANDS
     burnt: int = 0      # kg which go up in smoke
+    oven: bool = False  # baked in the bakery, never made in a workshop
 
     @property
     def by_fire(self):
         """Whether it is made on the fire of the camp."""
-        return self.burnt > 0
+        return self.burnt > 0 and not self.oven
 
     @property
     def tool(self):
@@ -36,7 +37,9 @@ RECIPES = {"board": Recipe({"scrap_wood": 20}, {"board": 16, "organic_waste": 4}
            "sand": Recipe({"gravel": 12}, {"sand": 10, "inert_residue": 2}, 40),
            "charcoal": Recipe({"scrap_wood": 15}, {"charcoal": 5}, 80, 10),
            "kit": Recipe({"scrap_metal": 12, "scrap_rubber": 3}, {}, 160),
-           "filter": Recipe({"scrap_metal": 6, "sand": 10, "charcoal": 5}, {}, 100)}
+           "filter": Recipe({"scrap_metal": 6, "sand": 10, "charcoal": 5}, {}, 100),
+           "bread": Recipe({"flour": 5, "scrap_wood": 3}, {"bread": 7}, 40, 1, True)}
+MADE_HERE = tuple(name for name, recipe in RECIPES.items() if not recipe.oven)        # in a workshop
 
 
 class Workshop(Place):
@@ -107,7 +110,9 @@ class Workshop(Place):
 
 def new_place(kind, *values):
     """A place of this kind, with the same values as those of its class."""
+    from .cereals import Field
     from .herds import Pen
+    from .mill import Bakery, Mill
     from .nursery import Nursery
     from .waste_places import Composter, Vault
-    return {"craft_shop": Workshop, "mechanic": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "pen": Pen, "nursery": Nursery, "composter": Composter, "vault": Vault, "market": Market}.get(kind, Place)(kind, *values)
+    return {"craft_shop": Workshop, "mechanic": Workshop, "water_tower": Tower, "big_tank": BigTank, "rain_sheet": RainSheet, "garden": Garden, "pen": Pen, "nursery": Nursery, "composter": Composter, "vault": Vault, "field": Field, "mill": Mill, "bakery": Bakery, "market": Market}.get(kind, Place)(kind, *values)

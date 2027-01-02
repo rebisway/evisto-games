@@ -1,0 +1,45 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 400
+channels "{out}/values.txt" v1
+shot {out}/v1.png
+key z
+wait 240
+shot {out}/n1.png
+key z
+key n
+wait 400
+channels "{out}/values.txt" v2
+shot {out}/v2.png
+key z
+wait 240
+shot {out}/n2.png
+key z
+key n
+wait 400
+channels "{out}/values.txt" v3
+shot {out}/v3.png
+key z
+wait 240
+shot {out}/n3.png
+key z
+key n
+wait 400
+channels "{out}/values.txt" v4
+shot {out}/v4.png
+key z
+wait 240
+shot {out}/n4.png
+key z
+key n
+wait 400
+channels "{out}/values.txt" v5
+shot {out}/v5.png
+key z
+wait 240
+shot {out}/n5.png

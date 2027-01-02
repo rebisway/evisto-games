@@ -10,37 +10,37 @@
   "checks": [
     {
       "snapshot": "asked",
-      "channel": "asking",
+      "channel": "probe_new_game_asking",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "asked",
-      "channel": "worlds",
+      "channel": "probe_new_game_worlds",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "kept",
-      "channel": "asking",
+      "channel": "probe_new_game_asking",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "kept",
-      "channel": "worlds",
+      "channel": "probe_new_game_worlds",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "begun",
-      "channel": "asking",
+      "channel": "probe_new_game_asking",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "begun",
-      "channel": "worlds",
+      "channel": "probe_new_game_worlds",
       "op": "eq",
       "value": 2
     }

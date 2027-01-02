@@ -10,13 +10,13 @@
   "checks": [
     {
       "snapshot": "played",
-      "channel": "saving_failed",
+      "channel": "probe_saving_failed",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "played",
-      "channel": "saving_versions",
+      "channel": "probe_saving_versions",
       "op": "eq",
       "value": 1
     },
@@ -52,7 +52,7 @@
     },
     {
       "snapshot": "new",
-      "channel": "saving_versions",
+      "channel": "probe_saving_versions",
       "op": "eq",
       "value": 2
     },

@@ -10,61 +10,61 @@
   "checks": [
     {
       "snapshot": "first",
-      "channel": "menu_shown",
+      "channel": "probe_menu_shown",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "first",
-      "channel": "menu_saved",
+      "channel": "probe_menu_saved",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "game",
-      "channel": "menu_shown",
+      "channel": "probe_menu_shown",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "menu",
-      "channel": "menu_shown",
+      "channel": "probe_menu_shown",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "menu",
-      "channel": "menu_saved",
+      "channel": "probe_menu_saved",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "back",
-      "channel": "menu_shown",
+      "channel": "probe_menu_shown",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "escape",
-      "channel": "menu_shown",
+      "channel": "probe_menu_shown",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "escape",
-      "channel": "menu_saved",
+      "channel": "probe_menu_saved",
       "op": "eq",
       "value": 4
     },
     {
       "snapshot": "list",
-      "channel": "menu_listed",
+      "channel": "probe_menu_listed",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "loaded",
-      "channel": "menu_shown",
+      "channel": "probe_menu_shown",
       "op": "eq",
       "value": 0
     }

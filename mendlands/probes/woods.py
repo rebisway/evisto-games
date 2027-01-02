@@ -10,7 +10,7 @@ from mendlands.quality import LEVELS
 
 register(ui)
 for name in ("fps", "left", "triangles"):
-    ui.register("woods_" + name, "out", kind="number")
+    ui.register("probe_woods_" + name, "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()
@@ -80,8 +80,8 @@ def draw(ui):
     times.append(time.perf_counter())
     del times[:-90]
     if len(times) > 2:
-        ui.shared["woods_fps"] = (len(times) - 1) / (times[-1] - times[0])
-    ui.shared["woods_left"] = len(nature.missing) + len(nature.wanted) + (nature.making is not None)
-    ui.shared["woods_triangles"] = sum(sizes.get(draw["mesh"], 0) * len(nature.copies.kept[key][1]) // 8 for near in (None, nature_view.POND) if near in nature.groves and nature.groves[near][1]
+        ui.shared["probe_woods_fps"] = (len(times) - 1) / (times[-1] - times[0])
+    ui.shared["probe_woods_left"] = len(nature.missing) + len(nature.wanted) + (nature.making is not None)
+    ui.shared["probe_woods_triangles"] = sum(sizes.get(draw["mesh"], 0) * len(nature.copies.kept[key][1]) // 8 for near in (None, nature_view.POND) if near in nature.groves and nature.groves[near][1]
                                        for draw in nature.groves[near][1] for key in nature.copies.kept if nature.copies.kept[key][0] == draw["transforms"])
     ui.capture_keys(keys=["b"])

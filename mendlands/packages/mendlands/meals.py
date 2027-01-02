@@ -1,4 +1,6 @@
 """What the inhabitants eat: a pot of vegetables is cooked on the fire, and everybody takes a portion three times a day."""
+import math
+
 from .chores import Cook
 from .clock import MINUTES_PER_TICK
 from .drinking import PARCHED, POT
@@ -11,6 +13,7 @@ HOURS = 7 * 60, 12 * 60 + 30, 19 * 60       # minutes of the day
 LASTS = 30              # minutes of a meal
 BATCH = 7               # kg cooked at once, in a pot of water
 LEAST = 2               # kg worth a fire
+BREAD = "bread"         # eaten first, as it is
 HUNGRY = 2              # missed meals which slow the work down
 WORST = 4               # the most which are counted
 ALERT = 3.              # days of food left when the player is told
@@ -39,9 +42,14 @@ class Meals:
         return sum(place.held.get(CROP, 0) for place in self.town.yard.places)
 
     @property
+    def bread(self):
+        """kg of bread which nobody else comes for."""
+        return sum(place.free(BREAD) for place in self.town.yard.places if place.built)
+
+    @property
     def food(self):
         """Portions which are ready or can be cooked."""
-        return self.portions + self.raw / PORTION
+        return self.portions + (self.raw + self.bread) / PORTION
 
     @property
     def left(self):
@@ -59,12 +67,23 @@ class Meals:
         fine = self.foreign < 1 and all(agent.hunger == 0 and agent.thirst < PARCHED for agent in self.town.agents)
         self.fed = self.fed + MINUTES_PER_TICK / 1440 if fine else 0.
         if minutes % 1440 in HOURS:
+            self.cut(math.ceil(PORTION * sum(agent.hunger + 1 for agent in self.town.agents)))
             for agent in sorted(self.town.agents, key=lambda agent: -agent.hunger):
                 asked = agent.hunger + 1
                 served = min(asked, int(self.portions + 1e-6))
                 self.portions = max(0., self.portions - served)
                 self.foreign = max(0., self.foreign - served)
                 agent.hunger = min(WORST, asked - served)
+
+    def cut(self, kg):
+        """Take this much bread for a meal, or what there is."""
+        for place in self.town.yard.places:
+            if place.built and (part := min(kg, place.free(BREAD))) > 0:
+                place.promise(BREAD, part)
+                place.take(BREAD, part)
+                self.portions += part / PORTION
+                self.town.records["bread_eaten"] += part
+                kg -= part
 
     def bring(self, portions):
         """Meals from elsewhere."""

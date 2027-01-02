@@ -6,7 +6,7 @@ from mendlands.lake import BANKS, SOURCE
 from mendlands.land import here
 
 register(ui)
-ui.register("nature_left", "out", kind="number")
+ui.register("probe_lake_nature_left", "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()
@@ -52,5 +52,5 @@ def draw(ui):
     game.draw(ui)
     game.things.time += ui.dt()
     nature = game.nature
-    ui.shared["nature_left"] = len(nature.missing) + len(nature.wanted) + (nature.making is not None)
+    ui.shared["probe_lake_nature_left"] = len(nature.missing) + len(nature.wanted) + (nature.making is not None)
     ui.capture_keys(keys=["b"])

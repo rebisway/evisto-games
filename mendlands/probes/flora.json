@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "name": "flora",
+  "title": "Les plantes de chaque climat",
+  "presentation": "..",
+  "probe": "flora.py",
+  "script": "flora.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "v10",
+      "channel": "probe_flora_shown",
+      "op": "eq",
+      "value": 10
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "v1.png",
+    "v2.png",
+    "v3.png",
+    "v4.png",
+    "v5.png",
+    "v6.png",
+    "v7.png",
+    "v8.png",
+    "v9.png",
+    "v10.png"
+  ],
+  "visual_review": true
+}

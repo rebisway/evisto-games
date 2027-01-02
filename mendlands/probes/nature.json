@@ -10,49 +10,49 @@
   "checks": [
     {
       "snapshot": "hill",
-      "channel": "nature_left",
+      "channel": "probe_nature_left",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "shore",
-      "channel": "nature_left",
+      "channel": "probe_nature_left",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "water",
-      "channel": "nature_left",
+      "channel": "probe_nature_left",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "flowers",
-      "channel": "nature_left",
+      "channel": "probe_nature_left",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "grove",
-      "channel": "nature_left",
+      "channel": "probe_nature_left",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "camp",
-      "channel": "nature_left",
+      "channel": "probe_nature_left",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "west",
-      "channel": "nature_left",
+      "channel": "probe_nature_left",
       "op": "eq",
       "value": 0
     },
     {
       "snapshot": "above",
-      "channel": "nature_left",
+      "channel": "probe_nature_left",
       "op": "eq",
       "value": 0
     }

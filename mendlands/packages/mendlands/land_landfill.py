@@ -4,6 +4,7 @@ import math
 from .ruin import Ruin
 
 SEED = 594
+CLIMATE = "savanna"         # what grows and lives there, see flora.py
 CAMP = {"fire": (140., 262.), "tents": ((132., 271., 1.9), (139., 275., 2.7), (146., 274., 3.4), (152., 270., 3.9), (129., 264., 1.5)), "depot": (159., 247.), "hut": (130., 248., 1.1),
         "rack": (165., 252., -2.6), "water": (136., 243., .4)}
 LOOK = 160., 258.           # first point looked at
@@ -28,6 +29,7 @@ MOUNTAIN = 276., 224., 46., 16.5        # x and z of its middle, metres of its r
 MOUNTAIN_KG = 12000         # of waste in it
 # where the black water comes out of its foot, then the way of the ditch which leads it to the basin
 DITCHES = ((244., 262.), (262., 282.), (284., 310.)), ((318., 258.), (326., 284.), (322., 312.))
+WILD = GAUGES = ()         # no wild cereals, no sluices, see cereals.py and river.py
 START_STOCK = {"scrap_wood": 40, "scrap_metal": 30, "gravel": 40}       # kg
 START_PLACES = ("storage", 184., 268., math.pi),        # what already stands: kind, x, z, turn
 START_KITS = 5              # mechanical kits

@@ -177,7 +177,7 @@ class Mountain(Ground):
     loose = 0               # kg of its waste which lie at its foot
 
     def quicken(self, tile):
-        self.nature.quicken(self.tiles[tile][0], CAN, round(8 * min(1., self.covered[tile] / GROWS)) / 8)
+        self.nature.quicken(self.tiles[tile][0], CAN, int(8 * min(1., self.covered[tile] / GROWS)) / 8)
 
     def cells(self):
         """Cells under the waste, where no seed comes up."""

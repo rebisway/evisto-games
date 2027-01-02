@@ -4,9 +4,10 @@ import math
 from random import Random
 import time
 
-from . import models_nature as models
+from . import models_flora, models_nature as models
 from .basin_view import BasinView, surface
 from .copies import Copies
+from .flora import CLIMATES, MEADOWS, cover as growing, species
 from .forest_view import ForestView
 from .habitat import FLOWERS, patches
 from .lake_view import MUDDY, WATER
@@ -17,9 +18,10 @@ from .pond import WIDE, depth
 from .turns import product, yaw
 
 PLANT = "#A0A0A0"           # tells the shader what the meshes are
-TREES = {"oak": models.oak, "birch": models.birch, "pine": models.pine, "spruce": models.spruce, "bush": models.bush, "rock": models.rock}
+TREES = {"oak": models.oak, "birch": models.birch, "pine": models.pine, "spruce": models.spruce, "bush": models.bush, "rock": models.rock,
+         **{name: getattr(models_flora, name) for climate in CLIMATES.values() for name in climate.values()}}
 COVERS = {"grass": models.grass, "purple": models.purple, "pink": models.pink, "white": models.white, "yellow": models.yellow,
-          "reeds": models.reeds, "lilies": models.lilies}
+          "reeds": models.reeds, "lilies": models.lilies, **{name: getattr(models_flora, name) for meadow in MEADOWS.values() for name in meadow.values()}}
 NEARER = 18., 38., 72., 140.     # metres from the eye where a tree gets simpler, times Level.plants
 COARSEST = len(NEARER)      # number of the simplest model of a tree
 CLOSE, FAR = 15., 62.       # metres from the eye of the fine and of the simple clumps, times Level.plants
@@ -126,7 +128,7 @@ class NatureView:
                         groups.setdefault((min(COARSEST, fine + CAST), plant.kind, plant.look, True), array("f")).extend(place)
         found = []
         for (fine, kind, look, cast), places in sorted(groups.items()):
-            mesh = self.mesh((kind, look), fine)
+            mesh = self.mesh((species(kind), look), fine)
             if mesh is not None:
                 found.append({"mesh": mesh, "transforms": self.copies.put(ui, (near, fine, kind, look, cast), places), "color": PLANT,
                               "params": (1, moss, 0 if kind == "rock" else TREE, 0), "pick": False, "shadow": cast, "shown": not cast})
@@ -139,7 +141,7 @@ class NatureView:
         for plant, turn in self.felled.falling(forest, self.time):
             at = plant.x, plant.y, plant.z
             if sees(*at, 1.5 * TALLEST) and KINDS[plant.kind][2]:
-                mesh = self.mesh((plant.kind, plant.look), min(COARSEST, sum(math.dist(at, eye) / (level.plants * max(.05, plant.size)) > start for start in NEARER)))
+                mesh = self.mesh((species(plant.kind), plant.look), min(COARSEST, sum(math.dist(at, eye) / (level.plants * max(.05, plant.size)) > start for start in NEARER)))
                 if mesh is not None:
                     found.append({"mesh": mesh, "transforms": array("f", (*at, plant.size, *turn)), "color": PLANT, "params": (1, 0, TREE, 0), "pick": False, "shadow": level.shadow})
         return found
@@ -167,7 +169,7 @@ class NatureView:
                     groups.setdefault((fine, cover, light), array("f")).extend(places)
             self.meadow = []
             for (fine, cover, light), places in groups.items():
-                mesh = self.mesh(cover, fine)
+                mesh = self.mesh(growing(cover), fine)
                 if mesh is not None:
                     self.meadow.append({"mesh": mesh, "transforms": self.copies.put(ui, (fine, cover, light), places), "color": PLANT,
                                         "params": ((light + .5) / LIGHTS, 0, 0 if cover == "lilies" else LOW, 0), "pick": False, "shadow": False})

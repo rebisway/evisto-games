@@ -2,8 +2,8 @@
 from mendlands.game import Game, register
 
 register(ui)
-ui.register("saving_versions", "out", kind="number")
-ui.register("saving_failed", "out", kind="number")
+ui.register("probe_saving_versions", "out", kind="number")
+ui.register("probe_saving_failed", "out", kind="number")
 game = Game()
 
 
@@ -19,5 +19,5 @@ def draw(ui):
         game.restart()
     game.draw(ui)
     ui.capture_keys(keys=["m", "k", "o", "n"])
-    ui.shared["saving_versions"] = len(ui.saves("mendlands"))
-    ui.shared["saving_failed"] = int(game.saving.failed)
+    ui.shared["probe_saving_versions"] = len(ui.saves("mendlands"))
+    ui.shared["probe_saving_failed"] = int(game.saving.failed)

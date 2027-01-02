@@ -10,25 +10,25 @@
   "checks": [
     {
       "snapshot": "lands",
-      "channel": "land_choosing",
+      "channel": "probe_landfill_menu_land_choosing",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "film",
-      "channel": "land_film",
+      "channel": "probe_landfill_menu_land_film",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "game",
-      "channel": "land_number",
+      "channel": "probe_landfill_menu_land_number",
       "op": "eq",
       "value": 3
     },
     {
       "snapshot": "game",
-      "channel": "land_film",
+      "channel": "probe_landfill_menu_land_film",
       "op": "eq",
       "value": 0
     }

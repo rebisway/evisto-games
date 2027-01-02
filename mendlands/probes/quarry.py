@@ -8,7 +8,7 @@ from mendlands.game import Game, register
 module.KEYS += ("x", "v")
 register(ui)
 for name in ("dirty", "fps", "ms", "worst", "sent"):
-    ui.register("quarry_" + name, "out", kind="number")
+    ui.register("probe_quarry_" + name, "out", kind="number")
 game = Game()
 game.camera = Camera(262, 262)
 game.quality.watch = lambda *_: None    # the uploads counted do not depend on the speed of the computer
@@ -28,8 +28,8 @@ def draw(ui):
     frames.append(start)
     costs.append(time.perf_counter() - start)
     del frames[:-60], costs[:-60]
-    ui.shared["quarry_ms"] = 1000 * sorted(costs)[len(costs) // 2]
-    ui.shared["quarry_worst"] = 1000 * max(costs)
-    ui.shared["quarry_fps"] = (len(frames) - 1) / (frames[-1] - frames[0]) if len(frames) > 1 else 0
-    ui.shared["quarry_sent"] = game.renderer.uploads - before
-    ui.shared["quarry_dirty"] = len(terrain.dirty)
+    ui.shared["probe_quarry_ms"] = 1000 * sorted(costs)[len(costs) // 2]
+    ui.shared["probe_quarry_worst"] = 1000 * max(costs)
+    ui.shared["probe_quarry_fps"] = (len(frames) - 1) / (frames[-1] - frames[0]) if len(frames) > 1 else 0
+    ui.shared["probe_quarry_sent"] = game.renderer.uploads - before
+    ui.shared["probe_quarry_dirty"] = len(terrain.dirty)

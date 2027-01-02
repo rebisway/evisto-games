@@ -4,7 +4,7 @@ import math
 from mendlands.game import Game, register
 
 register(ui)
-ui.register("visit_mouse", "out", kind="number")
+ui.register("probe_visit_mouse", "out", kind="number")
 game = Game()
 game.quality.watch = lambda *_: None
 game.world.clock.paused = True
@@ -46,5 +46,5 @@ def draw(ui):
     if ui.key("b") and STOPS:
         STOPS.pop(0)()
     game.draw(ui)
-    ui.shared["visit_mouse"] = int(game.visit.captured)
+    ui.shared["probe_visit_mouse"] = int(game.visit.captured)
     ui.capture_keys(keys=["b", "p"])

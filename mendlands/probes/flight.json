@@ -34,13 +34,13 @@
     },
     {
       "snapshot": "flying",
-      "channel": "flight_high",
+      "channel": "probe_flight_high",
       "op": "gt",
       "value": 50
     },
     {
       "snapshot": "near",
-      "channel": "flight_high",
+      "channel": "probe_flight_high",
       "op": "lt",
       "value": 14
     },

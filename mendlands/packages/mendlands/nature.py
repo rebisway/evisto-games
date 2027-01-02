@@ -16,6 +16,7 @@ DAWN = 6 * 60               # minute of the day when seeds come up
 TILE = 8.                   # metres along the side of the squares of the meadow
 STEEP = .6                  # slope on which nothing holds
 EDGE = 5.                   # metres left along the border of the map
+BED = 2.9                   # metres from the middle of a piece of a stream where its water runs
 CLOSE = .42                 # metres between two plants, against the sum of the radii of their crowns
 LIVING = .30                # life of the ground a wild seed needs
 DRY, WET = .8, 1.7          # days a plant ages in a day, far from water and beside it
@@ -61,7 +62,7 @@ class Nature:
             return "outside"
         if terrain.slope(cell) > STEEP:
             return "steep"
-        if in_hollow(terrain, x, z):
+        if in_hollow(terrain, x, z) or here.BROOK and any(math.dist((x, z), piece[:2]) < BED for piece in here.OUTLET):
             return "hollow"
         if any(math.dist((x, z), (basin.x, basin.z)) < BASIN for basin in terrain.basins):
             return "in_basin"

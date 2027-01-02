@@ -5,11 +5,13 @@ import time
 
 from .copies import Copies
 from .details import LIGHTS, STONE, TUFT, scatter, stone, tuft
+from .flora import GROUND
 from .land import here
 from .light import light_chunk
 from .meshes import HORIZON, around, chunk, dome, rough_chunk
 from .pond import WIDE
 from .shader import CELLS, SHADER, TEXELS
+from .shader_animals import ANIMAL_SHADE, FRAMES
 from .shader_fire import fire
 from .shader_nature import nature
 from .shader_people import BONES, SHADE
@@ -25,6 +27,7 @@ PLAIN = {STONE: 230., TUFT: 75.}    # metres from the eye where simple stones an
 ABOVE = 1.          # metres of what stands on the relief of a block
 LATER = 60.         # metres: the objects of a chunk come with the relief this much further
 NOWHERE = (-9e5, -9e5)
+COATS = "assets/animals.jpg"     # of the animals, see tools/animal_coats.py
 NOISE = "assets/noise.png"
 REFLECTED = .5     # size of what the pond reflects, against the picture
 MIRROR = "mendlands_mirror"           # pass of what the pond reflects
@@ -177,7 +180,7 @@ class Renderer:
             self.land, self.country, self.making, self.level, self.measured = here.name, None, None, None, None
         if level != self.level:
             self.level = level
-            self.shader = SHADER.replace("// NATURE", nature(here.POND, WIDE + 9) + fire()).replace("// PEOPLE", BONES + SHADE).replace("// LAND", f"const float ASH = {here.ASH:.1f};") % (CELLS, TEXELS, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
+            self.shader = SHADER.replace("// NATURE", nature(here.POND, WIDE + 9) + fire() + ANIMAL_SHADE).replace("// PEOPLE", BONES + SHADE + FRAMES).replace("// LAND", f"const float ASH = {here.ASH:.1f};\nconst vec3 GROWN = vec3{GROUND[here.CLIMATE]};") % (CELLS, TEXELS, *SUN, terrain.size_m, terrain.cell_m, level.octaves, str(level.close).lower(), str(level.shadow > 0).lower(),
                                     len(PAINTS), ", ".join("vec4(%.2f, %.2f, %.2f, %.1f)" % paint for paint in PAINTS.values()),
                                     "%.2f, %.2f, %.2f" % (here.FIRE[0], terrain.height(*here.FIRE) + 1.1, here.FIRE[1]), LEAN)
         if terrain.cast != bool(level.shadow):
@@ -196,9 +199,9 @@ class Renderer:
             under = [(x, 2 * terrain.water - y, z) for x, y, z in (eye, camera.target)]
             ui.scene3d([*mirror, {"mesh": self.sky, "at": under[0], "scale": 1.2 * HORIZON, "color": "#FFFFFF"}], eye=under[0], target=under[1],
                        fov=camera.fov, near=camera.nearest, far=2 * HORIZON, width=REFLECTED, height=REFLECTED * height, background=SKY, shader=self.shader,
-                       images=(NOISE, NOISE), repeat=True, vertex=WIND, name=MIRROR, shown=False, light=sun)
+                       images=(NOISE, NOISE, COATS), repeat=True, vertex=WIND, name=MIRROR, shown=False, light=sun)
         hit = ui.scene3d(draws, eye=eye, target=camera.target, fov=camera.fov, near=camera.nearest,
-                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR), repeat=True, hover=True,
+                         far=2 * HORIZON, height=height, background=SKY, shader=self.shader, images=(NOISE, NOISE if mirror is None else "@" + MIRROR, COATS), repeat=True, hover=True,
                          samples=level.samples, vertex=WIND, light=sun,
                          shadow=(*camera.shaded(terrain), level.shadow) if level.shadow else None, resolution=resolution)
         if not hit:
@@ -209,7 +212,7 @@ class Renderer:
     def photograph(self, ui, terrain, camera, level, things, sun, name, wide, high):
         """The same scene in a small picture which is not shown, a pass of this name."""
         ui.scene3d(self.compose(terrain, camera, level, (*NOWHERE, *NOWHERE), things, 0), eye=camera.eye, target=camera.target, fov=camera.fov, near=camera.nearest,
-                   far=2 * HORIZON, width=wide, height=high, background=SKY, shader=self.shader, images=(NOISE, NOISE), repeat=True, samples=4, vertex=WIND, light=sun, name=name, shown=False)
+                   far=2 * HORIZON, width=wide, height=high, background=SKY, shader=self.shader, images=(NOISE, NOISE, COATS), repeat=True, samples=4, vertex=WIND, light=sun, name=name, shown=False)
 
     @property
     def ready(self):

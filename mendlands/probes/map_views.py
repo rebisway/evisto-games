@@ -10,7 +10,7 @@ VIEWS = (("whole", 258, 246, 35, 45, 560), ("start", 258, 246, 35, 38, 300), ("l
 
 register(ui)
 for name in ("view", "settled", "frames", "ms_draw", "ms_waiting", "draws", "objects"):
-    ui.register("map_" + name, "out", kind="number")
+    ui.register("probe_map_views_map_" + name, "out", kind="number")
 game = Game()
 view = frames = settled = 0
 costs, waits = [], []
@@ -35,10 +35,10 @@ def draw(ui):
     del costs[:-60], waits[:-60]
     frames += 1
     if work and not settled:
-        ui.shared["map_frames"] = frames
+        ui.shared["probe_map_views_map_frames"] = frames
     settled = not work
-    ui.shared["map_view"], ui.shared["map_settled"] = view, int(settled)
-    ui.shared["map_ms_draw"] = 1000 * sorted(costs)[len(costs) // 2]
-    ui.shared["map_ms_waiting"] = 1000 * sorted(waits)[len(waits) // 2]
-    ui.shared["map_draws"] = len(renderer.meshes)
-    ui.shared["map_objects"] = sum(len(t) // 8 for block in renderer.objects.values() for t in block.values())
+    ui.shared["probe_map_views_map_view"], ui.shared["probe_map_views_map_settled"] = view, int(settled)
+    ui.shared["probe_map_views_map_ms_draw"] = 1000 * sorted(costs)[len(costs) // 2]
+    ui.shared["probe_map_views_map_ms_waiting"] = 1000 * sorted(waits)[len(waits) // 2]
+    ui.shared["probe_map_views_map_draws"] = len(renderer.meshes)
+    ui.shared["probe_map_views_map_objects"] = sum(len(t) // 8 for block in renderer.objects.values() for t in block.values())

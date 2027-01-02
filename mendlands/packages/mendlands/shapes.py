@@ -24,7 +24,8 @@ PAINTS = {
     "fur": (.52, .43, .33, PLAIN), "white_fur": (.86, .84, .78, PLAIN), "pink": (.70, .50, .44, PLAIN), "deer": (.56, .37, .22, PLAIN),
     "feather": (.34, .27, .21, PLAIN), "breast": (.74, .62, .46, PLAIN), "butter": (.90, .80, .34, PLAIN), "frog": (.36, .50, .20, PLAIN),
     "oil": (.12, .10, .08, PLAIN), "mud": (.44, .37, .28, PLAIN), "red_cloth": (.66, .25, .19, CLOTH),
-    "fox": (.55, .30, .16, PLAIN), "blue_paint": (.30, .40, .47, METAL), "brick": (.50, .30, .23, PLAIN)}
+    "fox": (.55, .30, .16, PLAIN), "blue_paint": (.30, .40, .47, METAL), "brick": (.50, .30, .23, PLAIN), "russet": (.44, .27, .16, PLAIN), "sand_coat": (.70, .54, .35, PLAIN), "goat_coat": (.50, .41, .31, PLAIN),
+    "pale_coat": (.66, .60, .50, PLAIN), "jay_blue": (.16, .42, .66, PLAIN), "teal": (.08, .36, .50, PLAIN), "magpie": (.30, .28, .27, PLAIN)}
 NUMBERS = {name: n for n, name in enumerate(PAINTS)}
 TONES = 16                  # tones of a paint, from 0.6 to 1.35 times its colour
 ROUND = 16                  # added to the tone of a surface without edges

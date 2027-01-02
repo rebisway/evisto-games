@@ -11,7 +11,7 @@ from mendlands.workshop import new_place
 
 register(ui)
 for name in ("shown", "left", "fps", "card"):
-    ui.register("landfill_" + name, "out", kind="number")
+    ui.register("probe_landfill_" + name, "out", kind="number")
 game = Game()
 game.quality.choose("high")
 game.enter(World("landfill"))
@@ -101,5 +101,5 @@ def draw(ui):
     game.renderer.draw(ui, terrain, camera, game.quality.level, None, None, 594, things, 0, game.nature.mirror, None, game.quality.resolution.value)
     times.append(ui.dt())
     last = times[-120:]
-    ui.shared["landfill_shown"], ui.shared["landfill_left"] = shown, len(game.nature.missing) + len(game.nature.wanted)
-    ui.shared["landfill_fps"], ui.shared["landfill_card"] = len(last) / max(1e-6, sum(last)), ui.gpu_time()
+    ui.shared["probe_landfill_shown"], ui.shared["probe_landfill_left"] = shown, len(game.nature.missing) + len(game.nature.wanted)
+    ui.shared["probe_landfill_fps"], ui.shared["probe_landfill_card"] = len(last) / max(1e-6, sum(last)), ui.gpu_time()

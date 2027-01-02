@@ -8,7 +8,8 @@ from random import Random
 
 from .terrain import SUN
 
-(OAK, BIRCH, PINE, BUSH, GRASS, REED, PURPLE, WHITE, YELLOW, PINK, BARK, WHITE_BARK, RED_BARK, PAD, HEAD, STONE, STRAW) = range(17)
+(OAK, BIRCH, PINE, BUSH, GRASS, REED, PURPLE, WHITE, YELLOW, PINK, BARK, WHITE_BARK, RED_BARK, PAD, HEAD, STONE, STRAW,
+ SILVER, CYPRESS, WILLOW, ACACIA, LARCH, PALE_BARK, GOLD, POPPY, ORANGE) = range(26)
 PAUSE = 64                  # leaves made between two yields
 # for each fineness, from the nearest: leaves of a tree, against the 1st, and their size
 LEAVES = (1., 1.), (.21, 2.05), (.115, 2.65), (.043, 4.15), (.016, 6.4)

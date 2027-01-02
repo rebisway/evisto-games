@@ -210,7 +210,7 @@ class Lake(Ground):
 
     def quicken(self, n):
         """The roots of a planted piece bring its ground back to life."""
-        self.nature.quicken(self.planted_at(n), CAN, round(8 * min(1., self.planted[n] / GROWS)) / 8)
+        self.nature.quicken(self.planted_at(n), CAN, int(8 * min(1., self.planted[n] / GROWS)) / 8)
 
     # --- saved games
 

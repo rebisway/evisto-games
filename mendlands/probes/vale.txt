@@ -1,0 +1,55 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 900
+channels "{out}/values.txt" v1
+shot {out}/v1.png
+key n
+wait 420
+channels "{out}/values.txt" v2
+shot {out}/v2.png
+key n
+wait 420
+channels "{out}/values.txt" v3
+shot {out}/v3.png
+key n
+wait 420
+channels "{out}/values.txt" v4
+shot {out}/v4.png
+key n
+wait 420
+channels "{out}/values.txt" v5
+shot {out}/v5.png
+key n
+wait 420
+channels "{out}/values.txt" v6
+shot {out}/v6.png
+key n
+wait 420
+channels "{out}/values.txt" v7
+shot {out}/v7.png
+key n
+wait 420
+channels "{out}/values.txt" v8
+shot {out}/v8.png
+key n
+wait 420
+channels "{out}/values.txt" v9
+shot {out}/v9.png
+key n
+wait 420
+channels "{out}/values.txt" v10
+shot {out}/v10.png
+key n
+wait 420
+channels "{out}/values.txt" v11
+shot {out}/v11.png
+key n
+wait 420
+channels "{out}/values.txt" v12
+shot {out}/v12.png
+channels "{out}/values.txt" end

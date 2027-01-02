@@ -88,7 +88,7 @@ class WorksLandTest(unittest.TestCase):
         """Each opens its place, once, and is still there."""
         town = self.town
         beds = town.arrivals.beds
-        for name, kind in HALLS.items():
+        for name, kind in ((name, HALLS[name]) for name in here.ANNEXES):
             place = self.open_hall(name)
             self.assertLess(town.paths.far(place.front), math.inf)
             self.assertEqual("not_removable", removal.refusal(town, place))
@@ -252,7 +252,7 @@ class WorksLandTest(unittest.TestCase):
                     self.assertGreater(y, self.terrain.ground(x, z) + 1)
 
     def test_words(self):
-        for name in HALLS:
+        for name in here.ANNEXES:
             self.open_hall(name)
         self.built("battery", 200., 240.)
         store = self.built("storage", 318., 244.)

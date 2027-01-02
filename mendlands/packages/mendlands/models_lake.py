@@ -81,29 +81,3 @@ def outfall():
         size = .22 + .07 * (n % 3)
         shape.loft((.62 * math.cos(a), .62 * math.sin(a) - .5 * size, -.1 - .08 * (n % 3)), ((0, size, .8 * size), (.6 * size, 1.05 * size, .9 * size), (1.3 * size, .5 * size, .5 * size)), "stone", (n, .2, .1), 9, .95 + .06 * (n % 3), .8, .16, seed=n + 9)
     return shape
-
-
-def fish():
-    """A trout, its head towards +z."""
-    shape = Shape()
-    rings = ((-.20, .004, .022), (-.14, .012, .024), (-.05, .030, .050), (.05, .036, .058), (.13, .028, .044), (.18, .012, .018), (.195, .003, .005))
-    shape.loft((0, 0, 0), [(z, wide, high, 0, 0) for z, wide, high in rings], "khaki", (0, math.pi / 2, 0), 14, .9)
-    shape.loft((0, -.012, 0), [(z, .86 * wide, .84 * high, 0, 0) for z, wide, high in rings[1:-1]], "white_fur", (0, math.pi / 2, 0), 12, 1.05)
-    for tip in (.085, -.085):
-        shape.face(((0, 0, -.18), (.002, tip, -.285), (0, tip * .25, -.25)), "olive", .9)
-        shape.face(((0, 0, -.18), (0, tip * .25, -.25), (-.002, tip, -.285)), "olive", .9)
-    for side in (1, -1):
-        fin = (0, .045, .06), (0, .100, -.01), (0, .045, -.05)
-        shape.face(fin[::side], "olive", .85)
-        shape.loft((side * .024, .012, .150), ((-.004, .003, .003), (0, .007, .007), (.004, .003, .003)), "eye", (0, 0, math.pi / 2), 8)
-    return shape
-
-
-def swimmer():
-    """The same seen from above through the water: a dark shape on its surface."""
-    shape = Shape()
-    outline = (0, .22), (.040, .13), (.044, .03), (.026, -.08), (.008, -.17), (.050, -.27), (0, -.235), (-.050, -.27), (-.008, -.17), (-.026, -.08), (-.044, .03), (-.040, .13)
-    for a, b in zip(outline, outline[1:] + outline[:1]):
-        shape.face(((0, 0, 0), (a[0], 0, a[1]), (b[0], 0, b[1])), "blue", .62)
-        shape.face(((0, 0, 0), (b[0], 0, b[1]), (a[0], 0, a[1])), "blue", .62)
-    return shape
