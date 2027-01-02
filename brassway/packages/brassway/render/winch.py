@@ -2,6 +2,8 @@
 import math
 
 from ..sim.winch import DRUM
+from . import gears
+from .gears import CENTRES, TRAINS, module, phases
 from .geometry import BRASS, IRON, PAINT, PLANKS, Builder
 
 # Centre of the bed on the ground
@@ -9,6 +11,7 @@ X, Z = -4.5, 27.75
 WORLD = "brassway"          # the physics world of the district
 DARK, GOLD, WOOD, ROPE, MOTOR = "#2B3034", "#C29A4B", "#5A4030", "#B8A57E", "#2F6360"
 AXIS = 0.78                 # height of the shafts
+FIRST, SECOND = -0.05, 0.11     # planes of the two stages of the reducer
 # Bodies moved by the physics (physics/winch.py)
 DRUM_AT = (X + 0.54, AXIS, Z)
 HANG = (X + 0.86, 2.34, Z - 0.75)           # where the cable leaves the boom
@@ -42,23 +45,31 @@ def _coupling(ui):
     b = Builder()
     for x in (-0.31, -0.23):
         b.disc((x, AXIS, 0.), (1, 0, 0), 0.1, 0.06, 0, "", 16)
-    b.rod((-0.23, AXIS, 0.), (-0.1, AXIS, 0.), 0.04, 0, "", 10)
+    b.rod((-0.23, AXIS, 0.), (FIRST, AXIS, 0.), 0.04, 0, "", 10)
     return _mesh(ui, b)
 
 
-def _gear(ui, radius):
-    """A cog about the x axis, centred on the origin."""
+def _arbors(ui):
+    """The layshaft on its two posts and the shaft from the last wheel to the drum."""
     b = Builder()
-    b.disc((0, 0, 0), (1, 0, 0), radius * 0.86, 0.08, 0, "", 28)
-    b.disc((0, 0, 0), (1, 0, 0), radius * 0.25, 0.14, 0, "", 12)
-    teeth = max(8, int(radius * 80))
-    for i in range(teeth):
-        a = math.tau * i / teeth
-        b.rod((-0.035, radius * 0.82 * math.cos(a), radius * 0.82 * math.sin(a)),
-              (-0.035, radius * math.cos(a), radius * math.sin(a)), 0.022, 0, "", 6)
-        b.rod((0.035, radius * 0.82 * math.cos(a), radius * 0.82 * math.sin(a)),
-              (0.035, radius * math.cos(a), radius * math.sin(a)), 0.022, 0, "", 6)
+    b.rod((-0.16, AXIS, -CENTRES), (0.22, AXIS, -CENTRES), 0.025, 0, "", 10)
+    for x in (-0.13, 0.19):
+        b.chamfered((x - 0.025, 0.3, -CENTRES - 0.06), (x + 0.025, AXIS, -CENTRES + 0.06), 0, "", 0.01)
+    b.rod((FIRST, AXIS, 0.), (0.32, AXIS, 0.), 0.03, 0, "", 10)
     return _mesh(ui, b)
+
+
+def _train(ui, ratio):
+    """The four gears of `ratio`: mesh, place, turns for one turn of the drum."""
+    first, second = TRAINS[ratio]
+    m, n = module(first), module(second)
+    # The shaft line stands at +z of the layshaft: angles of the outlines run from y to z
+    a, c = phases(first, -math.pi / 2), phases(second, math.pi / 2)
+    half = second[1] / second[0]
+    return [(gears.mesh(ui, first[0], m, a[0]), (FIRST, AXIS, 0.), ratio),
+            (gears.mesh(ui, first[1], m, a[1]), (FIRST, AXIS, -CENTRES), -half),
+            (gears.mesh(ui, second[0], n, c[0]), (SECOND, AXIS, -CENTRES), -half),
+            (gears.mesh(ui, second[1], n, c[1]), (SECOND, AXIS, 0.), 1)]
 
 
 def _drum(ui):
@@ -107,7 +118,8 @@ class WinchView:
         self.bed, self.shaft, self.coupling = _bed(ui), _shaft(ui), _coupling(ui)
         self.drum, self.brake = _drum(ui), _brake(ui)
         self.cables = {falls: _cable(ui, falls) for falls in (1, 2)}
-        self.ui, self.gears = ui, {}
+        self.arbors = _arbors(ui)
+        self.ui, self.trains = ui, {}
         self.ballast, self.bead = _ballast(ui), ui.mesh_shape("sphere", 0.022)
 
     def rope(self):
@@ -135,14 +147,11 @@ class WinchView:
         if "coupling" in winch.fitted:
             yield draw(self.coupling, DARK, IRON)
         if "reducer" in winch.fitted:
-            # Two wheels whose sizes show the ratio: the higher it is, the smaller the driver
-            driver = 0.25 / (1 + winch.ratio ** 0.5 / 2)
-            for radius, height, way in ((driver, AXIS, winch.ratio), (0.34 - driver, AXIS, -1)):
-                key = round(radius, 3)
-                if key not in self.gears:
-                    self.gears[key] = _gear(self.ui, radius)
-                z = 0. if way > 0 else -0.34
-                yield draw(self.gears[key], GOLD, BRASS, (-0.08, height, z), (0, spin * way % 1, 0))
+            if winch.ratio not in self.trains:
+                self.trains[winch.ratio] = _train(self.ui, winch.ratio)
+            yield draw(self.arbors, DARK, IRON)
+            for gear, at, turns in self.trains[winch.ratio]:
+                yield draw(gear, GOLD, BRASS, at, (0, spin * turns % 1, 0))
         if "cable" in winch.fitted:
             yield {"mesh": self.drum, "color": DARK, "params": (IRON, 0, 0, 0), "bodies": f"{WORLD}/drum"}
             yield draw(self.cables[winch.falls], ROPE, PAINT)
