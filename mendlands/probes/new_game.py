@@ -3,8 +3,8 @@ from mendlands.game import Game, register
 from mendlands.title import Title
 
 register(ui)
-ui.register("worlds", "out", kind="number")
-ui.register("asking", "out", kind="number")
+ui.register("probe_new_game_worlds", "out", kind="number")
+ui.register("probe_new_game_asking", "out", kind="number")
 game, title = Game(), Title()
 title.shown = False
 game.begun = True
@@ -15,4 +15,4 @@ first = game.world
 def draw(ui):
     if not title.draw(ui, game):
         game.draw(ui)
-    ui.shared["worlds"], ui.shared["asking"] = 1 + (game.world is not first), int(game.asking)
+    ui.shared["probe_new_game_worlds"], ui.shared["probe_new_game_asking"] = 1 + (game.world is not first), int(game.asking)

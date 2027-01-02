@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "name": "fauna",
+  "title": "Les animaux de chaque climat",
+  "presentation": "..",
+  "probe": "fauna.py",
+  "script": "fauna.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "v5",
+      "channel": "probe_fauna_shown",
+      "op": "eq",
+      "value": 5
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "v1.png",
+    "n1.png",
+    "v2.png",
+    "n2.png",
+    "v3.png",
+    "n3.png",
+    "v4.png",
+    "n4.png",
+    "v5.png",
+    "n5.png"
+  ],
+  "visual_review": true
+}

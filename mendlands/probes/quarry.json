@@ -30,9 +30,9 @@
     {"snapshot": "zoomed", "channel": "mendlands_distance", "op": "close", "value": 130.09, "tolerance": 0.1},
     {"snapshot": "zoomed", "channel": "mendlands_uploads", "op": "close", "value": 638, "tolerance": 4},
     {"snapshot": "wide", "channel": "mendlands_distance", "op": "close", "value": 620, "tolerance": 0.1},
-    {"snapshot": "shared", "channel": "quarry_sent", "op": "eq", "value": 4},
-    {"snapshot": "shared", "channel": "quarry_dirty", "op": "eq", "value": 0},
-    {"snapshot": "inside", "channel": "quarry_sent", "op": "eq", "value": 2},
+    {"snapshot": "shared", "channel": "probe_quarry_sent", "op": "eq", "value": 4},
+    {"snapshot": "shared", "channel": "probe_quarry_dirty", "op": "eq", "value": 0},
+    {"snapshot": "inside", "channel": "probe_quarry_sent", "op": "eq", "value": 2},
     {"snapshot": "cleared", "channel": "mendlands_cell_x", "op": "eq", "value": -1}
   ]
 }

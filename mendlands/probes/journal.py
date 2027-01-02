@@ -5,7 +5,7 @@ from mendlands.land import here
 from mendlands.nature import flourish
 
 register(ui)
-ui.register("photos", "out", kind="number")
+ui.register("probe_journal_photos", "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()
@@ -24,5 +24,5 @@ def draw(ui):
         town.minutes = game.world.clock.minutes
         game.world.journal.watch(game.world)
     game.draw(ui)
-    ui.shared["photos"] = len(game.photos.taken)
+    ui.shared["probe_journal_photos"] = len(game.photos.taken)
     ui.capture_keys(keys=["n"])

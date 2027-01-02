@@ -10,7 +10,7 @@
   "checks": [
     {
       "snapshot": "usual",
-      "channel": "woods_fps",
+      "channel": "probe_woods_fps",
       "op": "gt",
       "value": 10
     }

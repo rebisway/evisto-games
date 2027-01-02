@@ -1,13 +1,17 @@
 """Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
 import math
 
-from mendlands import models_animals, models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard, models_works, models_landfill
+from mendlands import models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard, models_works, models_landfill, models_vale
+from mendlands.animals_mesh import unpacked
+from mendlands.flora import CLIMATES
+from mendlands.nature_view import TREES as GROWERS
 from mendlands.agents import MOST
 from mendlands.game import Game, register
 from mendlands.nature_view import PLANT
 from mendlands.models_body import HIP, body
 from mendlands.people import LOOKS
-from mendlands.render import NOISE
+from mendlands.render import COATS, NOISE
+from mendlands.shader_animals import color as coloured, parameters
 from mendlands.shader_wind import WIND
 from mendlands.shapes import THING, Shape
 from mendlands.toolbar import COLUMNS, ICONS, PAINTED
@@ -419,15 +423,6 @@ def question():
     return shape.loft((0, -.47, .06), ((-.085, .02, .02), (-.05, .075, .075), (0, .095, .095), (.05, .075, .075), (.085, .02, .02)), "shirt", sides=16, tone=1.35)
 
 
-def perched():
-    return join(*((make(), (0, 0, 0), 1, straight) for make in (models_animals.bird, models_animals.folded_wings, models_animals.bird_legs)))
-
-
-def roe():
-    """Its head and shoulders."""
-    return join((models_animals.deer_head(), (0, 0, 0), 1, straight))
-
-
 def battery():
     """A battery with its two poles and a flash."""
     shape = Shape().box((0, 0, 0), (1.2, .86, .52), "green_paint", tone=1.2)
@@ -512,7 +507,28 @@ def ditch():
     return shape.sheet(lambda u, v: (.16 * u - .08 + .06 * math.sin(5 * v), .135, .8 - 1.6 * v), 4, 14, "oil", 1.)
 
 
-PAINT = {"pickaxe": pickaxe, "compost": models_landfill.compost, "composter": models_landfill.composter, "vault": models_landfill.vault, "lookout": models_landfill.lookout, "mountain": landfill, "ditches": ditch, "battery": models_works.battery, "wheel": models_works.wheel, "belt": tapis, "nursery": tray, "slopes": bank, "reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+def sluice_button():
+    """An old gate, and the water which runs under it."""
+    shape = Shape().sheet(lambda u, v: (1.5 * u - .75, .10 + .02 * math.sin(14 * u + 9 * v), .9 - 1.4 * v), 16, 14, "sky", 1.3)
+    return join((shape, (0, 0, 0), 1, straight), (models_vale.sluice(), (0, .05, 0), .72, straight))
+
+
+def ploughed():
+    """A corner of a field: ridges, and a row of young cereal."""
+    shape = Shape().sheet(lambda u, v: (1.5 * u - .75, .12 + .055 * math.cos(math.tau * 4 * v), .75 - 1.5 * v), 8, 40, "soil", 1.35)
+    return join((shape, (0, 0, 0), 1, straight), *((models_vale.cereal_young(), (x, .14, z), 1.25, straight) for x in (-.5, -.17, .17, .5) for z in (-.38, 0, .38)))
+
+
+def mill_button():
+    x, y, z = models_vale.AXLE
+    return join((models_vale.mill(), (0, 0, 0), 1, straight), (models_vale.mill_wheel(), (x, y, z), 1, straight))
+
+
+# the meshes of the animals, by the name of their button
+ANIMALS = {"animals": "rabbit", "rabbits": "rabbit", "birds": "thrush", "deer": "deer", "fish": "trout", **{name: name for name in ("jay", "stag", "hare", "kingfisher", "coypu", "weaver", "warthog", "gazelle", "hoopoe", "goat")}}
+HEADS = "deer", "stag", "gazelle", "goat"
+PAINT = {"grain": models_vale.grain, "flour": models_vale.flour, "bread": models_vale.bread, "mill": mill_button, "bakery": models_vale.bakery, "field": ploughed, "seed_bank": models_vale.seed_bank,
+         "river": sluice_button, "stands": models_vale.cereal_gold, "lentils": models_vale.lentils, "pickaxe": pickaxe, "compost": models_landfill.compost, "composter": models_landfill.composter, "vault": models_landfill.vault, "lookout": models_landfill.lookout, "mountain": landfill, "ditches": ditch, "battery": models_works.battery, "wheel": models_works.wheel, "belt": tapis, "nursery": tray, "slopes": bank, "reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "menu": planks, "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,
@@ -522,18 +538,21 @@ PAINT = {"pickaxe": pickaxe, "compost": models_landfill.compost, "composter": mo
          "saw": lambda: join((saw(), (0, 0, 0), 1, rolled(-.6))), "spade": spade, "store": models_camp.depot, "pipe": elbow, "sand": models_yard.sand, "charcoal": models_yard.charcoal, "filter": models_camp.filter_drum, "rain_sheet": models_water.rain_sheet, "water_tower": models_water.water_tower, "missions": flag, "shelter": models_yard.shelter, "knowledge": book, "improve": raised,
          "pump": lambda: join((models_yard.pump(), (0, 0, 0), 1, straight), (models_yard.pump_handle(), (0, models_yard.PIVOT, 0), 1, straight)), "gravel": models_yard.gravel,
          "bucket": lambda: models_people.bucket(True), **{f"person{n}": lambda n=n: person(n) for n in range(MOST)}}
-TREES = "birch", "bush", "pine", "spruce", "oak"
+TREES = "birch", "bush", "pine", "spruce", "oak", *(name for climate in CLIMATES.values() for name in climate.values())
 # where the eye is, from the front: turn and height in degrees
 VIEWS = {**dict.fromkeys(("pause", "play", "speed", "day", "quality", "menu", "turn_place", "give_up", "build", "take_apart", "knowledge", "improve", "priorities", "up", "down", "journal", "sound", "sound_off", "search", "papers", "commands"), (-14, 10)),
-         **dict.fromkeys(("view_behind", "who", *(f"person{n}" for n in range(MOST)), "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)),
+         **dict.fromkeys(("view_behind", "who", *(f"person{n}" for n in range(MOST)), "view_eyes"), (-18, 4)), **dict.fromkeys(TREES, (-20, 8)), **dict.fromkeys(("stag", "gazelle", "goat"), (-42, 16)), **dict.fromkeys(("jay", "kingfisher", "weaver", "hoopoe", "hare", "coypu", "warthog"), (52, 14)),
          "pump": (-62, 14), "view_above": (-60, 14), "view_fly": (-35, 28), "basin": (-20, 40), "road": (-14, 38), "soil": (-24, 40), "meals": (-20, 32), "animals": (-42, 16), "fish": (14, 12), "mound": (-10, 18), "loader": (-52, 16), "lake": (-20, 36), "board": (-40, 32), "bucket": (-20, 32), "wheelbarrow": (-50, 22)}
 
 
 def model(ui, name):
     """(mesh, colour, middle, radius)"""
     if name not in meshes:
-        if name in TREES:
-            for made in getattr(models_nature, name)(0, 1):
+        if name in ANIMALS:
+            *_, (vertices, indices) = unpacked(ANIMALS[name], 0)
+            handle, color = ui.mesh_upload(vertices, indices), coloured(0.)
+        elif name in TREES:
+            for made in GROWERS[name](0, 1):
                 if made:
                     vertices, indices = made
             handle, color = ui.mesh_upload(vertices, indices), PLANT
@@ -543,9 +562,14 @@ def model(ui, name):
         axes = [vertices[n::8] for n in range(3)]
         if name.startswith(("person", "who", "view_behind")):       # only the bust
             axes[1] = [v for v in axes[1] if v > .28]
+        if name in HEADS:           # only the head
+            kept = [n for n, (y, z) in enumerate(zip(axes[1], axes[2])) if z > .28 and y > .62 or y > .98]
+            axes = [[axis[n] for n in kept] for axis in axes]
         low, high = [min(axis) for axis in axes], [max(axis) for axis in axes]
         middle = [(a + b) / 2 for a, b in zip(low, high)]
         meshes[name] = handle, color, middle, max(high[1] - low[1], math.hypot(high[0] - low[0], .6 * (high[2] - low[2])) * .92) / 2
+        if name in ANIMALS and name not in HEADS:        # seen from its side: it is as wide as it is long
+            meshes[name] = handle, color, middle, max(high[1] - low[1], .84 * (high[2] - low[2]) + .5 * (high[0] - low[0])) / 2
     return meshes[name]
 
 
@@ -562,8 +586,8 @@ def draw(ui):
         turn, tilt = (math.radians(a) for a in VIEWS.get(name, (-32, 24)))
         away = 1.2 * radius / math.tan(math.radians(9))
         eye = [middle[0] + away * math.sin(turn) * math.cos(tilt), middle[1] + away * math.sin(tilt), middle[2] + away * math.cos(turn) * math.cos(tilt)]
-        ui.scene3d([{"mesh": handle, "color": color, "params": (1, 0, 0, 0)}], eye=eye, target=middle, fov=18, near=.1, far=400, width=WIDE / (1 - n % COLUMNS * (WIDE + .006)), height=59,
-                   background=background, shader=game.renderer.shader, images=(NOISE, NOISE), vertex=WIND, samples=8)
+        ui.scene3d([{"mesh": handle, "color": color, "params": parameters(ANIMALS[name]) if name in ANIMALS else (1, 0, 0, 0)}], eye=eye, target=middle, fov=18, near=.1, far=400, width=WIDE / (1 - n % COLUMNS * (WIDE + .006)), height=59,
+                   background=background, shader=game.renderer.shader, images=(NOISE, NOISE, COATS), vertex=WIND, samples=8)
         if n % COLUMNS < COLUMNS - 1 and n < len(ICONS) - PAINTED - 1:
             ui.same_line()
     ui.capture_keys(keys=["m"])

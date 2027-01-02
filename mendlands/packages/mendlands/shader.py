@@ -257,6 +257,8 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
         return plant(position, n, uv, deep);
     if (kind > 0.4 && kind < 0.47)
         return water(position, normal, uv, deep);
+    if (kind > 0.29 && kind < 0.30)
+        return animal(position, normal, uv, deep);
     float broad = layers(place * 0.07 + 5.0, 0.05);
     if (kind > 0.6)
     {
@@ -382,7 +384,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float lush = smoothstep(0.15, 0.60, alive + 0.5 * (fine - 0.5));
     vec3 meadow = mix(vec3(0.24, 0.31, 0.14), vec3(0.45, 0.49, 0.25), smoothstep(0.2, 0.8, 0.4 * grit + 0.3 * fine + 0.3 * broad));
     meadow *= mix(0.66, 1.0, smoothstep(0.010, 0.05, pixel));       // the blades are drawn near the eye
-    grass = mix(grass, meadow, lush);
+    grass = mix(grass, meadow * GROWN, lush);
     if (ASH < 1.5)
         dust *= mix(vec3(1.0), strata, 0.55);
     dust = mix(dust, dust * vec3(0.66, 0.59, 0.52) * (0.72 + 0.50 * fine), ASH * step(ASH, 1.5));

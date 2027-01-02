@@ -2,14 +2,16 @@
 
 NATURE = """
 // Matter of the plants, in the order of models_nature.py: dark, then light colour
-const vec3 DARK[17] = vec3[17](vec3(0.22, 0.29, 0.13), vec3(0.30, 0.36, 0.17), vec3(0.14, 0.22, 0.13), vec3(0.22, 0.32, 0.13), vec3(0.27, 0.37, 0.15),
+const vec3 DARK[26] = vec3[26](vec3(0.22, 0.29, 0.13), vec3(0.30, 0.36, 0.17), vec3(0.14, 0.22, 0.13), vec3(0.22, 0.32, 0.13), vec3(0.27, 0.37, 0.15),
     vec3(0.34, 0.42, 0.19), vec3(0.43, 0.30, 0.58), vec3(0.86, 0.86, 0.82), vec3(0.88, 0.68, 0.12), vec3(0.70, 0.36, 0.50),
     vec3(0.28, 0.24, 0.20), vec3(0.74, 0.72, 0.67), vec3(0.46, 0.31, 0.22), vec3(0.22, 0.36, 0.17), vec3(0.22, 0.16, 0.12),
-    vec3(0.42, 0.41, 0.39), vec3(0.58, 0.50, 0.32));
-const vec3 LIGHT[17] = vec3[17](vec3(0.43, 0.48, 0.24), vec3(0.50, 0.54, 0.30), vec3(0.32, 0.39, 0.25), vec3(0.42, 0.49, 0.26), vec3(0.56, 0.59, 0.32),
+    vec3(0.42, 0.41, 0.39), vec3(0.58, 0.50, 0.32),
+    vec3(0.33, 0.38, 0.27), vec3(0.11, 0.18, 0.11), vec3(0.34, 0.41, 0.17), vec3(0.31, 0.35, 0.14), vec3(0.34, 0.43, 0.19), vec3(0.50, 0.46, 0.38), vec3(0.50, 0.44, 0.20), vec3(0.74, 0.10, 0.06), vec3(0.86, 0.42, 0.10));
+const vec3 LIGHT[26] = vec3[26](vec3(0.43, 0.48, 0.24), vec3(0.50, 0.54, 0.30), vec3(0.32, 0.39, 0.25), vec3(0.42, 0.49, 0.26), vec3(0.56, 0.59, 0.32),
     vec3(0.58, 0.62, 0.33), vec3(0.68, 0.54, 0.82), vec3(1.00, 1.00, 0.97), vec3(1.00, 0.86, 0.25), vec3(0.88, 0.58, 0.70),
     vec3(0.46, 0.41, 0.34), vec3(0.95, 0.93, 0.89), vec3(0.70, 0.49, 0.34), vec3(0.44, 0.55, 0.27), vec3(0.35, 0.26, 0.19),
-    vec3(0.70, 0.68, 0.64), vec3(0.80, 0.73, 0.52));
+    vec3(0.70, 0.68, 0.64), vec3(0.80, 0.73, 0.52),
+    vec3(0.60, 0.65, 0.53), vec3(0.25, 0.34, 0.20), vec3(0.60, 0.65, 0.33), vec3(0.54, 0.56, 0.27), vec3(0.58, 0.65, 0.33), vec3(0.74, 0.70, 0.60), vec3(0.78, 0.70, 0.40), vec3(0.95, 0.26, 0.14), vec3(0.98, 0.68, 0.22));
 
 // The noise as it is in the picture
 float kept(vec2 p, float size)
@@ -50,22 +52,22 @@ vec3 seeing()
 }
 vec4 plant(vec3 position, vec3 n, vec2 uv, float deep)
 {
-    int matter = clamp(int(uv.x), 0, 16);
-    bool tree = matter < 4;
+    int matter = clamp(int(uv.x), 0, 25);
+    bool tree = matter < 4 || matter > 16 && matter < 22, leafed = tree || matter < 6 || matter == 23, petal = matter > 5 && matter < 10 || matter > 23;
     float vary = fract(uv.x), open_ = tree ? floor(uv.y) / 14.0 : uv.y, sun = param[3].x * (tree ? fract(uv.y) : uv.y * uv.y), pixel = length(fwidth(position));
     // the shade inside a tree is already known: its neighbours only dim it
     sun *= tree ? 0.30 + 0.70 * cast_() : cast_();
     float broad = kept(position.xz * 0.11 + 3.0, 0.1);
     vec3 color = mix(DARK[matter], LIGHT[matter], clamp(vary + 0.7 * (broad - 0.5), 0.0, 1.0));
     float through = 0.0;
-    if (matter < 6)
+    if (leafed)
     {
         color = mix(color, color * vec3(1.12, 1.00, 0.80), smoothstep(0.45, 0.80, kept(position.xz * 0.06 + 11.0, 0.1)));
         through = tree ? 0.40 : 0.36;
     }
-    else if (matter < 10)
+    else if (petal)
         through = 0.35;
-    else if (matter == 10 || matter == 12)      // bark, split along the trunk
+    else if (matter == 10 || matter == 12 || matter == 22)      // bark, split along the trunk
         color *= 0.55 + 0.9 * layers(vec2(vary * 14.0, position.y * 1.6), max(pixel * 5.0, 0.02));
     else if (matter == 11)                      // the birch: dark dashes around the trunk
     {
@@ -80,7 +82,7 @@ vec4 plant(vec3 position, vec3 n, vec2 uv, float deep)
         n = bumped(position, n, 0.05 * grain + 0.012 * spots, 1.0 - smoothstep(0.02, 0.15, pixel));
     }
     vec3 way = normalize(position - seeing());
-    float facing = matter < 10 || matter == 16 ? max(0.70 * dot(n, SUN) + 0.30, 0.0) : max(dot(n, SUN), 0.0), against = max(dot(way, SUN), 0.0);
+    float facing = leafed || petal || matter == 16 ? max(0.70 * dot(n, SUN) + 0.30, 0.0) : max(dot(n, SUN), 0.0), against = max(dot(way, SUN), 0.0);
     vec3 light = SUNLIGHT * facing * sun + SKYLIGHT * mix(0.10, 1.0, open_) * (0.70 + 0.30 * n.y);
     vec3 leaf = color * color, day = SUNLIGHT / vec3(1.56, 1.34, 1.02);
     vec3 shown = leaf * (light + glow) * 1.5;
@@ -88,7 +90,7 @@ vec4 plant(vec3 position, vec3 n, vec2 uv, float deep)
     shown += leaf * day * vec3(1.35, 1.30, 0.50) * through * sun * (0.22 + 1.6 * against * against * against);
     shown += leaf * leaf * day * vec3(0.9, 1.0, 0.5) * through * open_;
     // the sky on the waxed face of a leaf
-    if (matter < 6)
+    if (leafed)
         shown += (day * vec3(1.0, 0.95, 0.84) * 0.30 * sun * pow(max(dot(n, normalize(SUN - way)), 0.0), 14.0) + SKYLIGHT * 0.05 * open_) * (0.4 + 0.6 * vary);
     return hazy(screen(shown), deep);
 }

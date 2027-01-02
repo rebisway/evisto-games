@@ -5,7 +5,7 @@ from mendlands.game import Game, register
 from mendlands.nature import flourish
 
 register(ui)
-ui.register("nature_left", "out", kind="number")
+ui.register("probe_night_nature_left", "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()

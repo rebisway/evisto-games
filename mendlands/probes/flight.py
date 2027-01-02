@@ -4,7 +4,7 @@ import math
 from mendlands.game import Game, register
 
 register(ui)
-ui.register("flight_high", "out", kind="number")
+ui.register("probe_flight_high", "out", kind="number")
 game = Game()
 game.quality.watch = lambda *_: None
 game.world.clock.paused = True
@@ -19,5 +19,5 @@ def draw(ui):
         game.visit.take_off(camera)
     game.draw(ui)
     x, y, z = game.seen_by.eye
-    ui.shared["flight_high"] = y - game.world.terrain.ground(x, z)
+    ui.shared["probe_flight_high"] = y - game.world.terrain.ground(x, z)
     ui.capture_keys(keys=["b", "p"])

@@ -17,6 +17,13 @@ from mendlands.shapes import simpler
 from mendlands.texts import TEXTS
 
 
+class Uploads:
+    """Takes the meshes as the scene would."""
+
+    def mesh_upload(self, *made):
+        return len(made)
+
+
 class Drawn:
     """Stands for the things of the game."""
     time = 0.
@@ -98,7 +105,7 @@ class AnimalsTest(unittest.TestCase):
         eye, before, seen = (150., 45., 80.), {}, set()
         for frame in range(900):
             things.time = frame / 20
-            for draw, what in view.draws(things, None, self.town, eye, lambda *_: True):
+            for draw, what in view.draws(things, Uploads(), self.town, eye, lambda *_: True):
                 if what:
                     seen.add(what[1][0])
                     self.assertTrue(all(map(math.isfinite, draw["transforms"])))
@@ -112,7 +119,7 @@ class AnimalsTest(unittest.TestCase):
         self.assertEqual({*self.animals.present}, seen | ({*self.animals.present} - {"insects", "frogs", "deer", "rabbits", "birds", "foxes"}))
 
     def test_models(self):
-        for name in ("rabbit", "deer", "deer_leg", "deer_head", "fox", "fox_leg", "fox_head", "bird", "bird_legs", "folded_wings", "bird_left", "butterfly", "yellow_left", "frog"):
+        for name in ("butterfly", "yellow_left", "orange_right", "white_left"):
             self.assertTrue(getattr(models_animals, name)().vertices)
             simpler(getattr(models_animals, name), .05)
 

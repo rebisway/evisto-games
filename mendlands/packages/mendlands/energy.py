@@ -4,6 +4,7 @@ import math
 from .chores import Water
 from .clock import MINUTES_PER_TICK
 from .land import here
+from .mill import MOST, POWER
 
 FIRST = 20.             # kWh the founders bring
 KEEPS, MORE = 40., 40.  # the most the camp keeps, and what each solar roof adds
@@ -70,7 +71,7 @@ class Energy:
     @property
     def nominal(self):
         """kW at best."""
-        return PEAK * self.fields + WHEEL * self.count("wheel") * self.town.terrain.flowing
+        return PEAK * self.fields + (WHEEL * self.count("wheel") + POWER * self.count("mill")) * self.town.terrain.flowing
 
     @property
     def capacity(self):
@@ -78,10 +79,16 @@ class Energy:
 
     @property
     def power(self):
-        """kW which come from the sun now."""
+        """kW which come from the sun and from the water now."""
         town = self.town
         height = math.sin(math.pi * (town.hour - RISES) / (SETS - RISES)) if RISES < town.hour < SETS else 0.
-        return PEAK * self.fields * height * (CLOUDS if town.rain or town.storm > .3 else 1.) + WHEEL * self.count("wheel") * town.terrain.flowing
+        return PEAK * self.fields * height * (CLOUDS if town.rain or town.storm > .3 else 1.) + self.water
+
+    @property
+    def water(self):
+        """The same from the stream: the wheels follow its flow, and the mills which have nothing to grind."""
+        share = self.town.river.share
+        return WHEEL * self.count("wheel") * min(MOST, share) + sum(place.gives(share) for place in self.town.yard.places if place.kind == "mill" and share)
 
     def add(self, kwh):
         """What does not fit in the batteries is lost, but nothing which was already there."""

@@ -17,6 +17,7 @@ DROP = .9                   # metres under the ground of the end of the outlet
 SPROUTED = 1.5              # days after which the plants hide the mulch
 BED, FULL, DEEP = 2.2, .20, .45     # metres from the middle of an open stream to its banks, of its water over the bed, and of the depth it shows
 SWIFT, SLOW, FAST = 10., .5, 4.4     # m/s of a water for a slope of 1, whose square root counts, the least and the most
+FLOWS = 6                   # looks of a stream for its usual flow
 HEAD = 12                   # steps over which the front of a stream thins out
 FLOATS = 8                  # of a vertex
 LIFT = .09                  # metres of a stream above the ground
@@ -59,11 +60,11 @@ def brook(terrain):
     return [(x, z) for x, z in smooth if terrain.cell(x, z)]
 
 
-def levels(terrain, points):
-    """Altitude of the water of an open stream at each point: it never goes up."""
+def levels(terrain, points, share=1.):
+    """Altitude of the water of an open stream at each point: it never goes up. `share` is its flow against the usual one."""
     found, y = [], math.inf
     for n, (x, z) in enumerate(points):
-        y = min(y, max(terrain.height(x, z) + FULL, terrain.water if n < 12 else -math.inf))
+        y = min(y, max(terrain.height(x, z) + FULL * (.45 + .55 * share), terrain.water if n < 12 else -math.inf))
         found.append(y)
     return found
 
@@ -181,7 +182,7 @@ class LakeView:
         if lake.runs:
             wanted.append(("spring", here.SPRING, (terrain.version, terrain.water)))
         if lake.linked and lake.full:
-            wanted.append(("stream" if here.BROOK else "fall", here.OUTLET[len(here.OUTLET) // 2][:2] if here.BROOK else here.OUTFLOW, terrain.version))
+            wanted.append(("stream" if here.BROOK else "fall", here.OUTLET[len(here.OUTLET) // 2][:2] if here.BROOK else here.OUTFLOW, (terrain.version, round(FLOWS * town.river.share))))
         for name, (x, z), state in wanted:
             mesh, known = self.streams.get(name, (None, None))
             if known != (lake, state):
@@ -189,7 +190,7 @@ class LakeView:
                     made = ribbon(terrain, downhill(terrain.height, x + .3, z + .5, 14., terrain.water - .1), wide=(.22, .4))
                 elif name == "stream":
                     points = brook(terrain)
-                    heights = levels(terrain, points)
+                    heights = levels(terrain, points, town.river.share)
                     made, body = ribbon(terrain, points, wide=(1.1, 1.3), heights=heights), bed_water(points, heights)
                     self.whole, self.front = (body, made), None
                     if self.body is None:

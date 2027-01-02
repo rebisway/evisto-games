@@ -1,7 +1,7 @@
 """Models of the repaired loader, of its garage, of the gantry and of the old tank with its counterweight."""
 import math
 
-from .models_machines import ACROSS, bucket, cab, wheel
+from .models_machines import ACROSS, bucket, cab, wheel as tyred
 from .models_yard import FEET, stakes
 from .shapes import Shape, wavy
 
@@ -44,7 +44,7 @@ def loader_body():
 def loader_wheel():
     """A wheel around its axis, along x."""
     shape = Shape()
-    wheel(shape, (0, 0, 0), WHEEL, .55)
+    tyred(shape, (0, 0, 0), WHEEL, .55)
     for side in (-1, 1):
         shape.turned((side * .20, 0, 0), ((.02, .02), (.36, .02), (.42, 0), (.36, -.02)), "yellow_paint", ACROSS, 24, tone=1.1)
     return shape
@@ -254,7 +254,7 @@ def lorry():
 
 def lorry_wheel():
     shape = Shape()
-    wheel(shape, (0, 0, 0), .52, .30)
+    tyred(shape, (0, 0, 0), .52, .30)
     return shape.turned((0, 0, 0), ((.02, .17), (.20, .16), (.22, .12)), "sky", ACROSS, 18, tone=1.1)
 
 

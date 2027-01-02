@@ -10,7 +10,7 @@
   "checks": [
     {
       "snapshot": "end",
-      "channel": "river_ran",
+      "channel": "probe_river_ran",
       "op": "eq",
       "value": 600
     }

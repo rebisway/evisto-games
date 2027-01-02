@@ -12,7 +12,7 @@ from mendlands.workshop import new_place
 
 register(ui)
 for name in ("shown", "left", "fps", "card"):
-    ui.register("works_" + name, "out", kind="number")
+    ui.register("probe_works_" + name, "out", kind="number")
 game = Game()
 game.quality.choose("high")
 game.enter(World("works"))
@@ -82,5 +82,5 @@ def draw(ui):
     game.renderer.draw(ui, terrain, camera, game.quality.level, None, None, 594, things, 0, game.nature.mirror, None, game.quality.resolution.value)
     times.append(ui.dt())
     last = times[-120:]
-    ui.shared["works_shown"], ui.shared["works_left"] = shown, len(game.nature.missing) + len(game.nature.wanted)
-    ui.shared["works_fps"], ui.shared["works_card"] = len(last) / max(1e-6, sum(last)), ui.gpu_time()
+    ui.shared["probe_works_shown"], ui.shared["probe_works_left"] = shown, len(game.nature.missing) + len(game.nature.wanted)
+    ui.shared["probe_works_fps"], ui.shared["probe_works_card"] = len(last) / max(1e-6, sum(last)), ui.gpu_time()

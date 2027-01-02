@@ -76,7 +76,7 @@
     },
     {
       "snapshot": "day45",
-      "channel": "nature_left",
+      "channel": "probe_growth_nature_left",
       "op": "eq",
       "value": 0
     }

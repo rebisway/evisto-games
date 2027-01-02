@@ -4,7 +4,7 @@ import math
 from mendlands.game import Game, register
 
 register(ui)
-ui.register("nature_left", "out", kind="number")
+ui.register("probe_detail_nature_left", "out", kind="number")
 game = Game()
 game.quality.watch = lambda *_: None
 game.quality.choose("high")
@@ -42,5 +42,5 @@ def draw(ui):
     camera.distance = camera.wanted = 85
     game.draw(ui)
     nature = game.nature
-    ui.shared["nature_left"] = len(nature.missing) + len(nature.wanted) + (nature.making is not None)
+    ui.shared["probe_detail_nature_left"] = len(nature.missing) + len(nature.wanted) + (nature.making is not None)
     ui.capture_keys(keys=["n", "v", "b"])

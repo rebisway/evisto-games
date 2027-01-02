@@ -10,13 +10,13 @@
   "checks": [
     {
       "snapshot": "played",
-      "channel": "film_shot",
+      "channel": "probe_film_shot",
       "op": "eq",
       "value": -1
     },
     {
       "snapshot": "skipped",
-      "channel": "film_shot",
+      "channel": "probe_film_shot",
       "op": "eq",
       "value": -1
     }

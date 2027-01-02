@@ -9,7 +9,7 @@ from mendlands.photos import PhotoCamera
 
 register(ui)
 for name in ("shown", "ran", "fps", "card"):
-    ui.register("river_" + name, "out", kind="number")
+    ui.register("probe_river_" + name, "out", kind="number")
 game = Game()
 game.quality.choose("high")
 game.enter(World("landfill"))
@@ -54,5 +54,5 @@ def draw(ui):
     game.renderer.draw(ui, terrain, camera, game.quality.level, None, None, 594, things, 0, game.nature.mirror, None, game.quality.resolution.value)
     times.append(ui.dt())
     last = times[-120:]
-    ui.shared["river_shown"], ui.shared["river_ran"] = shown, lake.ran
-    ui.shared["river_fps"], ui.shared["river_card"] = len(last) / max(1e-6, sum(last)), ui.gpu_time()
+    ui.shared["probe_river_shown"], ui.shared["probe_river_ran"] = shown, lake.ran
+    ui.shared["probe_river_fps"], ui.shared["probe_river_card"] = len(last) / max(1e-6, sum(last)), ui.gpu_time()

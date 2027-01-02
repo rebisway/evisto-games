@@ -63,7 +63,7 @@ class Slopes(Ground):
         self.calm = self.calm + days if self.less >= LESS else 0.
 
     def quicken(self, number):
-        self.nature.quicken(self.spot(number), CAN, round(8 * min(1., self.held[number] / GROWS)) / 8)
+        self.nature.quicken(self.spot(number), CAN, int(8 * min(1., self.held[number] / GROWS)) / 8)
 
     def near(self, x, z):
         """The number of the piece a point is on, or None."""

@@ -10,7 +10,7 @@
   "checks": [
     {
       "snapshot": "end",
-      "channel": "landfill_shown",
+      "channel": "probe_landfill_shown",
       "op": "eq",
       "value": 10
     }

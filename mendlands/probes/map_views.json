@@ -10,37 +10,37 @@
   "checks": [
     {
       "snapshot": "whole",
-      "channel": "map_settled",
+      "channel": "probe_map_views_map_settled",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "start",
-      "channel": "map_settled",
+      "channel": "probe_map_views_map_settled",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "low",
-      "channel": "map_settled",
+      "channel": "probe_map_views_map_settled",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "near",
-      "channel": "map_settled",
+      "channel": "probe_map_views_map_settled",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "horizon",
-      "channel": "map_settled",
+      "channel": "probe_map_views_map_settled",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "camp",
-      "channel": "map_settled",
+      "channel": "probe_map_views_map_settled",
       "op": "eq",
       "value": 1
     }

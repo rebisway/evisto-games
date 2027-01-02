@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "name": "vale_menu",
+  "title": "Choisir la vallée, son arrivée, ses missions et ses barres",
+  "presentation": "..",
+  "probe": "vale_menu.py",
+  "script": "vale_menu.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "lands",
+      "channel": "probe_vale_menu_land_choosing",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "film",
+      "channel": "probe_vale_menu_land_film",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "game",
+      "channel": "probe_vale_menu_land_number",
+      "op": "eq",
+      "value": 4
+    },
+    {
+      "snapshot": "game",
+      "channel": "probe_vale_menu_land_film",
+      "op": "eq",
+      "value": 0
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "first.png",
+    "lands.png",
+    "film1.png",
+    "film2.png",
+    "film3.png",
+    "film4.png",
+    "film5.png",
+    "film6.png",
+    "film7.png",
+    "film8.png",
+    "game.png",
+    "missions.png",
+    "river.png",
+    "stands.png",
+    "fields.png",
+    "field.png",
+    "mill.png",
+    "store.png"
+  ],
+  "visual_review": true
+}

@@ -26,7 +26,10 @@ class Good:
 
 GOODS = {"board": Good(10, 5, 2), "scrap_wood": Good(10, 3, 1), "scrap_metal": Good(10, 6, 3), "gravel": Good(20, 2, 0), "charcoal": Good(10, 8, 3),
          "vegetables": Good(10, 6, 3), "compost": Good(10, 5, 2), "scrap_glass": Good(10, 0, 2), "scrap_plastic": Good(10, 0, 2), "scrap_rubber": Good(10, 4, 2),
-         "meals": Good(10, 30, 0), "seeds": Good(5, 10, 0), "kit": Good(1, 20, 0), "energy": Good(20, 8, 0)}
+         "meals": Good(10, 30, 0), "seeds": Good(5, 10, 0), "grain": Good(10, 8, 4), "flour": Good(10, 0, 6), "bread": Good(10, 0, 9),
+         "kit": Good(1, 20, 0), "energy": Good(20, 8, 0)}
+FOODS = "vegetables", "grain", "flour", "bread"
+SPARE = 3.              # days of food there must be for a sale not to take what the camp needs
 AWAY = "meals", "seeds", "kit", "energy"         # which are not kept in the market
 
 
@@ -152,6 +155,8 @@ class Trade:
             for _ in range(min(asked, market.free(kind)) // good.lot):
                 earned += self.price(kind, True)
                 self.move(kind, -STEP)
+                if kind in FOODS and town.meals.left >= SPARE:
+                    town.records["exported"] += good.lot
                 self.leave(market, kind, good.lot)
                 market.sales[kind] -= good.lot
                 moved = True

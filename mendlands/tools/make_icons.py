@@ -36,8 +36,8 @@ def cells(picture):
     # a row is where the first square is lighter than the window, whatever its picture covers
     strip = picture.convert("L").crop((left + 1, 0, left + 71, high)).point(lambda v: 255 * (v > 90))
     rows = runs([any(strip.crop((0, y, 70, y + 1)).tobytes()) for y in range(high)], 70)[:ROWS]
-    top = rows[0][0] + 1
-    columns = runs(white.crop((0, top, wide, top + 1)).tobytes(), 70)[:COLUMNS]
+    # a picture may reach the top of its square: the row whose squares are all seen tells the columns
+    columns = max((runs(white.crop((0, row[0] + 1, wide, row[0] + 2)).tobytes(), 70)[:COLUMNS] for row in rows[:-1] or rows), key=len)
     assert (len(columns), len(rows)) == (COLUMNS, -(-(len(ICONS) - PAINTED) // COLUMNS)), (columns, rows)
     return [(a + 2, c + 2, b - 2, d - 2) for c, d in rows for a, b in columns]
 

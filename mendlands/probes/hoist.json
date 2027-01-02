@@ -10,31 +10,31 @@
   "checks": [
     {
       "snapshot": "winch",
-      "channel": "hoist_done",
+      "channel": "probe_hoist_done",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "weight",
-      "channel": "hoist_done",
+      "channel": "probe_hoist_done",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "arms",
-      "channel": "hoist_done",
+      "channel": "probe_hoist_done",
       "op": "eq",
       "value": 1
     },
     {
       "snapshot": "heavy",
-      "channel": "hoist_done",
+      "channel": "probe_hoist_done",
       "op": "eq",
       "value": -1
     },
     {
       "snapshot": "hasty",
-      "channel": "hoist_done",
+      "channel": "probe_hoist_done",
       "op": "eq",
       "value": -1
     }

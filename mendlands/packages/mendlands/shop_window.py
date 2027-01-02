@@ -1,7 +1,7 @@
 """The window of the workshop: what can be made, what is being made, what is ready."""
 from .toolbar import EDGE, GOOD, PALE, SHORT, TEXT
 from .window import MARGIN, WIDE, Window
-from .workshop import LONGEST, RECIPES
+from .workshop import LONGEST, MADE_HERE, RECIPES
 
 CARD, HIGH, PICTURE = 278., 79., 56.     # units of the plate of a thing to make, and of its picture
 MADE = 52.                  # units of a picture in the rows below the cards
@@ -13,9 +13,9 @@ class ShopWindow(Window):
     def fill(self, tr, game, shop):
         yard = game.world.settlement.yard
         y = self.heading(tr("to_make"), 58, tr("shop_full" if len(shop.orders) >= LONGEST else "order_one"))
-        for n, (name, recipe) in enumerate(RECIPES.items()):
-            self.card(tr, yard, shop, name, recipe, MARGIN + n % 2 * (WIDE - 2 * MARGIN - CARD), y + n // 2 * (HIGH + 7))
-        y += -(-len(RECIPES) // 2) * (HIGH + 7)
+        for n, name in enumerate(MADE_HERE):
+            self.card(tr, yard, shop, name, RECIPES[name], MARGIN + n % 2 * (WIDE - 2 * MARGIN - CARD), y + n // 2 * (HIGH + 7))
+        y += -(-len(MADE_HERE) // 2) * (HIGH + 7)
         self.queue(tr, shop, self.heading(tr("in_hand"), y + 6))
         self.ready(tr, yard, self.heading(tr("made"), y + 6 + 32 + 62 + 18))
 
@@ -48,7 +48,8 @@ class ShopWindow(Window):
 
     def ready(self, tr, yard, y):
         x = 18
-        for name, recipe in RECIPES.items():
+        for name in MADE_HERE:
+            recipe = RECIPES[name]
             count = yard.count(name) if recipe.tool else sum(place.held.get(name, 0) for place in yard.places)
             self.button(name, tr(name), x, y, MADE, badge=str(count) if recipe.tool else f"{count} kg", dim=not count)
             x += MADE + 11

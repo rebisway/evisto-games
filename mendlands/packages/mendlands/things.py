@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_camp, models_garden, models_landfill, models_market, models_waste, models_yard
+from . import models_camp, models_garden, models_landfill, models_market, models_vale, models_waste, models_yard
 from .animals_view import AnimalsView
 from .forest_view import ForestView
 from .basins import RADIUS
@@ -24,6 +24,7 @@ from .shadows import SHADOW, ground_color, lean, lean_to_end, patch, shadow_plac
 from .shader_fire import MIDDLE
 from .shapes import THING, lowest, ring, simpler
 from .turns import pitch, product, yaw
+from .vale_view import ValeView
 
 LIGHTS = 4
 FLAGS = 16          # around the rock which is protected
@@ -35,7 +36,7 @@ REACH = 6.          # metres around the place of a thing which hold all of it an
 WASTE = {"mixed_waste": (models_waste.sack, models_waste.cartons), "scrap_wood": (models_waste.planks, models_waste.pallet),
          "scrap_metal": (models_waste.sheets, models_waste.iron), "gravel": (models_yard.gravel,), "organic_waste": (models_yard.organic,), "compost": (models_landfill.compost,),
          "scrap_glass": (models_yard.glass_crate,), "scrap_plastic": (models_yard.plastic,), "scrap_rubber": (models_yard.tyres,), "inert_residue": (models_yard.residue,), "board": (models_yard.board,), "sand": (models_yard.sand,), "charcoal": (models_yard.charcoal,), "vegetables": (models_garden.vegetables,),
-         "soiled_earth": (models_market.soiled_earth,)}
+         "soiled_earth": (models_market.soiled_earth,), "grain": (models_vale.grain,), "flour": (models_vale.flour,), "bread": (models_vale.bread,)}
 # height and width in metres of a piece of each kind in the depot
 PILES = {"mixed_waste": (.34, .62), "scrap_wood": (.17, .55), "scrap_metal": (.12, .55)}
 
@@ -72,6 +73,7 @@ class Things:
         self.ruins, self.places_built, self.pipes = RuinView(), PlaceView(), PipeView()
         self.grounds, self.animals, self.felling = GroundView(), AnimalsView(), ForestView()
         self.belts, self.mountain = BeltView(), MountainView()
+        self.vale = ValeView()
         self.lake, self.machine, self.hoist = LakeView(), MachineView(), HoistView()
         self.laying = []                    # points of the pipe in the hand
         self.planned = None                 # a place in the hand, and whether it can stand there
@@ -87,6 +89,7 @@ class Things:
         self.places_built.forget()
         self.grounds.forget()
         self.lake.forget()
+        self.vale.forget()
         self.animals.forget()
 
     def mesh(self, ui, name, make, *values):
@@ -115,7 +118,7 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.belts.draws(self, ui, town) + self.mountain.draws(self, ui, town) + self.lake.draws(self, ui, town):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.belts.draws(self, ui, town) + self.mountain.draws(self, ui, town) + self.lake.draws(self, ui, town) + self.vale.draws(self, ui, town, 0 if world.clock.paused else dt):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
         if self.planned:

@@ -3,7 +3,7 @@ which is a place of the camp like the others: a mechanical workshop, a recycling
 from .engines import Engine
 from .land import here
 
-HALLS = {"machine_hall": "mechanic", "sorting_hall": "recycler", "lodging_hall": "quarters"}      # kind of the ruin: that of the place
+HALLS = {"machine_hall": "mechanic", "sorting_hall": "recycler", "lodging_hall": "quarters", "old_mill": "mill"}      # kind of the ruin: that of the place
 BEDS = 10               # of the lodging hall
 
 
@@ -40,4 +40,5 @@ class Panels(Engine):
 
 def halls(town):
     """Those of the land, none elsewhere."""
-    return [Hall(town, name) for name in here.ANNEXES]
+    from .mill import OldMill
+    return [OldMill(town) if name == "old_mill" else Hall(town, name) for name in here.ANNEXES]

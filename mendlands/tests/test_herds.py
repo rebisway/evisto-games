@@ -20,6 +20,13 @@ from mendlands.town_panel import describe, doing
 DAY = 720
 
 
+class Uploads:
+    """Takes the meshes as the scene would."""
+
+    def mesh_upload(self, *made):
+        return len(made)
+
+
 class HerdsTest(unittest.TestCase):
     def setUp(self):
         self.game = Game()
@@ -179,7 +186,7 @@ class HerdsTest(unittest.TestCase):
     def test_told_and_drawn(self):
         pen = self.pen()
         number, view = self.town.yard.places.index(pen), AnimalsView()
-        view.town, view.terrain, view.time, view.groups, view.what = self.town, self.town.terrain, 0., {}, 0
+        view.town, view.terrain, view.time, view.groups, view.what, view.posed, view.ui, view.eye = self.town, self.town.terrain, 0., {}, 0, [], Uploads(), (0., 0., 0.)
         for animal in (None, *KINDS):
             self.herds.tame(pen, animal)
             for tr in map(translator, TEXTS):

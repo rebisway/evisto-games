@@ -6,7 +6,7 @@ from mendlands.title import Title
 
 register(ui)
 for name in ("choosing", "film", "number"):
-    ui.register("land_" + name, "out", kind="number")
+    ui.register("probe_landfill_menu_land_" + name, "out", kind="number")
 game, title = Game(played=True), Title()
 game.sounds.on = False
 game.quality.watch = lambda *_: None
@@ -20,4 +20,4 @@ def draw(ui):
     ui.capture_keys(keys=list(GOALS))
     if wanted:
         show(game, wanted)
-    ui.shared["land_choosing"], ui.shared["land_film"], ui.shared["land_number"] = int(title.choosing), int(bool(game.film)), LANDS.index(here.name)
+    ui.shared["probe_landfill_menu_land_choosing"], ui.shared["probe_landfill_menu_land_film"], ui.shared["probe_landfill_menu_land_number"] = int(title.choosing), int(bool(game.film)), LANDS.index(here.name)

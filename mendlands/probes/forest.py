@@ -10,10 +10,10 @@ from mendlands.story_forest import SNAGS, refuge, slope, stream
 from mendlands.workshop import new_place
 
 register(ui)
-ui.register("forest_shown", "out", kind="number")
-ui.register("forest_left", "out", kind="number")
-ui.register("forest_fps", "out", kind="number")
-ui.register("forest_card", "out", kind="number")
+ui.register("probe_forest_shown", "out", kind="number")
+ui.register("probe_forest_left", "out", kind="number")
+ui.register("probe_forest_fps", "out", kind="number")
+ui.register("probe_forest_card", "out", kind="number")
 game = Game()
 game.quality.choose("high")
 game.enter(World("forest"))
@@ -74,8 +74,8 @@ def draw(ui):
     things = game.things.draws(ui, game.world, camera, None, ui.dt()) + game.nature.draws(ui, town, camera, game.quality.level, ui.dt())
     game.quality.watch(ui.dt(), ui.gpu_time())      # as in the game
     game.renderer.draw(ui, terrain, camera, game.quality.level, None, None, 594, things, 0, game.nature.mirror, None, game.quality.resolution.value)
-    ui.shared["forest_shown"] = shown
-    ui.shared["forest_left"] = len(game.nature.missing) + len(game.nature.wanted)
+    ui.shared["probe_forest_shown"] = shown
+    ui.shared["probe_forest_left"] = len(game.nature.missing) + len(game.nature.wanted)
     times.append(ui.dt())
     last = times[-120:]
-    ui.shared["forest_fps"], ui.shared["forest_card"] = len(last) / max(1e-6, sum(last)), ui.gpu_time()
+    ui.shared["probe_forest_fps"], ui.shared["probe_forest_card"] = len(last) / max(1e-6, sum(last)), ui.gpu_time()

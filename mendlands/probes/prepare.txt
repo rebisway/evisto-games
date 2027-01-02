@@ -1,0 +1,12 @@
+open {project}
+connections deny
+scriptcode {slide} {widget} {probe}
+scripts allow
+present
+wait 120
+goto {slide}
+wait 500
+channels "{out}/values.txt" wide
+key n
+wait 900
+channels "{out}/values.txt" near

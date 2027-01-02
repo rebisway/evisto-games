@@ -10,7 +10,7 @@
   "checks": [
     {
       "snapshot": "end",
-      "channel": "forest_shown",
+      "channel": "probe_forest_shown",
       "op": "eq",
       "value": 10
     }

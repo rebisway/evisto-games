@@ -45,7 +45,7 @@ from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, HIGH, PALE, LINE, LOWER, SHORT, TEXT, WIDE, Panel, Toolbar
-from .town_panel import BASIN, BELT, DITCHES, FORESTRY, GROUNDS, LAKE, MOUND, MOUNTAIN, PIPE, ROAD, ROCK, SLOPES, amounts, describe, draw_town, growing
+from .town_panel import BASIN, BELT, DITCHES, FORESTRY, GROUNDS, LAKE, MOUND, MOUNTAIN, PIPE, RIVER, ROAD, ROCK, SLOPES, STANDS, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
@@ -820,6 +820,12 @@ class Game:
         elif self.placing == DITCHES:
             ditches = town.ditches
             text = tr("ditches_state", ditches.held, len(ditches.ways), len(ditches.firm), len(ditches.spots), ditches.calm)
+        elif self.placing == RIVER:
+            river = town.river
+            text = tr("river_state", len(river.known), len(here.GAUGES), river.flow, river.taken, river.left, river.steady) if river.runs else tr("river_help", len(river.known), len(here.GAUGES))
+        elif self.placing == STANDS:
+            stands = town.stands
+            text = tr("stands_state", len(stands.known), len(here.WILD), ", ".join(tr("amount_of", tr(crop), lots) for crop, lots in town.cereals.lots.items()), 100 * stands.least) if stands.ordered or stands.known else tr("stands_help")
         elif self.placing == ROAD:
             text = tr("road_state", road.metres, PIECE * len(here.ROAD_PIECES), road.firm_metres, PIECE * len(here.ROAD_SOFT))
         elif self.placing == SLOPES:

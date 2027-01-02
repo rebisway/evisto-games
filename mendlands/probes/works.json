@@ -10,7 +10,7 @@
   "checks": [
     {
       "snapshot": "end",
-      "channel": "works_shown",
+      "channel": "probe_works_shown",
       "op": "eq",
       "value": 10
     }

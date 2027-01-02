@@ -5,12 +5,13 @@ from collections import Counter
 from itertools import chain
 from random import Random
 
-from . import basins, nursery, removal
+from . import basins, mill, nursery, removal
 from .agents import CARRY, HANDS, NAMES, TO_MAKE, TOOLS, WALK, Agent
 from .animals import Animals
 from .arrivals import Arrivals
 from .belts import Belts
 from .camp import closed_cells, solids
+from .cereals import Cereals, Stands, by_water
 from .chores import Chore, Craft, Dig, Drink, Harvest, Haul, Refill, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
 from .contracts import Contracts
@@ -45,6 +46,7 @@ from .priorities import Priorities
 from .rainwater import CAUGHT as SHED, LIP, receiver
 from .relief import Relief
 from .reserve import Reserve
+from .river import River
 from .road import Road, near
 from .ruins import TREES
 from .salvage import pieces
@@ -86,7 +88,9 @@ class Settlement:
         self.slopes = Slopes(terrain, self.nature, self.lake)
         self.mountain = Mountain(terrain, self.nature)
         self.ditches = Ditches(self.mountain, self.lake)
-        self.grounds = self.ditches, self.road, self.soil, self.slopes, self.lake, self.mountain
+        self.cereals, self.river = Cereals(self), River(self.lake)
+        self.stands = Stands(self.cereals)
+        self.grounds = self.ditches, self.river, self.stands, self.road, self.soil, self.slopes, self.lake, self.mountain
         self.trade, self.contracts = Trade(self), Contracts(self)
         self.animals = Animals(self)
         self.meals = Meals(self)
@@ -183,7 +187,9 @@ class Settlement:
         self.reason = self.why()
 
     def placed(self, kind, x, z, turn):
-        """A place to build there. A sheet turns by itself to the water it fills."""
+        """A place to build there. A sheet turns by itself to the water it fills, a mill to the stream."""
+        if kind == "mill" and (bank := mill.beside(x, z)):
+            return new_place(kind, *bank)
         water = kind == "rain_sheet" and self.receiver(x, z)
         return new_place(kind, x, z, math.atan2(water.x - x, water.z - z) if water else turn)
 
@@ -201,6 +207,10 @@ class Settlement:
                 return "sheet_low"
         if place.kind == "wheel" and not (here.BROOK and min(math.dist((place.x, place.z), piece[:2]) for piece in here.OUTLET) < 9):
             return "wheel_far"
+        if place.kind == "mill" and not mill.beside(place.x, place.z):
+            return "mill_far"
+        if place.kind == "field" and not by_water(place.x, place.z):
+            return "field_far"
         if place.kind == "filter_bed" and not self.lake.near(place.x, place.z):
             return "bed_far"
         points = *place.corners, place.front
@@ -481,6 +491,11 @@ class Settlement:
         for place in self.yard.places:
             if place.kind == "composter":
                 place.step(self, MINUTES_PER_TICK / 1440)
+        days = MINUTES_PER_TICK / 1440
+        self.river.step(self, days)
+        self.cereals.step(days)
+        self.stands.step(days)
+        mill.step(self, MINUTES_PER_TICK / 60)
         self.contracts.step()
         self.trade.step(minutes)
         self.animals.step(minutes)
@@ -515,10 +530,10 @@ class Settlement:
             speed = (TOOLS[agent.tool][0] if agent.tool else HANDS) * (SLOWED if agent.thirst >= PARCHED or agent.hunger >= HUNGRY else 1) * self.weather.pace
             if isinstance(agent.item, (Sort, Craft)) and not agent.item.by_fire:
                 speed *= ease(agent.item.site)
-                mill = self.machines.sawmill
-                if isinstance(agent.item, Craft) and agent.item.name == "board" and mill.powered:
-                    speed *= mill.faster
-                    mill.use(mill.digs)
+                saws = self.machines.sawmill
+                if isinstance(agent.item, Craft) and agent.item.name == "board" and saws.powered:
+                    speed *= saws.faster
+                    saws.use(saws.digs)
                 if agent.item.site.kind == "mechanic" and self.energy.stock >= SAWS * MINUTES_PER_TICK / 60:
                     speed *= FASTER
                     self.energy.use(SAWS * MINUTES_PER_TICK / 60)
@@ -674,7 +689,7 @@ class Settlement:
                     return found
                 chore = self.yard.to_filter() or self.yard.to_dig(tools) or free and (self.to_refill() or self.to_water(self.plants)) or self.pipes.to_lay() or self.pipes.to_pump(plants=True)
             elif family == "food":
-                chore = self.yard.raise_sites(self.yard.sites_of_gardens, tools) or free and (self.yard.to_tend() or self.to_water(self.yard.beds) or self.herds.to_do() or nursery.to_pot(self))
+                chore = self.yard.raise_sites(self.yard.sites_of_gardens, tools) or free and (self.yard.to_tend() or self.cereals.to_do() or self.to_water(self.yard.beds) or self.herds.to_do() or nursery.to_pot(self))
             elif family == "sites":
                 chore = self.yard.urgent(tools) or free and self.belts.to_fit()
             else:

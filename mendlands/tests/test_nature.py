@@ -8,9 +8,10 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
 from mendlands.camera import Camera
+from mendlands.flora import CLIMATES
 from mendlands.land import here
 from mendlands.model import World
-from mendlands.models_nature import STRAW
+from mendlands.models_nature import ORANGE
 from mendlands.nature import TILE, flourish
 from mendlands.nature_view import COVERS, TREES, clumps, corners, surface
 from mendlands.plants import DAYS, KINDS, ROCKS, trunks
@@ -173,7 +174,7 @@ class NatureTest(unittest.TestCase):
         self.assertGreater(sum(light > .95 for light in lights), len(lights) / 4)
 
     def test_models(self):
-        self.assertEqual(set(TREES), set(KINDS))
+        self.assertEqual(set(TREES), {*KINDS, *(name for climate in CLIMATES.values() for name in climate.values())})
         self.assertEqual(set(DAYS), set(here.SEEDS))
         makers = [(name, fine, make(0, fine)) for name, make in TREES.items() for fine in range(1, 4)]
         makers += [(name, fine, make(fine)) for name, make in COVERS.items() for fine in (0, 1)]
@@ -184,7 +185,7 @@ class NatureTest(unittest.TestCase):
                 for n in range(0, len(vertices), 8):
                     *_, nx, ny, nz, matter, light = vertices[n:n + 8]
                     self.assertAlmostEqual(1, math.hypot(nx, ny, nz), delta=.01)
-                    self.assertTrue(0 <= matter < STRAW + 1 and 0 <= light < 16)
+                    self.assertTrue(0 <= matter < ORANGE + 1 and 0 <= light < 16)
 
     def test_covers_and_water(self):
         i, j = int(here.POND[0] // TILE), int(here.POND[1] // TILE)

@@ -6,7 +6,7 @@ from mendlands.hoist_window import VIEW
 
 register(ui)
 for name in ("raised", "strain", "done"):
-    ui.register("hoist_" + name, "out", kind="number")
+    ui.register("probe_hoist_" + name, "out", kind="number")
 game = Game()
 game.begun = True
 game.world.opening.leave()
@@ -58,6 +58,6 @@ def draw(ui):
     game.draw(ui)
     window.fill = fill
     if view.busy:
-        ui.shared["hoist_raised"], ui.shared["hoist_strain"] = 100 * view.raised, 100 * view.strain
-    ui.shared["hoist_done"] = result
+        ui.shared["probe_hoist_raised"], ui.shared["probe_hoist_strain"] = 100 * view.raised, 100 * view.strain
+    ui.shared["probe_hoist_done"] = result
     ui.capture_keys(keys=["n"])

@@ -4,6 +4,7 @@ import math
 from .ruin import Ruin
 
 SEED = 128
+CLIMATE = "temperate"       # what grows and lives there, see flora.py
 CAMP = {"fire": (55., 97.), "tents": ((48., 106., 1.9), (55., 109., 2.7), (62., 108., 3.4)), "depot": (73., 82.), "hut": (45., 84., 1.1), "rack": (79., 87., -2.6), "water": (50., 79., .4)}
 LOOK = 66., 98.             # first point looked at
 ENTRY = 4., 90.             # where newcomers enter the map, west of the camp
@@ -28,6 +29,7 @@ START_KITS = 0              # mechanical kits
 ANNEXES = {}                # no hall to use again, see halls.py
 STREAM_HELD = "gravel", 6   # what holds a piece of the outlet, and kg
 MOUNTAIN, MOUNTAIN_KG, DITCHES = None, 0, ()        # no landfill, see mountain.py and leachate.py
+WILD = GAUGES = ()         # no wild cereals, no sluices, see cereals.py and river.py
 HOIST = True                # the old tank lies at the foot of the cliff, see hoist.py
 SLOPES = ()                 # slopes to hold, see slopes.py
 REFUGES = ()                # where the forest is still alive

@@ -4,6 +4,7 @@ import math
 from .ruin import Ruin
 
 SEED = 342
+CLIMATE = "riverside"       # what grows and lives there, see flora.py
 CAMP = {"fire": (150., 262.), "tents": ((142., 271., 1.9), (149., 275., 2.7), (156., 274., 3.4), (162., 270., 3.9), (139., 264., 1.5)), "depot": (169., 247.), "hut": (140., 248., 1.1),
         "rack": (175., 252., -2.6), "water": (146., 243., .4)}
 LOOK = 170., 258.           # first point looked at
@@ -26,6 +27,7 @@ LEAKS = ((-11., -6., 1.05, 7.5), (6., 7., 1., 8.), (13., -7., .95, 6.5), (-13., 
 EARTH = 32                  # kg of soiled earth of a piece
 FUEL_DEPOT = 198., 322., 1.6        # x, z and turn of what has soiled it
 MOUNTAIN, MOUNTAIN_KG, DITCHES = None, 0, ()        # no landfill, see mountain.py and leachate.py
+WILD = GAUGES = ()         # no wild cereals, no sluices, see cereals.py and river.py
 HOIST = False               # no old tank
 SLOPES = REFUGES = ()       # no slope to hold, no place where the forest is still alive
 START_STOCK = {"scrap_wood": 40, "scrap_metal": 30, "gravel": 40}       # kg

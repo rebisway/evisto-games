@@ -8,7 +8,7 @@ from mendlands.nature import flourish
 from mendlands.sky import light
 
 register(ui)
-ui.register("vision_left", "out", kind="number")
+ui.register("probe_vision_left", "out", kind="number")
 game = Game()
 game.begun = True
 game.quality.watch = lambda *_: None
@@ -56,5 +56,5 @@ def draw(ui):
     things = game.things.draws(ui, game.world, camera, None, ui.dt())
     things += game.nature.draws(ui, town, camera, game.quality.level, ui.dt())
     game.renderer.draw(ui, terrain, camera, game.quality.level, None, None, 810, things, 0, game.nature.mirror, light(hour))
-    ui.shared["vision_left"] = len(game.nature.missing) + len(game.nature.wanted) + (game.nature.making is not None)
+    ui.shared["probe_vision_left"] = len(game.nature.missing) + len(game.nature.wanted) + (game.nature.making is not None)
     ui.capture_keys(keys=["n"])

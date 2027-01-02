@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "prepare",
+  "title": "Le temps de préparation d'un territoire",
+  "presentation": "..",
+  "probe": "prepare.py",
+  "script": "prepare.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [],
+  "artifacts": [
+    "values.txt"
+  ],
+  "visual_review": true
+}
