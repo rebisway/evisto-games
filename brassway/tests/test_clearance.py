@@ -6,6 +6,7 @@ import unittest
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "packages")]
 
+from brassway.render.railway import hoist
 from brassway.scenery import build
 from brassway.sim.rail import MARGIN, Rail, WHEELBASE
 
@@ -66,6 +67,31 @@ class ClearanceTest(unittest.TestCase):
                             hits.setdefault((edge, material), []).append(tuple(round(q, 1) for q in point))
         report = {key: (len(v), min(v), max(v)) for key, v in hits.items()}
         self.assertEqual({}, report)
+
+
+class HoistClearanceTest(unittest.TestCase):
+    def test_cables_and_weights_are_free(self):
+        boxes = []
+        for step in range(19):
+            height = step * 0.25
+            for x in hoist.CABLES:
+                boxes.append(((x - 0.02, height + hoist.HOOK + 0.05, hoist.CABLE_Z - 0.02),
+                              (x + 0.02, hoist.CABLE_TOP - 0.3, hoist.CABLE_Z + 0.02)))
+            for x in hoist.WEIGHTS:
+                y, z = hoist.weight_height(height), hoist.WHEEL[2]
+                boxes.append(((x - 0.17, y - 0.3, z - 0.12), (x + 0.17, y + 0.3, z + 0.12)))
+        hits = set()
+        for vertices in build().batches.values():
+            for i in range(0, len(vertices), 24):
+                corners = [vertices[i + k:i + k + 3] for k in (0, 8, 16)]
+                low, high = [min(v) for v in zip(*corners)], [max(v) for v in zip(*corners)]
+                if high[0] - low[0] > 60:
+                    continue
+                near = [b for b in boxes if all(low[a] < b[1][a] and high[a] > b[0][a] for a in range(3))]
+                for point in samples(*corners) if near else ():
+                    if any(all(b[0][a] < point[a] < b[1][a] for a in range(3)) for b in near):
+                        hits.add(tuple(round(v, 1) for v in point))
+        self.assertEqual([], sorted(hits)[:12])
 
 
 if __name__ == "__main__":
