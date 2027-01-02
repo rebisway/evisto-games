@@ -10,6 +10,7 @@ from ..sim.simulation import Simulation
 from ..texts import translator
 from . import building, channels, hud, session, title
 from .menu import Menu
+from .sounds import Sounds
 from .controls import ACT, LIFT, NOTEBOOK, interact
 
 MOUSE = 2.2             # radians for a mouse move as wide as the view
@@ -41,6 +42,7 @@ class Game:
         self.eye, self.jump = None, 0.      # eye shown on the last frame, largest move seen
         self.status, self.version = "", 0   # outcome of the last save or load
         self.menu = Menu()
+        self.sounds = Sounds()
         self.notebook = self.noting = False     # the notebook is open, its key held
         self.reading, self.refusal = None, ""    # part of the gauge aimed at, why it does not move
         self.pushing = None                     # part the gauge is pushed by
@@ -119,6 +121,7 @@ class Game:
             if lost:                    # Escape or another window took the mouse back
                 menu.open("pause")
             hud.overlay(ui, tr, simulation, self.captured, self.target, self.building, self)
+        self.sounds.update(ui, self.simulation, self.carting, bool(menu.screen))
         channels.publish(self, ui)
 
     def choose(self, ui, name):
