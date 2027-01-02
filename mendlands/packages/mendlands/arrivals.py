@@ -3,6 +3,7 @@ from random import Random
 
 from .agents import MOST, NAMES, Agent
 from .drinking import NEED
+from .halls import BEDS as BEDS_OF_HALL
 from .land import here
 from .meals import HOURS
 from .places import SLEEPERS
@@ -24,7 +25,7 @@ class Arrivals:
 
     @property
     def shelters(self):
-        return [place for place in self.town.yard.places if place.built and place.kind == "shelter"]
+        return [place for place in self.town.yard.places if place.built and place.kind in ("shelter", "quarters")]
 
     @property
     def beds(self):
@@ -32,7 +33,7 @@ class Arrivals:
 
     @staticmethod
     def sleepers(shelter):
-        return SLEEPERS * (1 + shelter.improved)
+        return BEDS_OF_HALL if shelter.kind == "quarters" else SLEEPERS * (1 + shelter.improved)
 
     def bed(self, number):
         """(x, z, turn) where somebody spends the night: a tent, or the door of a shelter which hides them."""

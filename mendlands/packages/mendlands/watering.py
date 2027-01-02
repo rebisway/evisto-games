@@ -6,7 +6,7 @@ from .pond import moisture
 
 BUCKET = .01            # m³
 CANS = .04              # m³ carried to the barrels at once, with a bucket in each hand and a yoke
-FAR = 170.              # metres between the barrels and the water they are filled from
+FAR = 190.              # metres between the barrels and the water they are filled from
 BARRELS = .6            # m³ the camp has at first, and at most
 FURTHEST = 120.         # metres between the water and a plant
 AROUND = 4.             # metres watered with a bucket

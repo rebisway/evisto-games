@@ -303,7 +303,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float steep = 1.0 - smoothstep(0.66, 0.86, n.y + 0.30 * (fine - 0.5));
     float top = 1.0 - smoothstep(0.25, 0.75, bare + 0.5 * (fine - 0.5));
     // pebbles only where they can be told apart and are not covered
-    float strewn = CLOSE && pixel < 0.14 ? smoothstep(0.35, 0.60, fine) * (1.0 - 0.75 * top) * (1.0 - steep) * (1.0 - smoothstep(0.1, 0.4, alive)) : 0.0;
+    float strewn = CLOSE && pixel < 0.14 ? smoothstep(0.35, 0.60, fine) * (1.0 - 0.75 * top) * (1.0 - steep) * (1.0 - smoothstep(0.1, 0.4, alive)) * (ASH > 1.5 ? 1.0 - 0.85 * smoothstep(0.3, 0.7, bare) : 1.0) : 0.0;
     vec2 stones = strewn > 0.0 ? pebbles(place * 3.2, pixel * 3.2) : vec2(0.0, 0.5);
     stones.x *= strewn;
 
@@ -318,7 +318,7 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
     float layer = position.y + 7.0 * (broad - 0.5) + 2.5 * (rough - 0.5) + 0.02 * (place.x - 0.6 * place.y);
     vec3 strata = mix(vec3(0.74, 0.78, 0.84), mix(vec3(1.08, 0.98, 0.84), vec3(1.08, 1.05, 1.0), smoothstep(0.35, 0.65, clefts)), smoothstep(8.0, 15.0, layer));
     strata = mix(strata, vec3(1.02, 0.78, 0.64), smoothstep(25.0, 29.0, layer));
-    strata = mix(strata, mix(vec3(0.62, 0.55, 0.47), vec3(0.86, 0.76, 0.62), smoothstep(0.35, 0.65, clefts)), ASH);       // brown earth in a burnt forest
+    strata = mix(strata, mix(vec3(0.62, 0.55, 0.47), vec3(0.86, 0.76, 0.62), smoothstep(0.35, 0.65, clefts)), min(ASH, 1.0));       // brown earth in a burnt forest
     rock *= strata;
     rock = mix(rock, vec3(0.56, 0.44, 0.33), 0.40 * smoothstep(0.55, 0.75, clefts) * smoothstep(0.40, 0.65, broad));
 
@@ -342,15 +342,31 @@ vec4 shade(vec3 position, vec3 normal, vec2 uv)
         vec3 burnt = mix(vec3(0.40, 0.33, 0.26), vec3(0.50, 0.43, 0.35), grit);
         burnt = mix(burnt, mix(vec3(0.17, 0.155, 0.145), vec3(0.28, 0.26, 0.245), grit), 0.80 * coal);
         burnt = mix(burnt, mix(vec3(0.54, 0.52, 0.49), vec3(0.66, 0.64, 0.61), grit), 0.55 * pale);
-        grass = mix(grass, burnt * (1.0 - 0.25 * crack), ASH);
+        grass = mix(grass, burnt * (1.0 - 0.25 * crack), min(ASH, 1.0));
+    }
+    if (ASH > 1.5)
+    {
+        // the ground of a plant: cinders and gravel, rust where the iron has lain
+        float cinder = smoothstep(0.35, 0.70, 0.5 * tongues + 0.5 * fine), iron = smoothstep(0.58, 0.78, kept(place * 0.11 + 31.0, pixel * 0.11));
+        vec3 slag = mix(mix(vec3(0.47, 0.43, 0.37), vec3(0.58, 0.53, 0.46), grit), mix(vec3(0.30, 0.28, 0.27), vec3(0.42, 0.40, 0.38), grit), 0.75 * cinder);
+        grass = mix(slag, vec3(0.50, 0.31, 0.20) * (0.8 + 0.4 * grit), 0.55 * iron) * (1.0 - 0.20 * crack);
+        // the yards: slabs of concrete, their joints, stains of oil
+        vec2 slab = abs(fract(place / 5.0) - 0.5);
+        float joint_ = smoothstep(0.5 - 0.006 - pixel * 0.1, 0.5, max(slab.x, slab.y)) * (1.0 - smoothstep(0.3, 1.2, pixel));
+        float tone_ = hash(floor(place / 5.0)), stain = smoothstep(0.60, 0.80, kept(place * 0.21 + 50.0, pixel * 0.21));
+        vec3 concrete = mix(vec3(0.40, 0.395, 0.375), vec3(0.55, 0.54, 0.51), 0.5 * tone_ + 0.5 * mottled) * (0.92 + 0.14 * grit);
+        concrete = mix(concrete, vec3(0.33, 0.29, 0.26), 0.55 * stain);
+        // the basin and the canal keep their mud
+        dust = mix(vec3(0.36, 0.31, 0.25) * (0.75 + 0.5 * mottled), concrete * (1.0 - 0.40 * joint_) * (1.0 - 0.30 * crack), smoothstep(30.1, 30.5, position.y));
     }
     // living meadow, then the mud of the shore
     float lush = smoothstep(0.15, 0.60, alive + 0.5 * (fine - 0.5));
     vec3 meadow = mix(vec3(0.24, 0.31, 0.14), vec3(0.45, 0.49, 0.25), smoothstep(0.2, 0.8, 0.4 * grit + 0.3 * fine + 0.3 * broad));
     meadow *= mix(0.66, 1.0, smoothstep(0.010, 0.05, pixel));       // the blades are drawn near the eye
     grass = mix(grass, meadow, lush);
-    dust *= mix(vec3(1.0), strata, 0.55);
-    dust = mix(dust, dust * vec3(0.66, 0.59, 0.52) * (0.72 + 0.50 * fine), ASH);
+    if (ASH < 1.5)
+        dust *= mix(vec3(1.0), strata, 0.55);
+    dust = mix(dust, dust * vec3(0.66, 0.59, 0.52) * (0.72 + 0.50 * fine), ASH * step(ASH, 1.5));
     vec3 ground = mix(clay, dust, smoothstep(0.4, 3.2, position.y + 1.8 * (fine - 0.5)));
     float level = kind > 0.0 || param[1].z == 0.0 ? -1e3 : 25.0 + 10.0 * (param[1].z * 255.0 - 1.0) / 254.0;
     float wet = 1.0 - smoothstep(5.0, 12.0, length((place - POND.xy) / vec2(1.4, 1.0)) - POND.z + 9.0);

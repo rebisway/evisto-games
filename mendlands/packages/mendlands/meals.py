@@ -93,5 +93,6 @@ class Meals:
         if self.cooking or not self.water or self.portions >= 2 * self.day:
             return None
         source = max((place for place in self.town.yard.places if place.built), key=lambda place: place.available(CROP))
-        kg = min(BATCH, source.available(CROP))
+        kitchen = any(place.kind == "quarters" for place in self.town.yard.places)
+        kg = min(BATCH * (1 + kitchen), source.available(CROP))         # a larger pot
         return Cook(self, source, kg) if kg >= LEAST else None

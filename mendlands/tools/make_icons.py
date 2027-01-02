@@ -1,4 +1,5 @@
-"""Makes assets/icons.png, the painted buttons, from the two pictures of probes/icons.py: python tools/make_icons.py <its folder>
+"""Makes assets/icons.png, the painted buttons, from the two pictures of probes/icons.py: python tools/make_icons.py <its folder> [names]
+Only these names are painted again, else all those of the pictures: the others stay as they are in the sheet.
 What differs between the black and the white background is see-through. A dark outline and a shadow are painted around each."""
 from pathlib import Path
 import sys
@@ -7,7 +8,7 @@ from PIL import Image, ImageChops, ImageEnhance, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "packages"))
 
-from mendlands.toolbar import COLUMNS, ICONS, ROWS
+from mendlands.toolbar import COLUMNS, ICONS, PAINTED, ROWS
 
 SIDE = 128              # pixels of an icon
 INSIDE = 116            # of its picture
@@ -32,10 +33,12 @@ def cells(picture):
 
     # the first pixels of a square are always background
     left = next(x for x in range(wide) if sum(white.crop((x, 0, x + 1, high)).tobytes()) > 255 * high // 4)
-    rows = runs(white.crop((left + 1, 0, left + 2, high)).tobytes(), 70)[:ROWS]
+    # a row is where the first square is lighter than the window, whatever its picture covers
+    strip = picture.convert("L").crop((left + 1, 0, left + 71, high)).point(lambda v: 255 * (v > 90))
+    rows = runs([any(strip.crop((0, y, 70, y + 1)).tobytes()) for y in range(high)], 70)[:ROWS]
     top = rows[0][0] + 1
     columns = runs(white.crop((0, top, wide, top + 1)).tobytes(), 70)[:COLUMNS]
-    assert (len(columns), len(rows)) == (COLUMNS, -(-len(ICONS) // COLUMNS)), (columns, rows)
+    assert (len(columns), len(rows)) == (COLUMNS, -(-(len(ICONS) - PAINTED) // COLUMNS)), (columns, rows)
     return [(a + 2, c + 2, b - 2, d - 2) for c, d in rows for a, b in columns]
 
 
@@ -69,12 +72,16 @@ def painted(picture):
     return icon
 
 
-def main(folder):
+def main(folder, *names):
     black, white = (Image.open(Path(folder) / f"{name}.png").convert("RGB") for name in ("black", "white"))
+    path = Path(__file__).parents[1] / "assets/icons.png"
     sheet = Image.new("RGBA", (COLUMNS * SIDE, ROWS * SIDE))
-    for n, box in enumerate(cells(white)[:len(ICONS)]):
+    sheet.paste(Image.open(path).convert("RGBA"), (0, 0))
+    for n, box in enumerate(cells(white)[:len(ICONS) - PAINTED], PAINTED):
+        if names and ICONS[n] not in names:
+            continue
         sheet.paste(painted(cut(black, white, box)), (n % COLUMNS * SIDE, n // COLUMNS * SIDE))
-    sheet.save(Path(__file__).parents[1] / "assets/icons.png", optimize=True)
+    sheet.save(path, optimize=True)
 
 
-main(sys.argv[1])
+main(*sys.argv[1:])

@@ -21,6 +21,14 @@ ASH = 1.                    # how grey the desert is
 SOWING = .15                # chance of a grown plant to give a young one in a day, if the place is good
 HARSH = True                # young plants die of thirst in a dry spell
 SOILED = FUEL_DEPOT = None  # no soiled ground
+SOILED_SIZE = 6, 4          # pieces along x and z
+LEAKS = ((-6.5, -3., 1.05, 5.25), (4., 3.5, .95, 5.5), (10.5, -5., .75, 4.25))    # x, z, strength and reach of the old drums, from its middle
+EARTH = 16                  # kg of soiled earth of a piece
+STONE_BANKS = False         # no stream faced with stone
+START_PLACES = ()           # what already stands: kind, x, z, turn
+START_KITS = 0              # mechanical kits
+ANNEXES = {}                # no hall to use again, see halls.py
+STREAM_HELD = "scrap_wood", 4       # what holds the banks of a piece of it, and kg
 HOIST = False               # no old tank
 # middle of each slope to hold, and the direction which climbs; the last one is a stretch of the stream, which is only studied
 SLOPES = (306., 215., math.pi / 2), (202., 196., -math.pi / 2), (272., 300., math.pi / 2), (246., 232., -1.2)

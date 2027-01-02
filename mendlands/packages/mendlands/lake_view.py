@@ -2,7 +2,7 @@
 from array import array
 import math
 
-from . import models_forest, models_lake, models_market
+from . import models_forest, models_lake, models_market, models_works
 from .lake import SOURCE
 from .land import PIECE, here
 from .shapes import THING
@@ -121,9 +121,9 @@ class LakeView:
                 for n, (x, z, heading) in enumerate(here.OUTLET):
                     if n in lake.firm:
                         side = 2.5 if n % 2 else -2.5
-                        put(models_forest.fascine, x + side * math.cos(heading), z - side * math.sin(heading), heading + math.pi / 2, .86)
+                        put(models_works.coping if here.STONE_BANKS else models_forest.fascine, x + side * math.cos(heading), z - side * math.sin(heading), heading + math.pi / 2, .86)
                     elif n not in lake.dug and n % 2:
-                        put(models_forest.branches, x, z, n * 1.3)
+                        put(models_works.silt if here.STONE_BANKS else models_forest.branches, x, z, n * 1.3)
             elif lake.dug or lake.firm:
                 put(models_lake.intake, *here.OUTLET_WAY[0], math.atan2(here.OUTLET_WAY[1][0] - here.OUTLET_WAY[0][0], here.OUTLET_WAY[1][1] - here.OUTLET_WAY[0][1]))
             if here.BROOK:

@@ -1,6 +1,7 @@
 """The window of the papers found in the ruins: their list, and the one which is read."""
 import textwrap
 
+from .land import here
 from .papers import WHERE
 from .toolbar import EDGE, PALE
 from .window import MARGIN, WIDE, Window
@@ -17,7 +18,7 @@ class PapersWindow(Window):
         self.shown = None           # else the last one which was found
 
     def fill(self, tr, game, papers):
-        y = self.heading(tr("papers_found", len(papers.found), sum(map(len, WHERE.values()))), 58)
+        y = self.heading(tr("papers_found", len(papers.found), sum(len(WHERE.get(kind, ())) for kind in {ruin.kind for ruin in here.RUINS})), 58)
         if not papers.found:
             for line in textwrap.wrap(tr("no_paper"), 66):
                 self.text(line, MARGIN - 8, y + 10, PALE, .82)

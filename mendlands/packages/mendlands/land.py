@@ -3,10 +3,10 @@ enter() changes it, always before the world is made: nothing keeps a copy of the
 from importlib import import_module
 import math
 
-LANDS = "quarry", "forest"      # in the order of the campaign
+LANDS = "quarry", "forest", "works"      # in the order of the campaign
 PIECE = 4.                      # metres of a piece of a road or of a stream
 
-KITS = {"workshop": 2, "office": 0, "truck": 0, "wagon": 0}     # ruins with something left in them: mechanical kits
+KITS = {"workshop": 2, "office": 0, "truck": 0, "wagon": 0, "foundry": 1, "machine_hall": 1, "sorting_hall": 1, "lodging_hall": 0}     # ruins with something left in them: mechanical kits
 
 
 class Land:
@@ -66,7 +66,7 @@ def enter(name):
     values |= camp(**values.pop("CAMP"))
     values["ROAD_PIECES"], values["OUTLET"] = pieces(values["ROAD_WAY"]), pieces(values["OUTLET_WAY"])
     values["OUTFLOW"] = values["OUTLET_WAY"][-1]
-    values["SOILED_SPOTS"] = soiled(values["SOILED"], 6, 4, 5.)
+    values["SOILED_SPOTS"] = soiled(values["SOILED"], *values["SOILED_SIZE"], 5.)
     ruins = values["RUINS"]
     values["HEAPS"] = tuple(n for n, ruin in enumerate(ruins) if ruin.kind == "heap")       # of rubble
     values["SEARCHED"] = {n: KITS[ruin.kind] for n, ruin in enumerate(ruins) if ruin.kind in KITS}

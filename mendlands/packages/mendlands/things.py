@@ -6,6 +6,7 @@ from . import models_camp, models_garden, models_market, models_waste, models_ya
 from .animals_view import AnimalsView
 from .forest_view import ForestView
 from .basins import RADIUS
+from .belt_view import BeltView
 from .ground_view import GroundView
 from .hoist_view import HoistView
 from .lake_view import LakeView
@@ -69,6 +70,7 @@ class Things:
         self.shades, self.shaded = {}, None # of each shadow, and the ground and brush they show
         self.ruins, self.places_built, self.pipes = RuinView(), PlaceView(), PipeView()
         self.grounds, self.animals, self.felling = GroundView(), AnimalsView(), ForestView()
+        self.belts = BeltView()
         self.lake, self.machine, self.hoist = LakeView(), MachineView(), HoistView()
         self.laying = []                    # points of the pipe in the hand
         self.planned = None                 # a place in the hand, and whether it can stand there
@@ -112,7 +114,7 @@ class Things:
         town, terrain = world.settlement, world.terrain
         sees, eye = camera.sight(), camera.eye
         found = []
-        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.lake.draws(self, ui, town):
+        for group in self.debris(ui, town, terrain) + self.camp(ui, town, terrain, eye) + self.places_built.draws(self, ui, town) + self.pipes.draws(self, ui, town, self.laying) + self.grounds.draws(self, ui, town) + self.belts.draws(self, ui, town) + self.lake.draws(self, ui, town):
             if seen := in_picture(group, sees):
                 found += self.by_distance(ui, seen, eye)
         if self.planned:

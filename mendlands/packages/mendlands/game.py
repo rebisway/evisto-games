@@ -5,6 +5,7 @@ import time
 
 from .animals import KINDS
 from .basins import RADIUS
+from .belts import FROM, METAL, Belt
 from .camera import Camera
 from .clock import DAY_LENGTHS, DEFAULT_DAY, MINUTES_PER_TICK, SPEEDS
 from .contracts_window import ContractsWindow
@@ -43,7 +44,7 @@ from .store_window import StoreWindow
 from .texts import translator
 from .things import Things
 from .toolbar import GOOD, HIGH, PALE, LINE, LOWER, SHORT, TEXT, WIDE, Panel, Toolbar
-from .town_panel import BASIN, FORESTRY, GROUNDS, LAKE, MOUND, PIPE, ROAD, ROCK, SLOPES, amounts, describe, draw_town, growing
+from .town_panel import BASIN, BELT, FORESTRY, GROUNDS, LAKE, MOUND, PIPE, ROAD, ROCK, SLOPES, amounts, describe, draw_town, growing
 from .visit import VIEWS, Visit, draw_visit
 from .window import SHARE
 
@@ -110,7 +111,7 @@ class Game:
         self.nature = NatureView()
         self.saving = Saving()
         self.bar, store = Toolbar(), StoreWindow()
-        self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow(), "missions": MissionsWindow(), "shelter": ShelterWindow(),
+        self.windows = {"depot": store, "storage": store, "craft_shop": ShopWindow(), "mechanic": ShopWindow(), "recycler": store, "quarters": ShelterWindow(), "missions": MissionsWindow(), "shelter": ShelterWindow(),
                         "knowledge": KnowledgeWindow(), "market": MarketWindow(), "priorities": PrioritiesWindow(), "journal": JournalWindow(), "papers": PapersWindow(), "contracts": ContractsWindow(), "hoist": HoistWindow(), "commands": CommandsWindow()}      # by kind of place
         self.guide = Guide()
         self.rising = None          # the chosen site: its window does not open by itself once it is built
@@ -121,6 +122,7 @@ class Game:
         self.collecting = False     # the pointer is the brush which marks the waste
         self.planting = None        # kind of the seed in the hand
         self.placing = None         # kind of the place to build
+        self.belt_from = None       # the place where the conveyor in the hand begins
         self.points = []            # of the pipe which is being drawn, the first one in some water
         self.turn = math.pi         # of this place
         self.refused = None         # why the last one could not be planted, or the place cannot stand there
@@ -159,7 +161,7 @@ class Game:
         camera = self.seen_by
         self.quality.watch(dt, ui.gpu_time())
         hovered = self.hovered
-        brush = (BRUSH if self.collecting else WOODCUT if self.planting in FORESTRY else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing == PIPE else ROCK_WIDE if self.placing == ROCK else MOUND_WIDE if self.placing == MOUND else 0) if self.aim else 0
+        brush = (BRUSH if self.collecting else WOODCUT if self.planting in FORESTRY else HOLE if self.planting else RADIUS if self.placing == BASIN else HOLE if self.placing in (PIPE, BELT) else ROCK_WIDE if self.placing == ROCK else MOUND_WIDE if self.placing == MOUND else 0) if self.aim else 0
         if brush:
             hovered = [v / self.world.terrain.cell_m for v in self.aim]
         self.things.planned = self.plan()
@@ -222,7 +224,7 @@ class Game:
         if self.placing == MOUND:
             self.refused = self.world.settlement.machines.refusal(*self.aim)
             return None
-        if self.placing in (PIPE, ROCK, *GROUNDS):
+        if self.placing in (PIPE, ROCK, BELT, *GROUNDS):
             return None
         place = self.world.settlement.placed(self.placing, *self.aim, self.turn)
         self.refused = self.world.settlement.refuses(place)
@@ -606,7 +608,7 @@ class Game:
 
     def clear(self):
         self.selected = self.chosen = self.planting = self.placing = self.refused = None
-        self.collecting, self.points = False, []
+        self.collecting, self.points, self.belt_from = False, [], None
 
     def move_camera(self, ui, dt):
         if self.visit.view:
@@ -657,6 +659,9 @@ class Game:
                     self.world.settlement.take_up(*self.aim)
                 else:
                     self.draw_pipe(self.aim)
+        elif self.placing == BELT:
+            if left and self.aim and not self.left_down:
+                self.draw_belt(self.aim)
         elif self.placing == MOUND:
             if left and self.aim and not self.left_down:
                 self.refused = self.world.settlement.machines.dump_at(self.aim)
@@ -687,6 +692,34 @@ class Game:
         if self.visit.view:         # no cell under the pointer on foot
             self.hovered = None
         self.left_down = left
+
+    def draw_belt(self, point):
+        """A click on the place a conveyor leaves from, then on the one it leads to."""
+        belts = self.world.settlement.belts
+        place, self.refused = belts.place(*point), None
+        if not self.belt_from:
+            if place and place.kind in FROM:
+                self.belt_from = place
+            else:
+                self.refused = "belt_source"
+            return
+        self.refused = belts.lay(self.belt_from, place)
+        if not self.refused:
+            self.belt_from = None
+
+    def explain_belt(self, message, tr):
+        """How to lay a conveyor, or what the one in the hand takes."""
+        belts = self.world.settlement.belts
+        if self.belt_from not in self.world.settlement.yard.places:
+            self.belt_from = None
+        over = belts.place(*self.aim) if self.belt_from and self.aim else None
+        if over and over is not self.belt_from:
+            refused, belt = belts.refusal(self.belt_from, over), Belt(self.belt_from, over)
+            message.say(tr(refused) if refused else tr("belt_way", belt.long, METAL * belt.pieces), bool(refused))
+        elif self.belt_from:
+            message.say(tr(self.refused) if self.refused else tr("belt_to", tr(self.belt_from.kind)), bool(self.refused))
+        else:
+            message.say(tr(self.refused or "belt_help"), bool(self.refused))
 
     def draw_pipe(self, point):
         """One more click on the way of a pipe. It ends in some water, or where the player clicks twice."""
@@ -726,6 +759,8 @@ class Game:
             self.chosen = None
         if self.chosen and self.chosen[0] == "pipe" and self.chosen[1] >= len(town.pipes.lines):
             self.chosen = None
+        if self.chosen and self.chosen[0] == "belt" and self.chosen[1] >= len(town.belts.lines):
+            self.chosen = None
         if self.chosen and self.chosen[0] == "ruin" and town.whole[self.chosen[1]] and not town.holding[self.chosen[1]]:
             self.chosen = None
         if self.collecting:
@@ -738,6 +773,8 @@ class Game:
             message.say(tr("to_dig", tr(self.refused or "dig_help"), 1000 * town.watering.barrels.volume), bool(self.refused))
         elif self.placing == PIPE:
             self.explain_pipe(message, tr, town.pipes)
+        elif self.placing == BELT:
+            self.explain_belt(message, tr)
         elif self.placing == MOUND:
             message.say(tr(self.refused or "mound_help"), bool(self.refused))
         elif self.placing == ROCK:

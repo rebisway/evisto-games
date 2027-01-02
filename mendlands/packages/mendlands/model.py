@@ -11,6 +11,7 @@ from .opening import Opening
 from .settlement import Settlement
 from .terrain import Terrain, quarry
 from .valley import valley
+from .works import works
 
 
 FIRST_MINUTE = 8 * 60       # the game begins in the morning, when work starts
@@ -28,7 +29,7 @@ class Scene:
         return self.size_m / self.cells_per_side
 
 
-RELIEFS = {"quarry": quarry, "forest": valley}
+RELIEFS = {"quarry": quarry, "forest": valley, "works": works}
 
 
 def load_scene():

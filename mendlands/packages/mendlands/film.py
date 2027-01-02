@@ -167,4 +167,4 @@ class Film:
         x, z, heading, _ = self.truck
         s, c = math.sin(heading), math.cos(heading)
         return [(founder, x + ahead * s - OFF * aside * c, z + ahead * c + OFF * aside * s, turn)
-                for founder, (ahead, aside, turn) in zip(self.founders, ((3.6, .9, 1.4), (1.4, .8, 1.0), (4.4, .2, .7), (2.5, 1.5, 1.2)))]
+                for founder, (ahead, aside, turn) in zip(self.founders, ((3.6, .9, 1.4), (1.4, .8, 1.0), (4.4, .2, .7), (2.5, 1.5, 1.2), (.4, 1.6, .9)))]

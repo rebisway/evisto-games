@@ -8,7 +8,7 @@ from .stock import Stock
 # kg of each kind in 20 kg of mixed waste
 SORTED = {"scrap_metal": 5, "scrap_wood": 4, "organic_waste": 3, "scrap_glass": 2, "scrap_plastic": 2, "gravel": 2, "scrap_rubber": 1, "inert_residue": 1}
 LOT = sum(SORTED.values())
-UNSORTED = 250          # kg of mixed waste a sorting area takes in advance
+UNSORTED = {"sorting": 250, "recycler": 800}        # kg of mixed waste which these take in advance
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,11 @@ PLANS = {"depot": Plan({}, 0, 250, (), 0, (3.2, 1.7)),
          "market": Plan({"scrap_wood": 60, "gravel": 40, "scrap_metal": 20}, 300, 600, ((-1.9, -.7, 1.8), (0, -.7, 1.8), (1.9, -.7, 1.8)), 3., (3.3, 2.6)),
          "rain_sheet": Plan({"scrap_metal": 12, "scrap_wood": 8}, 50, 0, ((-.6, 0, 1.2), (.6, 0, 1.2)), 2.1, (1.4, 1.1)),
          "filter_bed": Plan({"gravel": 30, "scrap_wood": 12, "organic_waste": 6}, 140, 0, ((-1.2, 0, 1.5), (1.2, 0, 1.5)), 2.6, (2.6, 1.6)),
+         "battery": Plan({"scrap_metal": 45, "scrap_plastic": 10}, 160, 0, ((-.7, 0, 1.1), (.7, 0, 1.1)), 2.4, (1.7, 1.2)),
+         "wheel": Plan({"board": 32, "scrap_metal": 24}, 240, 0, ((-.9, -.4, 1.1), (.9, -.4, 1.1)), 2.6, (1.9, 1.5)),
+         "recycler": Plan({}, 0, 1500, tuple((x, -.5, 1.9) for x in (-3.4, -1.2, 1.2, 3.4)), 3.2, (5., 2.)),
+         "mechanic": Plan({}, 0, 900, tuple((x, -.5, 1.9) for x in (-3.4, -1.2, 1.2, 3.4)), 3.2, (5., 2.)),
+         "quarters": Plan({}, 0, 0, tuple((x, -.6, 1.7) for x in (-3.4, -1.2, 1.2, 3.4)), 3.2, (5., 2.)),
          "gantry": Plan({"board": 24, "scrap_metal": 24}, 240, 0, ((-1.4, 0, .6), (1.4, 0, .6), (0, 0, .8)), 3.6, (2.2, 2.)),
          "big_tank": Plan({}, 0, 0, ((-.8, 0, 1.2), (.8, 0, 1.2)), 2.2, (1.6, 1.2)),
          "garage": Plan({"scrap_wood": 70, "scrap_metal": 40, "gravel": 20}, 320, 0, (*((side * 2.5, z, .5) for side in (-1, 1) for z in (-2.2, 0, 2.2)), *((x, -2.4, .7) for x in (-1.5, 0, 1.5))), 4.2, (2.9, 2.9)),
@@ -49,6 +54,7 @@ class Place(Stock):
         super().__init__(self.plan.capacity, held)
         self.under_way = 0      # effort of those who are building it
         self.improved = False   # see improvements.py
+        self.belted = False     # a conveyor takes what it gives, see belts.py
         self.busy = False       # somebody is sorting or making something here
 
     def at(self, x, z):
@@ -89,8 +95,8 @@ class Place(Stock):
     def room_for(self, kind):
         if not self.built:
             return self.missing.get(kind, 0) - self.awaited.get(kind, 0)
-        if self.kind == "sorting":
-            return min(self.room, UNSORTED - self.held.get(kind, 0) - self.awaited.get(kind, 0)) if kind == "mixed_waste" else 0
+        if self.kind in UNSORTED:
+            return min(self.room, UNSORTED[self.kind] - self.held.get(kind, 0) - self.awaited.get(kind, 0)) if kind == "mixed_waste" else 0
         return self.room
 
     def build(self, effort):

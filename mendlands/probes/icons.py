@@ -1,7 +1,7 @@
 """Paints the buttons of toolbar.py from the models of the game: each on black, then on white, for tools/make_icons.py."""
 import math
 
-from mendlands import models_animals, models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard
+from mendlands import models_animals, models_lake, models_machine_yard as yard, models_market, models_camp, models_energy, models_garden, models_nature, models_pen, models_people, models_waste, models_water, models_yard, models_works
 from mendlands.agents import MOST
 from mendlands.game import Game, register
 from mendlands.nature_view import PLANT
@@ -10,7 +10,7 @@ from mendlands.people import LOOKS
 from mendlands.render import NOISE
 from mendlands.shader_wind import WIND
 from mendlands.shapes import THING, Shape
-from mendlands.toolbar import COLUMNS, ICONS
+from mendlands.toolbar import COLUMNS, ICONS, PAINTED
 from mendlands.walker import VISITOR
 
 register(ui)
@@ -485,7 +485,12 @@ def bank():
     return shape
 
 
-PAINT = {"nursery": tray, "slopes": bank, "reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
+def tapis():
+    """A piece of conveyor with what it carries."""
+    return join((models_works.belt_piece(), (0, 0, 0), .5, straight), (models_waste.sheets(), (0, .50, -.55), .42, straight), (models_waste.planks(), (0, .50, .2), .40, straight), (models_yard.gravel(), (0, .50, .75), .6, straight))
+
+
+PAINT = {"battery": models_works.battery, "wheel": models_works.wheel, "belt": tapis, "nursery": tray, "slopes": bank, "reserve": crag, "valve": lambda: models_yard.valve(math.pi / 3), "gather": acorns, "energy": battery, "solar": models_energy.solar, "pen": hurdle, "rabbits": models_animals.rabbit, "birds": perched, "deer": roe, "commands": question, "kit": kit, "search": lens, "papers": letter, "mound": mound, "garage": yard.garage, "loader": loader, "tank": yard.big_tank, "sound": lambda: horn(True), "sound_off": lambda: horn(False), "lake": pool, "filter_bed": models_lake.filter_bed, "fish": lambda: join((models_lake.fish(), (0, 0, 0), 1, lambda p: (p[2], p[1], -p[0]))), "priorities": clipboard, "up": lambda: arrow(True), "down": lambda: arrow(False), "journal": album, "market": models_market.market, "road": road, "soil": stained, "soiled_earth": models_market.soiled_earth, "meals": meals, "animals": models_animals.rabbit, "garden": patch, "vegetables": models_garden.vegetables, "pause": pause, "play": play, "speed": speed, "day": day, "quality": quality, "view_above": boot, "view_eyes": eye, "view_behind": back, "view_fly": bird,
          "who": lambda: person(VISITOR), "menu": planks, "collect": collect, "plant": sprout, "build": tools, "craft_shop": models_yard.craft_shop,
          "take_apart": lambda: join((mallet(), (0, 0, 0), 1, rolled(.6))), "give_up": cross, "turn_place": lambda: arrow_round("sky", .72),
          "storage": models_yard.storage, "sorting": models_yard.sorting, "basin": basin, "board": boards, "wheelbarrow": models_yard.wheelbarrow,
@@ -530,13 +535,13 @@ def draw(ui):
         game.draw(ui)
         return
     background = "#FFFFFF" if white else "#000000"
-    for n, name in enumerate(ICONS):
+    for n, name in enumerate(ICONS[PAINTED:]):
         handle, color, middle, radius = model(ui, name)
         turn, tilt = (math.radians(a) for a in VIEWS.get(name, (-32, 24)))
         away = 1.2 * radius / math.tan(math.radians(9))
         eye = [middle[0] + away * math.sin(turn) * math.cos(tilt), middle[1] + away * math.sin(tilt), middle[2] + away * math.cos(turn) * math.cos(tilt)]
         ui.scene3d([{"mesh": handle, "color": color, "params": (1, 0, 0, 0)}], eye=eye, target=middle, fov=18, near=.1, far=400, width=WIDE / (1 - n % COLUMNS * (WIDE + .006)), height=59,
                    background=background, shader=game.renderer.shader, images=(NOISE, NOISE), vertex=WIND, samples=8)
-        if n % COLUMNS < COLUMNS - 1:
+        if n % COLUMNS < COLUMNS - 1 and n < len(ICONS) - PAINTED - 1:
             ui.same_line()
     ui.capture_keys(keys=["m"])

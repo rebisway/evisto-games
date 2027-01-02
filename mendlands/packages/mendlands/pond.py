@@ -7,6 +7,7 @@ from .terrain import smooth
 WIDE, LONG = 13., 1.5       # metres of its half width, and how much longer it is along x
 DEEP, BANK = 2.8, .8        # metres of the bottom under this level, and of the banks above it
 REACH = 95.                 # metres around the pond where the hollow may change the ground
+MOUTH = 3.4                 # metres around the first pieces of an open stream where one can wade, to clear it whatever the water
 FLOODED = .35               # metres of water nobody walks through
 MOIST = 45.                 # metres from the shore where plants still find its water
 BESIDE = 22.                # the same from the stream
@@ -70,6 +71,7 @@ def flooded_cells(terrain):
         return found
     for j in range(int((here.POND[1] - 2 * WIDE) / size), int((here.POND[1] + 2 * WIDE) / size)):
         for i in range(int((here.POND[0] - 2.5 * WIDE) / size), int((here.POND[0] + 2.5 * WIDE) / size)):
-            if terrain.cell(i * size, j * size) and depth(terrain, (i + .5) * size, (j + .5) * size) > FLOODED:
+            x, z = (i + .5) * size, (j + .5) * size
+            if terrain.cell(i * size, j * size) and depth(terrain, x, z) > FLOODED and not (here.BROOK and any(math.dist((x, z), piece[:2]) < MOUTH for piece in here.OUTLET[:4])):
                 found.add((i, j))
     return found

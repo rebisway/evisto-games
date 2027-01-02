@@ -6,13 +6,11 @@ import math
 from .groundwork import Ground
 from .land import here
 
-COLUMNS, ROWS, SIDE = 6, 4, 5.      # pieces, and metres along their side
-LEAKS = ((-6.5, -3., 1.05, 5.25), (4., 3.5, .95, 5.5), (10.5, -5., .75, 4.25))    # x, z, strength and reach of the old drums
+SIDE = 5.                   # metres along the side of a piece
 TRACE = .06                 # of pollution everywhere
 CLEAN = .25                 # risk under which the ground is good again
 WORST = .5                  # risk from which it is to be dug out
 LEFT = .10                  # part which stays under what was dug out
-EARTH = 16                  # kg of soiled earth of a piece
 HALF = 1.6                  # days in which the life of the compost halves what is left
 ACRE = SIDE * SIDE          # m² of a piece
 
@@ -20,11 +18,11 @@ ACRE = SIDE * SIDE          # m² of a piece
 def leaked(x, z):
     """Risk at a point when the game begins, from 0 to 1."""
     x, z = x - here.SOILED[0], z - here.SOILED[1]
-    return min(1., TRACE + sum(strong * math.exp(-((x - a) ** 2 + (z - b) ** 2) / (reach * reach)) for a, b, strong, reach in LEAKS))
+    return min(1., TRACE + sum(strong * math.exp(-((x - a) ** 2 + (z - b) ** 2) / (reach * reach)) for a, b, strong, reach in here.LEAKS))
 
 
 def inside(x, z, margin=0.):
-    return bool(here.SOILED) and abs(x - here.SOILED[0]) < COLUMNS * SIDE / 2 + margin and abs(z - here.SOILED[1]) < ROWS * SIDE / 2 + margin
+    return bool(here.SOILED) and abs(x - here.SOILED[0]) < here.SOILED_SIZE[0] * SIDE / 2 + margin and abs(z - here.SOILED[1]) < here.SOILED_SIZE[1] * SIDE / 2 + margin
 
 
 class Soil(Ground):
@@ -64,7 +62,7 @@ class Soil(Ground):
             self.fed.add(number)
         else:
             self.risk[number] *= LEFT
-            town.drop("soiled_earth", EARTH, *here.SOILED_SPOTS[number])
+            town.drop("soiled_earth", here.EARTH, *here.SOILED_SPOTS[number])
 
     def step(self, days):
         """The compost works by itself, down to the traces."""

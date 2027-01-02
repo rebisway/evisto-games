@@ -328,6 +328,9 @@ def unpack(saved, town):
     if name == "pot":
         from .nursery import Pot
         return Pot(town, places[values[0]], values[1], values[2], places[values[3]], values[4])
+    if name == "fit":
+        from .belts import Fit
+        return Fit(town.belts, town.belts.lines[values[0]], values[1], places[values[2]], values[3])
     if name in ("fell", "gather"):
         return town.forest.unpack(name, *values)
     if name in ("search", "repair", "drive", "care", "supply"):

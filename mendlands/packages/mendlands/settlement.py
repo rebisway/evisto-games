@@ -9,6 +9,7 @@ from . import basins, nursery, removal
 from .agents import CARRY, HANDS, NAMES, TOOLS, WALK, Agent
 from .animals import Animals
 from .arrivals import Arrivals
+from .belts import Belts
 from .camp import closed_cells, solids
 from .chores import Chore, Craft, Dig, Drink, Harvest, Haul, Refill, Sort, Water, facing
 from .clock import MINUTES_PER_TICK
@@ -23,6 +24,7 @@ from .habitat import Habitat
 from .herds import Herds
 from .grass import Grass
 from .hoist import Hoist
+from .industry import FASTER, SAWS, Industry
 from .knowledge import Learned
 from .lake import Lake
 from .land import here
@@ -34,6 +36,7 @@ from .nature import DAWN, Nature
 from .navigation import Paths
 from .papers import Papers
 from .pipes import SPRAY, Pipes
+from .places import PLANS
 from .planting import Spot
 from .pollution import Soil
 from .priorities import Priorities
@@ -89,11 +92,16 @@ class Settlement:
         self.priorities = Priorities()
         self.reserve = Reserve(self)
         self.habitat = Habitat(self)
+        self.belts, self.industry = Belts(self), Industry(self)
         self.arrivals = Arrivals(self)
         self.learned = Learned(self)
         self.records = Counter()        # kg sorted, and kg or number of each thing made, since the beginning
         self.minutes = 0
         self.first_green = green(self)  # m² of meadow and of wood which were there at first
+        for kind, x, z, turn in here.START_PLACES:
+            self.yard.add(new_place(kind, x, z, turn, (), PLANS[kind].effort))
+        if here.START_PLACES:
+            self.open_ground()
         self.reason = None      # why marked waste waits
         self.changes = 0        # grows when the waste on the ground changes
 
@@ -185,6 +193,8 @@ class Settlement:
                 return "sheet_far"
             if place.floor(self.terrain) + LIP < self.pipes.top(water) + .1:
                 return "sheet_low"
+        if place.kind == "wheel" and not (here.BROOK and min(math.dist((place.x, place.z), piece[:2]) for piece in here.OUTLET) < 9):
+            return "wheel_far"
         if place.kind == "filter_bed" and not self.lake.near(place.x, place.z):
             return "bed_far"
         points = *place.corners, place.front
@@ -197,7 +207,7 @@ class Settlement:
         if self.yard.covers(place, self.lake.undone, .8):
             return "on_shore"
         return (self.yard.refusal(place, self.items, self.plants + self.spots, self.agents)
-                or ("taken" if self.yard.covers(place, self.pipes.steps, .3) else None))
+                or ("taken" if self.yard.covers(place, self.pipes.steps + self.belts.steps, .3) else None))
 
     def build(self, kind, x, z, turn):
         """Open a site. Why it cannot be, or None."""
@@ -468,6 +478,8 @@ class Settlement:
             agent.thirst = min(WORST, agent.thirst + NEED * MINUTES_PER_TICK / 1440)
             self.act(agent)
         self.machines.step()
+        self.belts.step()
+        self.industry.step()
         self.energy.step()
         self.arrivals.step(minutes)
         self.learned.step()
@@ -492,6 +504,9 @@ class Settlement:
                 if isinstance(agent.item, Craft) and agent.item.name == "board" and mill.powered:
                     speed *= mill.faster
                     mill.use(mill.digs)
+                if agent.item.site.kind == "mechanic" and self.energy.stock >= SAWS * MINUTES_PER_TICK / 60:
+                    speed *= FASTER
+                    self.energy.use(SAWS * MINUTES_PER_TICK / 60)
             agent.done += speed * MINUTES_PER_TICK / 60
             if agent.done >= agent.item.kg:
                 self.pick_up(agent)
@@ -646,7 +661,7 @@ class Settlement:
             elif family == "food":
                 chore = self.yard.raise_sites(self.yard.sites_of_gardens, tools) or free and (self.yard.to_tend() or self.to_water(self.yard.beds) or self.herds.to_do() or nursery.to_pot(self))
             elif family == "sites":
-                chore = self.yard.urgent(tools)
+                chore = self.yard.urgent(tools) or free and self.belts.to_fit()
             else:
                 chore = self.on_grounds(agent)
             if chore:

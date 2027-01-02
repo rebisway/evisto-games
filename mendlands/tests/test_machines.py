@@ -59,7 +59,8 @@ class MachinesTest(unittest.TestCase):
         self.ticks(5 * DAY)
         self.assertEqual(set(here.SEARCHED), self.machines.searched)
         self.assertEqual((2, True, True), (self.machines.kits, self.hoist.winch, self.hoist.tub))
-        self.assertEqual(sorted(PAPERS), sorted(self.town.papers.found))
+        here_found = {paper for ruin in here.RUINS for paper in WHERE.get(ruin.kind, ())}
+        self.assertEqual(sorted(here_found), sorted(self.town.papers.found))
         self.assertTrue(all(agent.goal for agent in self.town.agents))
 
     def test_too_late(self):

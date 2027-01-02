@@ -51,7 +51,7 @@ def pack(world, camera):
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
             "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome, "knowledge": sorted(town.learned.known),
             "road": town.road.pack(), "soil": town.soil.pack(), "lake": town.lake.pack(), "trade": town.trade.pack(), "animals": town.animals.pack(),
-            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "grass": town.grass.pack(), "forest": town.forest.pack(), "contracts": town.contracts.pack(), "reserve": town.reserve.pack(), "slopes": town.slopes.pack(), "habitat": town.habitat.pack(), "energy": town.energy.stock}
+            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "grass": town.grass.pack(), "forest": town.forest.pack(), "contracts": town.contracts.pack(), "reserve": town.reserve.pack(), "slopes": town.slopes.pack(), "habitat": town.habitat.pack(), "belts": town.belts.pack(), "industry": town.industry.pack(), "energy": town.energy.stock}
 
 
 def pack_place(place, places):
@@ -131,6 +131,7 @@ def restore(world, saved):
     if "lake" not in saved:
         town.lake.grow_old()
     places = town.yard.places
+    del places[1:]              # what stood at first is among the saved ones, if it still does
     for kind, *kept in saved.get("places", ()):
         places.append((Works if kind == "works" else Removal)(places[kept[0]], *kept[1:]) if kind in ("works", "removal") else new_place(kind, *kept))
     if any(place.kind not in (*PLANS, "works", "removal") or isinstance(place, Workshop) and {*place.orders, *place.made} - RECIPES.keys() for place in places[1:]):
@@ -140,6 +141,9 @@ def restore(world, saved):
     if town.count_ruins() or saved.get("water") is not None or places[1:] or terrain.basins or town.machines.gone:
         town.open_ground()
     town.pipes.restore(saved.get("pipes", ()))
+    for name, part in (("belts", town.belts), ("industry", town.industry)):
+        if name in saved:
+            part.restore(saved[name])
     if "drinking" in saved:
         town.drinking.restore(saved["drinking"])
     town.meals.portions = float(saved.get("meals", town.meals.portions))

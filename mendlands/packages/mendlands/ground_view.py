@@ -5,7 +5,7 @@ import math
 from . import models_forest, models_market
 from .lake_view import lake_skin
 from .land import PIECE, here
-from .pollution import CLEAN, COLUMNS, ROWS, SIDE, WORST, leaked
+from .pollution import CLEAN, SIDE, WORST, leaked
 from .road import WIDE
 from .shapes import NUMBERS, THING
 from .turns import yaw
@@ -67,6 +67,7 @@ def soil_skin(terrain, soil):
     skin = Skin(terrain)
     if not here.SOILED:
         return skin.vertices
+    COLUMNS, ROWS = here.SOILED_SIZE
     corner = here.SOILED[0] - COLUMNS * SIDE / 2, here.SOILED[1] - ROWS * SIDE / 2
 
     def risk(x, z):

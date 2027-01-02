@@ -149,6 +149,7 @@ class Yard:
     def rooms(self, kind):
         """[(place, room)] for what is picked up, the best places first: a sorting area, a site or a workshop which needs it, a storage area, the depot."""
         found = [(place, place.room_for(kind)) for place in self.places if place is not self.depot and (place.kind != "storage" or not place.built)]
+        found.sort(key=lambda pair: pair[0].kind != "recycler")        # it sorts by itself
         return [pair for pair in found if pair[1] > 0] + [(place, place.room_for(kind)) for place in self.stores]
 
     def store(self, kind, kg, point):
@@ -217,7 +218,7 @@ class Yard:
             if work := self.serve(shop, built):
                 return work
         for area in built:
-            if area.kind in ("sorting", "craft_shop") and area.room < CROWDED and (haul := self.empty(area)):
+            if area.kind in ("sorting", "craft_shop", "recycler", "mechanic") and area.room < CROWDED and (haul := self.empty(area)):
                 return haul
         if market := next((place for place in built if place.kind == "market"), None):
             for kind in market.wanted:
@@ -251,12 +252,12 @@ class Yard:
     def spare(self):
         """What is done when nothing else is: bring the mixed waste to be sorted, finish it, and store what is sorted or made."""
         for area in self.places:
-            if area.built and area.kind == "sorting":
+            if area.built and area.kind in ("sorting", "recycler"):
                 if haul := self.source("mixed_waste", area, self.stores):
                     return haul
-                if not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
+                if area.kind == "sorting" and not area.busy and area.free("mixed_waste"):      # the end of the waste, less than a lot
                     return Sort(area, area.free("mixed_waste"))
-            if area.built and area.kind in ("sorting", "craft_shop", "garden", "pen", "market") and (haul := self.empty(area)):
+            if area.built and area.kind in ("sorting", "recycler", "craft_shop", "mechanic", "garden", "pen", "market") and not area.belted and (haul := self.empty(area)):
                 return haul
         return None
 

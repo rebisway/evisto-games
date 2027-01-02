@@ -5,6 +5,7 @@ from .chores import Chore
 from .energy import LEAST, Supply
 from .engines import EVENING, Care, Drive, Engine, OldPump, Repair, Sawmill
 from .excavator import Excavator
+from .halls import Panels, halls
 from .land import here
 from .road import near
 
@@ -50,9 +51,9 @@ class Machines(Engine):
     def __init__(self, town):
         super().__init__(town)
         self.excavator, self.pump = Excavator(town), OldPump(town)
-        self.sawmill = Sawmill(town)
-        self.engines = self, self.excavator, self.pump, self.sawmill
-        self.kits = 0               # in the camp
+        self.sawmill, self.panels, self.halls = Sawmill(town), Panels(town), halls(town)
+        self.engines = self, self.excavator, self.pump, self.sawmill, self.panels, *self.halls
+        self.kits = here.START_KITS             # in the camp
         self.wanted = set()         # ruins to be searched
         self.searched = set()
         self.busy = set()           # those somebody searches
@@ -257,12 +258,12 @@ class Machines(Engine):
     # --- saved games
 
     def pack(self):
-        return {**super().pack(), "kits": self.kits, "wanted": sorted(self.wanted), "searched": sorted(self.searched), "excavator": self.excavator.pack(), "old_pump": self.pump.pack(), "sawmill": self.sawmill.pack(),
+        return {**super().pack(), "kits": self.kits, "wanted": sorted(self.wanted), "searched": sorted(self.searched), "excavator": self.excavator.pack(), "old_pump": self.pump.pack(), "sawmill": self.sawmill.pack(), **{engine.name: engine.pack() for engine in (self.panels, *self.halls)},
                 "load": self.load, "target": self.target, "digging": self.digging, "heaps": sorted(self.heaps.items()), "moved": self.moved, "mounds": self.mounds, "waiting": self.waiting}
 
     def restore(self, saved):
         super().restore(saved)
-        for engine in (self.excavator, self.pump, self.sawmill):
+        for engine in self.engines[1:]:
             if engine.name in saved:        # games from before them have them as ruins
                 engine.restore(saved[engine.name])
         self.kits, self.load = saved["kits"], saved["load"]

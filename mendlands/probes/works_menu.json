@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "name": "works_menu",
+  "title": "Choisir la friche, son arrivée, ses missions et ses barres",
+  "presentation": "..",
+  "probe": "works_menu.py",
+  "script": "works_menu.txt",
+  "slide": 1,
+  "widget": 1,
+  "checks": [
+    {
+      "snapshot": "lands",
+      "channel": "land_choosing",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "film",
+      "channel": "land_film",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "snapshot": "game",
+      "channel": "land_number",
+      "op": "eq",
+      "value": 2
+    },
+    {
+      "snapshot": "game",
+      "channel": "land_film",
+      "op": "eq",
+      "value": 0
+    }
+  ],
+  "artifacts": [
+    "values.txt",
+    "first.png",
+    "lands.png",
+    "film1.png",
+    "film2.png",
+    "film3.png",
+    "film4.png",
+    "film5.png",
+    "film6.png",
+    "film7.png",
+    "film8.png",
+    "game.png",
+    "missions.png",
+    "soil.png",
+    "belts.png",
+    "life.png",
+    "power.png",
+    "hall.png"
+  ],
+  "visual_review": true
+}

@@ -1,11 +1,12 @@
 """Taking down what the camp does not need any more: a site on the building itself, which gives back half of its materials."""
+from .halls import HALLS
 from .improvements import IMPROVEMENTS, Works
 from .places import Place, Plan
 from .workshop import Workshop
 
 BACK = .5               # part of the materials which are good again
 PART = .4               # part of the effort of the building
-EQUIPMENT = "storage", "sorting", "craft_shop", "market", "rain_sheet", "water_tower", "filter_bed", "solar"        # of the works, not of the life of the camp
+EQUIPMENT = "storage", "sorting", "craft_shop", "market", "rain_sheet", "water_tower", "filter_bed", "solar", "battery"        # of the works, not of the life of the camp
 
 
 class Removal(Place):
@@ -17,7 +18,7 @@ class Removal(Place):
 
 def refusal(town, place):
     """Why a building cannot be taken down, or None."""
-    if not place.built or place is town.depot or isinstance(place, (Works, Removal)):
+    if not place.built or place is town.depot or isinstance(place, (Works, Removal)) or place.kind in HALLS.values():
         return "not_removable"
     if town.works_on(place):
         return "being_improved"
@@ -44,6 +45,7 @@ def finish(town, site):
     if place.kind == "pen":                 # its animals are free again
         town.herds.tame(place, None)
     works = [other for other in yard.places if isinstance(other, Works) and other.target is place]
+    town.belts.forget(place)
     for gone in (site, *works, place):
         yard.remove(gone)
     for agent in town.agents:

@@ -7,6 +7,8 @@ from .land import here
 
 FIRST = 20.             # kWh the founders bring
 KEEPS, MORE = 40., 40.  # the most the camp keeps, and what each solar roof adds
+WHEEL = 4.              # kW of a wheel on a stream which runs
+BATTERY_HOLDS = 80.     # kWh of a large battery
 PEAK = 6.               # kW of a solar roof at noon
 CLOUDS = .25            # part of the sun through a rain or a sandstorm
 RISES, SETS = 6., 20.   # hours
@@ -58,19 +60,37 @@ class Energy:
         return sum(place.built and place.kind == "solar" for place in self.town.yard.places)
 
     @property
+    def fields(self):
+        """Roofs, and the old solar field once it is repaired."""
+        return self.roofs + self.town.machines.panels.works
+
+    def count(self, kind):
+        return sum(place.built and place.kind == kind for place in self.town.yard.places)
+
+    @property
+    def nominal(self):
+        """kW at best."""
+        return PEAK * self.fields + WHEEL * self.count("wheel") * self.town.terrain.flowing
+
+    @property
     def capacity(self):
-        return KEEPS + MORE * self.roofs
+        return KEEPS + MORE * self.fields + BATTERY_HOLDS * self.count("battery")
 
     @property
     def power(self):
         """kW which come from the sun now."""
         town = self.town
         height = math.sin(math.pi * (town.hour - RISES) / (SETS - RISES)) if RISES < town.hour < SETS else 0.
-        return PEAK * self.roofs * height * (CLOUDS if town.rain or town.storm > .3 else 1.)
+        return PEAK * self.fields * height * (CLOUDS if town.rain or town.storm > .3 else 1.) + WHEEL * self.count("wheel") * town.terrain.flowing
 
     def add(self, kwh):
         """What does not fit in the batteries is lost, but nothing which was already there."""
         self.stock = max(self.stock, min(self.capacity, self.stock + kwh))
+
+    def use(self, kwh):
+        """What the halls and the belts take."""
+        self.stock = max(0., self.stock - kwh)
+        self.town.records["energy_used"] += kwh
 
     def step(self):
         hours = MINUTES_PER_TICK / 60

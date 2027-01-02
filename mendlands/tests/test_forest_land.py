@@ -142,6 +142,15 @@ class ForestLandTest(unittest.TestCase):
         self.assertAlmostEqual(60, slopes.less)
         self.assertGreater(slopes.calm, 1)
 
+    def test_full_pond_leaves_the_stream_open(self):
+        """The bed can be cleared even when the pond is full: nothing makes the mission impossible."""
+        for land in ("forest", "works"):
+            world = World(land)
+            town = world.settlement
+            world.terrain.water = here.LEVEL
+            town.open_ground()
+            self.assertTrue(all(town.paths.far(spot) < math.inf for spot in town.lake.spots), land)
+
     def test_stream(self):
         town, lake = self.town, self.town.lake
         x, z, _ = here.OUTLET[20]

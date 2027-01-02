@@ -3,7 +3,7 @@ from array import array
 from functools import lru_cache
 import math
 
-from . import models_camp, models_excavator, models_forest, models_giant, models_machines, models_plant
+from . import models_camp, models_excavator, models_forest, models_giant, models_machines, models_plant, models_works
 from .land import here
 from .machines import HEAP
 from .ruins import SOLID, TREES
@@ -13,14 +13,17 @@ from .terrain import SUN
 from .turns import yaw
 
 REACH = 36.         # metres around the middle of a ruin which hold all of it and its shadow
-HIGH = {"bucket_wheel": 20.}     # metres, for those above the 11 m of the others
+HIGH = {"bucket_wheel": 20., "foundry": 20., "chimney": 32., "gasometer": 13.}     # metres, for those above the 11 m of the others
 LIFT = .06          # metres of a shadow above the ground
 SINK = .2           # metres a ruin may go down so that none of its feet hangs in the air
 STAGES = 6          # looks of a ruin while it is taken apart
 STEP, THIN = .8, .3 # metres between the points of a shadow, and of that of a thin thing
-MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant, models_camp, models_excavator, models_forest) for name in SOLID if hasattr(module, name)}
+MAKERS = {name: getattr(module, name) for module in (models_giant, models_machines, models_plant, models_camp, models_excavator, models_forest, models_works) for name in SOLID if hasattr(module, name)}
 # parts which make the shadows: two points (x, height, z) and a half width
-CASTERS = {"crusher": (((0, 0, 0), (0, 7, 0), 3.),), "conveyor": (((0, 1, -13), (0, 9, 13), 1.3),), "heap": (((0, 0, 0), (0, 2.2, 0), 3.6),),
+HALL = (((-9., 6.6, 0), (9., 6.6, 0), 6.4), ((-9., 0, 0), (9., 0, 0), 6.8))
+CASTERS = {"machine_hall": HALL, "sorting_hall": HALL, "lodging_hall": HALL, "foundry": (((0, 0, 0), (0, 15., 0), 3.6), ((-9.2, 0, -5.), (-9.2, 10., -5.), 1.7), ((-9.2, 0, 5.), (-9.2, 10., 5.), 1.7)), "chimney": (((0, 0, 0), (0, 29., 0), 1.7),),
+           "gasometer": (((0, 0, 0), (0, 6.5, 0), 6.2),), "portal": (((-10.5, 9., 0), (10.5, 9., 0), .9), ((-9.5, 0, 0), (-9.5, 8.6, 0), .5), ((9.5, 0, 0), (9.5, 8.6, 0), .5)), "old_panels": (((-6., 1.2, -2.), (6., 1.2, -2.), 1.2), ((-6., 1.2, 2.), (6., 1.2, 2.), 1.2)),
+           "crusher": (((0, 0, 0), (0, 7, 0), 3.),), "conveyor": (((0, 1, -13), (0, 9, 13), 1.3),), "heap": (((0, 0, 0), (0, 2.2, 0), 3.6),),
            "silos": (((-2.4, 0, -1.5), (-2.4, 9, -1.5), 2.), ((2.4, 0, -1.5), (2.4, 9, -1.5), 2.), ((-6, 1, 3.3), (3, 1, 5), 2.)),
            "wreck": (((0, .5, -10), (1, .8, 9.5), 1.5),), "excavator": (((0, 0, -1), (0, 0, 1), 2.3), ((0, 0, -.5), (0, 2.6, -.5), 2.2), ((.8, 2.5, 2), (2., 2.5, 6), .8)),
            "loader": (((0, 0, -1.6), (0, 0, 3.2), 2.), ((0, 0, -1.6), (0, 2.2, -1.6), 1.5), ((0, 0, .4), (0, 2.6, .4), 1.3)), "truck": (((0, 0, -2.8), (0, 0, 2.6), 1.9), ((0, 0, -2.4), (0, 2.6, -2.4), 1.5), ((0, 0, 1.8), (0, 2.6, 1.8), 1.5), ((0, 2.4, -2.4), (0, 2.6, 1.8), 1.5)), "wagon": (((0, .3, -.8), (0, .9, .8), .9),),
@@ -47,6 +50,7 @@ class RuinView:
                 stage = math.ceil(STAGES * town.machines.heaps[number] / HEAP)
             if not stage or number in town.machines.gone:
                 continue
+            mended = any(engine.number == number and engine.works for engine in (town.machines.panels, *town.machines.halls))
             state = terrain.version, things.brush, stage
             if self.shown.get(number) != state:
                 self.shown[number] = state
@@ -55,7 +59,8 @@ class RuinView:
             middle, (body, *shadow) = self.draws[number]
             name = ruin.kind if stage == STAGES else f"{ruin.kind}@{stage}"
             if sees(*middle, REACH) and not camera.hidden(terrain, middle[0], middle[1] + HIGH.get(ruin.kind, 11.), middle[2], REACH):
-                mesh = things.far_mesh(ui, name, MAKERS[ruin.kind], math.dist(middle, camera.eye) / ruin.scale, stage / STAGES)
+                make = getattr(models_works, ruin.kind + "_mended") if mended else MAKERS[ruin.kind]
+                mesh = things.far_mesh(ui, name + "_mended" * mended, make, math.dist(middle, camera.eye) / ruin.scale, stage / STAGES)
                 found += ({**body[0], "mesh": mesh}, body[1]), *shadow
         return found
 

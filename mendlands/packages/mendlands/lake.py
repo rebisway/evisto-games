@@ -17,8 +17,7 @@ BAND = 5.                   # metres of the bank which are to be held
 STAND = .35                 # metres above the full water where one plants
 HELD = .28                  # life of the ground from which roots hold it
 CAN, GROWS = 4.2, 4.        # metres a planted piece spreads to, and days it takes
-GRAVEL, MULCH = 6, 2        # kg brought to a piece of the outlet and of the shore
-BRANCHES = 4                # kg of wood which hold the banks of a piece of the stream
+MULCH = 2                   # kg brought to a piece of the shore
 # parts of the quality: clear water, clean water, air
 CLEAR, CLEAN, AIR = .45, .30, .25
 MUD, TAINT = .95, .70       # of the first water
@@ -81,7 +80,7 @@ class Lake(Ground):
         return [self.spots[number] for _, number in self.tasks()]
 
     def brings(self, number):
-        return ("organic_waste", MULCH) if number >= SOURCE + len(here.OUTLET) else ("scrap_wood", BRANCHES) if here.BROOK else ("gravel", GRAVEL)
+        return ("organic_waste", MULCH) if number >= SOURCE + len(here.OUTLET) else here.STREAM_HELD
 
     def tasks(self):
         for number in range(SOURCE):
