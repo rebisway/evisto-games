@@ -36,6 +36,7 @@ from .pollution import Soil
 from .priorities import Priorities
 from .rainwater import CAUGHT as SHED, LIP, receiver
 from .relief import Relief
+from .reserve import Reserve
 from .road import Road, near
 from .ruins import RUINS
 from .salvage import pieces
@@ -81,6 +82,7 @@ class Settlement:
         self.weather = Weather(self)
         self.relief = Relief(self)
         self.priorities = Priorities()
+        self.reserve = Reserve(self)
         self.arrivals = Arrivals(self)
         self.learned = Learned(self)
         self.records = Counter()        # kg sorted, and kg or number of each thing made, since the beginning
@@ -134,6 +136,8 @@ class Settlement:
             return "taken"
         if self.soil.soiled(x, z):
             return "soiled"
+        if self.reserve.holds(x, z):
+            return "reserved"
         refusal = self.nature.refusal(kind, x, z, [(spot.kind, *spot.place) for spot in self.spots])
         if refusal:
             return refusal
@@ -179,6 +183,10 @@ class Settlement:
             return "on_road"
         if any(self.soil.soiled(*point) for point in points):
             return "soiled"
+        if any(self.reserve.holds(*point) for point in points):
+            return "reserved"
+        if self.yard.covers(place, self.lake.undone, .8):
+            return "on_shore"
         return (self.yard.refusal(place, self.items, self.plants + self.spots, self.agents)
                 or ("taken" if self.yard.covers(place, self.pipes.steps, .3) else None))
 
@@ -218,7 +226,7 @@ class Settlement:
 
     def refuses_basin(self, x, z):
         """Why no basin can be dug there, or None."""
-        return "on_road" if near(x, z, basins.RADIUS) else "soiled" if self.soil.soiled(x, z) else basins.refusal(self, x, z)
+        return "on_road" if near(x, z, basins.RADIUS) else "reserved" if self.reserve.holds(x, z, basins.RADIUS) else "on_shore" if any(math.dist((x, z), spot) < basins.REACH for spot in self.lake.undone) else "soiled" if self.soil.soiled(x, z) else basins.refusal(self, x, z)
 
     def dig(self, x, z):
         """Ask for a basin. Why it cannot be dug, or None."""
@@ -275,7 +283,7 @@ class Settlement:
     @property
     def barren(self):
         """Cells where no wild seed comes up."""
-        return self.paths.closed | self.road.cells(self.terrain) | self.soil.cells(self.terrain)
+        return self.paths.closed | self.road.cells(self.terrain) | self.soil.cells(self.terrain) | self.reserve.cells()
 
     @property
     def standing(self):
@@ -702,6 +710,8 @@ class Settlement:
             return "thirsty_soon"
         if self.meals.short:
             return "help_comes" if self.relief.coming else "hungry_soon"
+        if lacking := self.machines.waits:
+            return lacking
         waiting = [item for item in chain(self.items, self.spots) if item.marked and item.agent is None]
         if not waiting:
             return "wanting" if self.yard.wanting else None

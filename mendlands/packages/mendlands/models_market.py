@@ -120,6 +120,10 @@ def flag_good():
     return flag("leaf")
 
 
+def flag_rock():
+    return flag("blue")
+
+
 def fuel_depot():
     """What is left of the fuel depot: two rusted tanks on their cradle, a pump, fallen drums."""
     shape = Shape()

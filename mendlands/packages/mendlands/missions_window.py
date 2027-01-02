@@ -10,11 +10,12 @@ from .pond import POND
 from .removal import EQUIPMENT
 from .road import PIECES, SOFT
 from .toolbar import EDGE, GOOD, PALE, SHORT, TEXT
-from .town_panel import BASIN, LAKE, PIPE, ROAD, SOIL
+from .town_panel import BASIN, LAKE, PIPE, ROAD, ROCK, SOIL
 from .window import MARGIN, WIDE, Window
 
 STUCK = 120.            # seconds without any progress before a hint
 NEWS = 12.              # seconds during which a mission is said to be done
+WALLS = 142., 222.          # rock of the quarry which is easy to see, not far from the road
 LINE = 74               # letters in a line of hint
 
 
@@ -206,6 +207,9 @@ def show(game, name):
         digger = town.machines.excavator
         by_digger = digger.works and not town.machines.works
         show_engine(game, digger if by_digger else town.machines, int(by_digger))
+    elif name == "rocks":
+        game.placing = ROCK
+        game.look_at(*(town.reserve.at or WALLS))
     elif name == "garage":
         game.placing = "garage"
         game.look_at(*HOME)

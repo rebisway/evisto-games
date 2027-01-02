@@ -50,7 +50,7 @@ def pack(world, camera):
             "water": terrain.water if math.isfinite(terrain.water) else None, "spots": [[spot.kind, *spot.place] for spot in town.spots],
             "records": dict(town.records), "brought": town.pipes.brought, "missions": world.missions.pack(), "welcome": town.arrivals.welcome, "knowledge": sorted(town.learned.known),
             "road": town.road.pack(), "soil": town.soil.pack(), "lake": town.lake.pack(), "trade": town.trade.pack(), "animals": town.animals.pack(),
-            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "grass": town.grass.pack(), "forest": town.forest.pack(), "contracts": town.contracts.pack(), "energy": town.energy.stock}
+            "help": town.relief.pack(), "priorities": list(town.priorities.order), "opening": world.opening.step, "journal": world.journal.pack(), "machines": town.machines.pack(), "papers": town.papers.pack(), "hoist": town.hoist.pack(), "weather": town.weather.pack(), "grass": town.grass.pack(), "forest": town.forest.pack(), "contracts": town.contracts.pack(), "reserve": town.reserve.pack(), "energy": town.energy.stock}
 
 
 def pack_place(place, places):
@@ -112,7 +112,7 @@ def restore(world, saved):
         town.spots = [Spot(kind, x, z) for kind, x, z in saved["spots"]]
         if any(spot.kind not in town.nature.seeds or not terrain.cell(*spot.place) for spot in town.spots):
             raise ValueError("Unknown seed")
-    for name, part in (("road", town.road), ("soil", town.soil), ("lake", town.lake), ("trade", town.trade), ("animals", town.animals), ("help", town.relief), ("priorities", town.priorities), ("papers", town.papers), ("machines", town.machines), ("hoist", town.hoist), ("weather", town.weather), ("grass", town.grass), ("forest", town.forest), ("contracts", town.contracts)):
+    for name, part in (("road", town.road), ("soil", town.soil), ("lake", town.lake), ("trade", town.trade), ("animals", town.animals), ("help", town.relief), ("priorities", town.priorities), ("papers", town.papers), ("machines", town.machines), ("hoist", town.hoist), ("weather", town.weather), ("grass", town.grass), ("forest", town.forest), ("contracts", town.contracts), ("reserve", town.reserve)):
         if name in saved:           # games from before them begin with what is new
             part.restore(saved[name])
     if "grass" not in saved and "herds" in saved:       # only what was mown was kept at first

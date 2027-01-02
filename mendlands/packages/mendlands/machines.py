@@ -2,7 +2,7 @@
 import math
 
 from .chores import Chore
-from .energy import Supply
+from .energy import LEAST, Supply
 from .engines import EVENING, Care, Drive, Engine, OldPump, Repair, number_of
 from .excavator import Excavator
 from .road import near
@@ -87,6 +87,8 @@ class Machines(Engine):
             return "steep_basin"
         if town.soil.soiled(x, z):
             return "soiled"
+        if town.reserve.holds(x, z, WIDE):
+            return "reserved"
         if any(math.dist((x, z), point) < reach + 2 for reach, points in town.standing for point in points):
             return "taken"
         if near(x, z, WIDE):
@@ -103,6 +105,16 @@ class Machines(Engine):
             return refused
         self.show_mound()
         self.target, self.digging = target, True
+        return None
+
+    @property
+    def waits(self):
+        """Name, in the texts, of what an engine lacks to do what the player has asked, or None."""
+        digger = self.excavator
+        busy = [(self, self.digging and self.heap is not None), (digger, digger.digging and digger.next_basin() is not None)]
+        for engine, wanted in busy:
+            if engine.works and wanted and not engine.running and not engine.able:
+                return "engine_worn_out" if engine.state <= 0 else "no_energy" if self.town.energy.stock < LEAST and not engine.supplied else None
         return None
 
     # --- work of the inhabitants

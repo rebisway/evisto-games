@@ -34,11 +34,12 @@ from .workshop import Workshop
 
 BASIN = "basin"             # what is in the hand when a hollow is to be dug
 PIPE = "pipe"               # the same when a pipe is to be laid
+ROCK = "reserve"            # the same for the rock which is left bare
 MOUND = "mound"             # the same for the place where the loader takes the rubble
 ROAD, SOIL, LAKE = GROUNDS = "road", "soil", "lake"      # the same to ask for the work on the road, on the soiled terrace or around the lake
 # what is built, by families: the picture and the name of each, then its places in the order of the bar
 FAMILIES = {"hammer": ("family_works", ("storage", "sorting", "craft_shop", "market", "garage", "solar")), "meals": ("family_life", ("shelter", "garden", "pen")),
-            "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", GROUNDS)}
+            "bucket": ("family_water", (BASIN, PIPE, "rain_sheet", "water_tower", "filter_bed")), "spade": ("family_grounds", (*GROUNDS, ROCK))}
 FORESTRY = "fell", "gather"  # the same as a seed in the hand, to mark the plants which are felled or give their seeds
 EIGHTH = math.tau / 8       # turn of a place in the hand
 

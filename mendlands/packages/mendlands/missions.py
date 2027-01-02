@@ -8,6 +8,7 @@ from .garden import AREA
 from .lake import OUTLET
 from .nature import LIVING
 from .plants import KINDS
+from .reserve import ENOUGH
 
 LARGE = 20.             # m³ a hollow holds at least to be counted
 YOUNG = .3              # growth from which a tree makes a wood
@@ -85,7 +86,8 @@ MISSIONS = (
     Mission("feed", (Goal("beds", 4, lambda town: town.arrivals.beds - len(BEDS)), Goal("newcomers", 2, lambda town: len(town.agents) - len(BEDS)),
                      Goal("garden", 200, lambda town: AREA * len(town.yard.gardens), "m2"), Goal("harvest", 30, done("harvested"), "kg"))),
     Mission("life", (Goal("meadow", 1000, lambda town: green(town)[0], "m2", True), Goal("wood", 600, lambda town: green(town)[1], "m2", True),
-                     Goal("animals", 3, lambda town: len(town.animals.present), "count", True)), ("rocks",)),
+                     Goal("animals", 3, lambda town: len(town.animals.present), "count", True),
+                     Goal("rocks", ENOUGH, lambda town: town.reserve.area, "m2", True))),
     Mission("free", (Goal("waste", 90, cleared_part, "percent"), Goal("water_kept", 5, lambda town: town.lake.best, "days", True), Goal("needs", 5, lambda town: town.meals.fed, "days", True),
                      Goal("tidy", 2, done("taken_down")))))
 PLAYABLE = tuple(mission for mission in MISSIONS if mission.goals)
