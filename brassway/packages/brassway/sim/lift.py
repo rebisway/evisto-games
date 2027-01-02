@@ -127,6 +127,9 @@ class Lift:
     def step(self, dt):
         """Returns how far the platform rose."""
         self.previous = self.height
+        self.winch.boiler.step(dt, bool(self.motion))
+        if self.motion and not self.winch.boiler.running:
+            self.motion = 0             # out of steam
         if self.motion:
             self.height = min(LANDING, max(0., self.height + self.motion * self.winch.speed * dt))
             end = LEVELS["high" if self.motion > 0 else "low"]

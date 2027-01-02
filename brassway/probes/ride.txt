@@ -7,6 +7,7 @@ present
 wait 120
 # Get on by the step
 set test.winch.fit 1
+set test.steam.ready 1
 set test.player.place "-1.3 0.9 4.8 90 -66"
 wait 10
 expect test.target step

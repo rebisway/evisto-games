@@ -4,6 +4,7 @@ import math
 from .build import BuildView
 from .winch import WinchView
 from .effects import Steam
+from .engine import EngineView
 from .freight import FreightView
 from .shader import IMAGES, SHADER, SUN
 from .props import Props
@@ -21,7 +22,7 @@ SHADOWS = 30.               # radius of the shadowed ball around the walker, in 
 
 class View:
     def __init__(self):
-        self.draws = self.yard = self.site = self.winch = self.freight = None
+        self.draws = self.yard = self.site = self.winch = self.freight = self.engine = None
 
     def build(self, ui):
         """The static district as one mesh per material, colour and zone, then what moves."""
@@ -52,6 +53,7 @@ class View:
             self.yard = RailView(ui, simulation.rail.track)
             self.site = BuildView(ui)
             self.winch = WinchView(ui)
+            self.engine = EngineView(ui)
             self.freight = FreightView(ui)
         rail, alpha = simulation.rail, simulation.alpha
         eye, look = camera or (simulation.eye(alpha), simulation.target(alpha))
@@ -60,7 +62,7 @@ class View:
                  else {"height": height, "hover": True})
         ui.scene3d([*self.district(eye), *self.yard.draws(rail, target, alpha),
                     *self.site.draws(simulation.assembly, ghost),
-                    *self.winch.draws(rail.lift, alpha),
+                    *self.winch.draws(rail.lift, alpha), *self.engine.draws(rail.lift),
                     *self.freight.draws(rail.freight, rail, alpha),
                     {"soft": f"{WORLD}/guide", "color": "#F2B632", "params": (0, 0, 0, 0)}, *self.props.draws,
                     *self.steam.draws(ui)], eye=eye, target=look, fov=FOV, near=0.08, far=200, **where,

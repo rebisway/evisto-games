@@ -8,6 +8,7 @@ from ..level import LEVELS_HIGH
 Step = namedtuple("Step", "id done goal")
 
 SITE, LEVER, WAGON = (2.5, 0., 4.), (-1.3, 0., 8.), (0., 0., 4.8)
+BOILER = (-5.95, 0., 27.75)
 WINCH, PIT, HEAD = (-4.5, 0., 27.75), (0., 0., 27.), (0., LEVELS_HIGH, 33.)
 CRADLE, BUFFER, CART = (STAND[0], 0., STAND[1]), (-3.3, 0., 6.8), (-3., 0., 3.)
 
@@ -31,6 +32,7 @@ MISSIONS = (
     ("01_03", (Step("deck", lambda s: s.rail.aboard and s.rail.lift.floor == "low", PIT),
                Step("off", lambda s: _low(s), PIT))),
     ("01_04", (Step("transmission", _fitted("coupling", "reducer", "cable"), WINCH),
+               Step("steam", lambda s: s.rail.lift.winch.boiler.running, BOILER),
                Step("raise", lambda s: s.rail.lift.height >= 1. and not s.rail.aboard, WINCH))),
     ("01_05", (Step("brake", _fitted("brake"), WINCH),
                Step("hold", lambda s: s.rail.lift.floor == "between" and not s.rail.lift.motion

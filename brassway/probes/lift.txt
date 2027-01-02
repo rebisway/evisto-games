@@ -9,6 +9,7 @@ expect test.lift.floor low
 expect test.lift.locked true
 # Release the brake, push the wagon onto the platform, brake it there
 set test.winch.fit 1
+set test.steam.ready 1
 set test.player.place "-0.4 0.9 2.9 0 -22"
 wait 10
 holdkeys e

@@ -183,6 +183,11 @@ class Builder:
     def cylinder(self, base, axis, length, radius, material, color, sides=12):
         self.lathe(base, axis, ((0., 0.), (0., radius), (length, radius), (length, 0.)), material, color, sides)
 
+    def disc(self, centre, axis, radius, width, material, color, sides=12):
+        """A cylinder about its centre, `axis` of unit length."""
+        base = tuple(c - a * width / 2 for c, a in zip(centre, axis))
+        self.cylinder(base, axis, width, radius, material, color, sides)
+
     def ball(self, centre, radius, material, color, sides=10):
         steps = max(3, sides // 4) if self.coarse else max(4, sides // 2)
         profile = [(-radius * math.cos(math.pi * i / steps), radius * math.sin(math.pi * i / steps))

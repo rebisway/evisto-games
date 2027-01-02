@@ -5,6 +5,8 @@ the platform goes up only if the torque asked of the motor stays below that limi
 """
 import math
 
+from .boiler import Boiler
+
 # Fitted in this order, removed in the reverse one
 PARTS = ("coupling", "reducer", "cable", "brake")
 RATIOS = (8, 16, 24, 32, 48)        # turns of the motor for one turn of the drum
@@ -23,6 +25,7 @@ class Winch:
     def __init__(self):
         self.fitted = list(PARTS)
         self.ratio, self.falls = 32, 1
+        self.boiler = Boiler()     # of the engine which turns it
 
     @property
     def complete(self):
@@ -47,6 +50,8 @@ class Winch:
         """Why the platform cannot be set moving, or "". Going down asks nothing of the motor."""
         if not self.complete:
             return "no_winch"
+        if not self.boiler.running:
+            return "no_steam"
         if self.speed > FASTEST:
             return "overspeed"
         return "overload" if way > 0 and self.torque(laden) > MOTOR_TORQUE else ""
@@ -69,11 +74,14 @@ class Winch:
         self.falls = FALLS[(FALLS.index(self.falls) + 1) % len(FALLS)]
 
     def state(self):
-        return {"fitted": list(self.fitted), "ratio": self.ratio, "falls": self.falls}
+        return {"fitted": list(self.fitted), "ratio": self.ratio, "falls": self.falls,
+                "boiler": self.boiler.state()}
 
     def restore(self, state):
         """Raises on a state that does not hold together."""
         fitted, ratio, falls = list(state["fitted"]), int(state["ratio"]), int(state["falls"])
         if fitted != list(PARTS[:len(fitted)]) or ratio not in RATIOS or falls not in FALLS:
             raise ValueError("impossible winch")
+        if "boiler" in state:
+            self.boiler.restore(state["boiler"])
         self.fitted, self.ratio, self.falls = fitted, ratio, falls

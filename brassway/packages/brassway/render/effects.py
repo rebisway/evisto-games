@@ -19,20 +19,22 @@ void compute(uint i)
     buffer0[2u * i + 1u] = vec4(0.0, 0.0, 0.0, 1.0);
 }
 """
-CODE = _CODE % (", ".join("vec3(%.2f, %.2f, %.2f)" % s for s in SOURCES), PUFFS)
+def _code(sources):
+    return _CODE % (", ".join("vec3(%.2f, %.2f, %.2f)" % s for s in sources), PUFFS)
 
 
 class Steam:
-    def __init__(self, ui):
+    def __init__(self, ui, sources=SOURCES, buffer=BUFFER):
+        self.code, self.buffer = _code(sources), buffer
         builder = Builder()
         builder.ball((0., 0., 0.), 0.2, STEAM, "", 8)
         self.draw = {"mesh": ui.mesh_upload(builder.batches[STEAM, "", ""]), "color": "#FFFFFF24",
-                     "params": (STEAM, 0, 0, 0), "buffer": BUFFER, "blend": True, "shadow": False}
+                     "params": (STEAM, 0, 0, 0), "buffer": buffer, "blend": True, "shadow": False}
 
     def draws(self, ui):
         try:
-            ui.gpu_buffer(BUFFER, PUFFS)
-            ui.gpu_compute(CODE, [BUFFER], PUFFS)
+            ui.gpu_buffer(self.buffer, PUFFS)
+            ui.gpu_compute(self.code, [self.buffer], PUFFS)
         except (AttributeError, RuntimeError, ValueError):     # no compute: OpenGL
             return []
         return [self.draw]

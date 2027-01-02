@@ -23,6 +23,7 @@ def new_game():
     simulation = Simulation()
     simulation.rail.lift.winch.fitted.clear()
     simulation.rail.freight.required = True
+    simulation.rail.lift.winch.boiler.required = True
     return simulation
 
 

@@ -49,6 +49,9 @@ def interact(game, ui):
     elif pressed and game.target == "nacelle":
         why = rail.freight.handle_nacelle(rail.pose()[0], rail.speed, rail.cargo)
         rail.say(why) if why else None
+    elif pressed and game.target == "boiler":
+        if not rail.lift.winch.boiler.shovel():
+            rail.say("firebox_full")
     elif pressed and game.target == "lever":
         rail.throw()
     elif pressed and game.target == "brake":
@@ -61,6 +64,8 @@ def interact(game, ui):
         tend(game, name)
     game.winching = keys
     tie = strapping(game, ui)
+    if game.target == "boiler" and tie:
+        rail.lift.winch.boiler.open = not rail.lift.winch.boiler.open
     if game.target == "nacelle" and tie:
         why = rail.freight.strap()
         rail.say(why) if why else None

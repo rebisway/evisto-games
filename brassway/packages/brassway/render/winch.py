@@ -8,7 +8,7 @@ from .geometry import BRASS, IRON, PAINT, PLANKS, Builder
 X, Z = -4.5, 27.75
 WORLD = "brassway"          # the physics world of the district
 DARK, GOLD, WOOD, ROPE, MOTOR = "#2B3034", "#C29A4B", "#5A4030", "#B8A57E", "#2F6360"
-AXIS = 0.62                 # height of the shafts
+AXIS = 0.78                 # height of the shafts
 # Bodies moved by the physics (physics/winch.py)
 DRUM_AT = (X + 0.54, AXIS, Z)
 HANG = (X + 0.86, 2.34, Z - 0.75)           # where the cable leaves the boom
@@ -30,20 +30,18 @@ def _bed(ui):
     return _mesh(ui, b)
 
 
-def _motor(ui):
+def _shaft(ui):
+    """From the flywheel of the engine to the coupling."""
     b = Builder()
-    b.cylinder((-0.62, AXIS, 0.), (1, 0, 0), 0.24, 0.46, 0, "", 20)
-    for x in (-0.8, -0.62, -0.44):
-        b.cylinder((x, AXIS, 0.), (1, 0, 0), 0.265, 0.05, 0, "", 20)
-    b.chamfered((-0.8, 0.3, -0.18), (-0.44, 0.44, 0.18), 0, "", 0.02)
-    b.rod((-0.4, AXIS, 0.), (-0.3, AXIS, 0.), 0.04, 0, "", 10)
+    b.rod((-0.98, AXIS, 0.), (-0.3, AXIS, 0.), 0.04, 0, "", 10)
+    b.chamfered((-0.62, 0.3, -0.12), (-0.48, AXIS + 0.06, 0.12), 0, "", 0.02)
     return _mesh(ui, b)
 
 
 def _coupling(ui):
     b = Builder()
     for x in (-0.31, -0.23):
-        b.cylinder((x, AXIS, 0.), (1, 0, 0), 0.1, 0.06, 0, "", 16)
+        b.disc((x, AXIS, 0.), (1, 0, 0), 0.1, 0.06, 0, "", 16)
     b.rod((-0.23, AXIS, 0.), (-0.1, AXIS, 0.), 0.04, 0, "", 10)
     return _mesh(ui, b)
 
@@ -51,8 +49,8 @@ def _coupling(ui):
 def _gear(ui, radius):
     """A cog about the x axis, centred on the origin."""
     b = Builder()
-    b.cylinder((0, 0, 0), (1, 0, 0), radius * 0.86, 0.08, 0, "", 28)
-    b.cylinder((0, 0, 0), (1, 0, 0), radius * 0.25, 0.14, 0, "", 12)
+    b.disc((0, 0, 0), (1, 0, 0), radius * 0.86, 0.08, 0, "", 28)
+    b.disc((0, 0, 0), (1, 0, 0), radius * 0.25, 0.14, 0, "", 12)
     teeth = max(8, int(radius * 80))
     for i in range(teeth):
         a = math.tau * i / teeth
@@ -65,9 +63,9 @@ def _gear(ui, radius):
 
 def _drum(ui):
     b = Builder()
-    b.cylinder((0, 0, 0), (0, 1, 0), DRUM * 0.8, 0.44, 0, "", 24)
+    b.disc((0, 0, 0), (0, 1, 0), DRUM * 0.8, 0.44, 0, "", 24)
     for y in (-0.24, 0.24):
-        b.cylinder((0, y, 0), (0, 1, 0), DRUM * 1.15, 0.04, 0, "", 24)
+        b.disc((0, y, 0), (0, 1, 0), DRUM * 1.15, 0.04, 0, "", 24)
     for i in range(6):                  # ribs which show that it turns
         a = math.tau * i / 6
         b.rod((DRUM * 0.8 * math.cos(a), -0.22, DRUM * 0.8 * math.sin(a)),
@@ -80,7 +78,7 @@ def _cable(ui, falls):
     for i in range(falls):
         x = 0.54 + 0.12 * (i - (falls - 1) / 2)
         b.rod((x, AXIS + DRUM * 0.8, 0.), (x, 2.3, 0.), 0.018, 0, "", 8)
-    b.cylinder((0.54, 2.34, 0.), (1, 0, 0), 0.13, 0.06 + 0.12 * (falls - 1), 0, "", 20)
+    b.disc((0.54, 2.34, 0.), (1, 0, 0), 0.13, 0.06 + 0.12 * (falls - 1), 0, "", 20)
     b.rod((0.86, 0.3, -0.3), (0.86, 2.34, -0.3), 0.04, 0, "", 8)       # the gallows of the pulley
     b.rod((0.86, 2.34, -0.3), (0.4, 2.34, 0.), 0.035, 0, "", 8)
     b.rod((0.86, 2.34, -0.3), (0.86, 2.34, -0.75), 0.035, 0, "", 8)    # the boom of the counterweight
@@ -106,7 +104,7 @@ def _brake(ui):
 
 class WinchView:
     def __init__(self, ui):
-        self.bed, self.motor, self.coupling = _bed(ui), _motor(ui), _coupling(ui)
+        self.bed, self.shaft, self.coupling = _bed(ui), _shaft(ui), _coupling(ui)
         self.drum, self.brake = _drum(ui), _brake(ui)
         self.cables = {falls: _cable(ui, falls) for falls in (1, 2)}
         self.ui, self.gears = ui, {}
@@ -132,7 +130,7 @@ class WinchView:
 
         spin = lift.at(alpha) / (math.tau * DRUM) * winch.falls      # turns of the drum
         yield draw(self.bed, WOOD, PLANKS)
-        yield draw(self.motor, MOTOR, PAINT)
+        yield draw(self.shaft, DARK, IRON)
         yield {"mesh": self.ballast, "color": DARK, "params": (IRON, 0, 0, 0), "bodies": f"{WORLD}/{BALLAST}"}
         if "coupling" in winch.fitted:
             yield draw(self.coupling, DARK, IRON)

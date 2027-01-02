@@ -32,6 +32,10 @@ NACELLE_BOX = ((-0.35, 0.7, 0.15), (0.35, 1.25, 0.9))
 STAND_BOX = ((STAND[0] - 0.35, 0., STAND[1] - 0.4), (STAND[0] + 0.35, 0.75, STAND[1] + 0.4))
 
 
+# The boiler of the winch engine
+BOILER_BOX = ((-6.4, 0., 27.35), (-5.6, 1.9, 28.15))
+
+
 def ray_box(origin, direction, low, high):
     """Distance along the ray to the box, or None."""
     near, far = 0., math.inf
@@ -69,6 +73,7 @@ def aimed(eye, target, rail, riding=False):
         hits.append((ray_box(local_eye, local_way, *WAGON_BOX), "wagon"))
         hits += [(ray_box(local_eye, local_way, *box), "step") for box in STEP_BOXES]
     hits.append((ray_box(eye, direction, *WINCH_BOX), "winch"))
+    hits.append((ray_box(eye, direction, *BOILER_BOX), "boiler"))
     on_deck = eye[0], eye[1] - rail.lift.height, eye[2]
     hits += [(ray_box(on_deck, direction, *box), name) for name, box in CONTROLS.items()]
     hits += [(ray_box(eye, direction, *box), name) for name, box in CALLS.items()]

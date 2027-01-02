@@ -31,7 +31,7 @@ def _nacelle(ui):
 def _ribs(ui):
     b = Builder()
     for z, radius in ((-0.2, 0.25), (0., 0.275), (0.2, 0.25)):
-        b.cylinder((0, 0.27, z), (0, 0, 1), radius, 0.035, 0, "", 20)
+        b.disc((0, 0.27, z), (0, 0, 1), radius, 0.035, 0, "", 20)
     return _mesh(ui, b)
 
 
@@ -47,7 +47,7 @@ def _cradles(ui):
 def _straps(ui):
     b = Builder()
     for z in (-0.12, 0.12):
-        b.cylinder((0, 0.27, z), (0, 0, 1), 0.3, 0.07, 0, "", 20)
+        b.disc((0, 0.27, z), (0, 0, 1), 0.3, 0.07, 0, "", 20)
     return _mesh(ui, b)
 
 

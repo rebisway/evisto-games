@@ -14,6 +14,7 @@ CHANNELS = {
     "test.lift.floor": "note", "test.lift.state": "note", "test.lift.height": "number", "test.lift.locked": "switch",
     "test.cargo.location": "note",
     "test.winch.parts": "number",
+    "test.steam.pressure": "number", "test.steam.running": "switch",
     "test.cart.x": "number", "test.cart.z": "number", "test.nacelle": "note", "test.chocked": "switch", "test.cart.braked": "switch",
     "test.player.vehicle": "note", "test.player.seat": "note",
     "test.camera.x": "number", "test.camera.y": "number", "test.camera.z": "number",
@@ -31,6 +32,8 @@ PLACE = "test.player.place"
 LOOK = "test.player.look"
 # Written by test scripts to mount the whole winch
 FIT = "test.winch.fit"
+# Written by test scripts to do without firing the boiler
+STEAM = "test.steam.ready"
 
 
 def register(ui):
@@ -39,6 +42,7 @@ def register(ui):
     ui.register(PLACE, "in", kind="note")
     ui.register(LOOK, "in", kind="note")
     ui.register(FIT, "in", kind="note")
+    ui.register(STEAM, "in", kind="note")
 
 
 def obey(game, ui, body):
@@ -47,6 +51,9 @@ def obey(game, ui, body):
         ui.shared[FIT] = ""
         while game.simulation.rail.lift.winch.fit():
             pass
+    if ui.shared.get(STEAM):
+        ui.shared[STEAM] = ""
+        game.simulation.rail.lift.winch.boiler.required = False
     turn = ui.shared.get(LOOK)
     if turn:
         ui.shared[LOOK] = ""
@@ -97,6 +104,8 @@ def publish(game, ui):
     ui.shared["test.lift.locked"] = rail.lift.locked
     ui.shared["test.cargo.location"] = rail.cargo
     ui.shared["test.winch.parts"] = len(rail.lift.winch.fitted)
+    ui.shared["test.steam.pressure"] = round(rail.lift.winch.boiler.pressure, 2)
+    ui.shared["test.steam.running"] = rail.lift.winch.boiler.running
     ui.shared["test.cart.x"], ui.shared["test.cart.z"] = (round(v, 2) for v in rail.freight.cart[:2])
     ui.shared["test.cart.braked"] = rail.freight.braked
     ui.shared["test.nacelle"] = rail.freight.nacelle

@@ -5,6 +5,7 @@ scripts allow
 lang fr-fr
 present
 wait 120
+set test.steam.ready 1
 set test.player.place "-4.3 0.9 25.6 0.0 -27.8"
 wait 30
 expect test.target winch

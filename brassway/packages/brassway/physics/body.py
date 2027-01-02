@@ -1,11 +1,11 @@
 """Physics of the district: static colliders, the walker, the wagon and the lift, stepped by the simulation."""
 import math
 
-from ..sim.aim import LEVER, WINCH_BOX
+from ..sim.aim import BOILER_BOX, LEVER
 from ..sim.build.parts import CHASSIS
 from ..sim.level import BOXES, HEIGHT, RADIUS, STEP_UP
 from ..sim.rail import LENGTH, TALL, WIDTH
-from . import cart, props, winch
+from . import cart, engine, props, winch
 from .platform import platform
 
 WORLD, WALKER, WAGON = "brassway", "walker", "wagon"
@@ -43,11 +43,11 @@ class Body:
             ui.physics_spawn(WORLD, name, ("box", *size), [centre], motion="kinematic")
         # The chassis being built stops the walker; it waits under the ground until placed
         ui.physics_spawn(WORLD, "build", ("box", *CHASSIS.size), [(0., -20., 0.)], motion="kinematic")
-        # The motor end of the winch; the drum and the ballast are moving bodies
-        low, high = WINCH_BOX
-        x = (low[0] + high[0]) / 2
-        ui.physics_spawn(WORLD, "winch", ("box", 1., 0.9, 1.1), [(x - 0.45, 0.45, (low[2] + high[2]) / 2)],
-                         motion="static")
+        # The boiler stops the walker; the parts of the engine and of the winch are moving bodies
+        low, high = BOILER_BOX
+        ui.physics_spawn(WORLD, "boiler", ("box", *(b - a for a, b in zip(low, high))),
+                         [tuple((a + b) / 2 for a, b in zip(low, high))], motion="static")
+        engine.spawn(ui, WORLD)
         winch.spawn(ui, WORLD)
         cart.spawn(ui, WORLD)
         props.spawn(ui, WORLD)
@@ -73,6 +73,7 @@ class Body:
 
     def carry(self, pose, height):
         winch.follow(self.ui, WORLD, self.lift)
+        engine.follow(self.ui, WORLD, self.lift)
         at, turn = raised(pose)
         self.ui.physics_set(WORLD, WAGON, at=at, turn=turn)
         for name, (_, centre) in platform(self.lift, height).items():
